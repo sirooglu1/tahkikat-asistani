@@ -38,7 +38,11 @@
   var modalSticky = false;
   function closeModal() { if (modalSticky) return; $('#modal').hidden = true; $('#modal-card').innerHTML = ''; }
   $('#modal').addEventListener('mousedown', function (e) { if (e.target.id === 'modal') closeModal(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!$('#modal').hidden) closeModal();
+    else if (document.body.classList.contains('nav-open')) setNavOpen(false);
+  });
   function confirmBox(title, msg, okText, danger) {
     return new Promise(function (res) {
       modal('<h2>' + esc(title) + '</h2><div class="mbody">' + msg + '</div><div class="mfoot"><button class="btn" data-x="0">Vazgeç</button><button class="btn ' + (danger ? 'danger solid' : 'primary') + '" data-x="1">' + esc(okText || 'Tamam') + '</button></div>', function (el) {
@@ -66,13 +70,20 @@
     view = v; setNav(v);
     if (v !== 'duzenle' && v !== 'yeni-taahhut' && v !== 'yeni-mevcutlu') cur = null;
     (VIEWS[v] || VIEWS.kayitlar)(arg);
-    main.scrollTop = 0;
+    main.scrollTop = 0; window.scrollTo(0, 0);
     updateBadge();
   }
   App.go = go;
   $('#nav').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-nav]'); if (b) go(b.dataset.nav);
+    var b = e.target.closest('[data-nav]'); if (b) { setNavOpen(false); go(b.dataset.nav); }
   });
+  /* Telefonda menü soldan açılan çekmece olarak gösterilir */
+  function setNavOpen(on) {
+    document.body.classList.toggle('nav-open', on);
+    $('#btn-menu').setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+  $('#btn-menu').addEventListener('click', function () { setNavOpen(!document.body.classList.contains('nav-open')); });
+  $('#nav-scrim').addEventListener('click', function () { setNavOpen(false); });
 
   /* ---------- Taahhüt takip rozeti ---------- */
   function takipList() {
@@ -84,6 +95,7 @@
   function updateBadge() {
     var n = takipList().filter(function (r) { return r.c.taahhut.takip === 'bekliyor' && r.kalan != null && r.kalan < 0; }).length;
     var b = $('#badge-takip'); b.hidden = !n; b.textContent = n;
+    $('#menu-dot').hidden = !n;
     $('#nav-foot').innerHTML = S.data.cases.length + ' kayıt · ' + (S.key ? 'şifreli depolama' : 'şifresiz depolama');
     $('#btn-lock').hidden = !S.key;
   }
@@ -143,10 +155,12 @@
   }
 
   /* ---------- Düzenleyici ---------- */
+  var mobView = 'form';    /* telefonda: 'form' veya 'prev' (önizleme) */
   function openCase(c) {
     if (pendingCase && pendingCase !== c) flushSave();
-    cur = c; curTab = 'all';
+    cur = c; curTab = 'all'; mobView = 'form';
     renderEditor();
+    window.scrollTo(0, 0);
   }
   function isSaved(c) { return S.data.cases.some(function (x) { return x.id === c.id; }); }
   /* Kaydetme: değişen kayıt ayrıca tutulur; sayfa/kayıt değişince bekleyen kayıt hemen yazılır (veri kaybı olmasın) */
@@ -175,7 +189,10 @@
     var docs = D.LIST.filter(function (d) { return d.tur.indexOf(c.tur) >= 0; });
     var set = c.belgeler || D.DEFAULT_SET[c.tur];
     var n = 0;
-    var html = '<div class="editor"><div class="form-col" id="form">' + datalists() +
+    var html = '<div class="editor" data-mob="' + mobView + '">' +
+      '<div class="ed-switch"><button type="button" data-mv="form" class="' + (mobView === 'form' ? 'on' : '') + '">Form</button>' +
+      '<button type="button" data-mv="prev" class="' + (mobView === 'prev' ? 'on' : '') + '">Önizleme <span class="cnt" id="mv-cnt" hidden></span></button></div>' +
+      '<div class="form-col" id="form">' + datalists() +
       '<div class="ed-head"><h1>' + title + '</h1><div class="seg" id="tur-seg"><button data-act="tur" data-v="taahhut" class="' + (tah ? 'on' : '') + '">Taahhüt</button><button data-act="tur" data-v="mevcutlu" class="' + (!tah ? 'on' : '') + '">Mevcutlu</button></div></div>' +
       '<div class="ed-head"><button class="btn blue" data-act="parse">UYAP / KPS metni yapıştır → Otomatik doldur</button>' + (isSaved(c) ? '<button class="btn sm" data-act="ayniolay" title="Aynı olayda yakalanan başka bir şahıs için yeni evrak (olay, savcı ve personel bilgileri kopyalanır)">+ Bu olayda başka şahıs</button>' : '') + '<span class="meta" id="ed-meta">' + (isSaved(c) ? 'Kayıtlı · ' + U.dt(c.guncelleme) : 'Henüz kaydedilmedi (ilk girişte otomatik kaydedilir)') + '</span></div>';
 
@@ -260,7 +277,7 @@
         '<input type="number" min="1" max="9" data-copy="' + d.id + '" value="' + (c.nusha[d.id] || 1) + '" title="Yazdırılacak nüsha"></div>';
     }).join('') + '</div><div class="hint" style="margin-top:6px">Nüsha sayısı yalnız yazdırmada ve “Tümünü Word” çıktısında kullanılır.</div>');
 
-    html += '<div class="row" style="gap:8px;margin-top:6px"><button class="btn primary" data-act="printall">Tümünü Yazdır</button><button class="btn" data-act="wordall">Tümünü Word İndir</button>' +
+    html += '<div class="row ed-actions" style="gap:8px;margin-top:6px"><button class="btn primary" data-act="printall">Tümünü Yazdır</button><button class="btn" data-act="wordall">Tümünü Word İndir</button>' +
       '<span style="flex:1"></span><button class="btn danger" data-act="delete">Kaydı Sil</button></div>';
     html += '</div>';
 
@@ -386,7 +403,15 @@
     var el = $('#issues'); if (!el) return;
     var LBL = { err: 'Hata', warn: 'Uyarı', info: 'Bilgi', ok: 'Tamam' };
     var RANK = { err: 0, warn: 1, info: 2, ok: 3 };
-    el.innerHTML = validate(x).sort(function (a, b) { return RANK[a[0]] - RANK[b[0]]; }).map(function (i) { return '<div class="issue ' + i[0] + '"><b>' + LBL[i[0]] + '</b><span>' + esc(i[1]) + '</span></div>'; }).join('');
+    var list = validate(x);
+    el.innerHTML = list.sort(function (a, b) { return RANK[a[0]] - RANK[b[0]]; }).map(function (i) { return '<div class="issue ' + i[0] + '"><b>' + LBL[i[0]] + '</b><span>' + esc(i[1]) + '</span></div>'; }).join('');
+    /* telefondaki "Önizleme" düğmesinde hata/uyarı sayısı */
+    var cnt = $('#mv-cnt');
+    if (cnt) {
+      var nErr = list.filter(function (i) { return i[0] === 'err'; }).length, nWarn = list.filter(function (i) { return i[0] === 'warn'; }).length;
+      cnt.hidden = !(nErr + nWarn); cnt.textContent = nErr + nWarn; cnt.classList.toggle('err', !!nErr);
+      cnt.title = nErr + ' hata, ' + nWarn + ' uyarı';
+    }
     /* bölüm tamamlanma işaretleri */
     var c = cur;
     var done = [U.tcValid(c.kisi.tc) && U.trim(c.kisi.ad), U.trim(c.emir.mahkeme) && U.trim(c.emir.dosya) && U.trim(c.emir.suc), c.olay.yakalama && U.trim(c.olay.yer), U.trim(c.savci.ad), c.pers.p1 && c.pers.p2];
@@ -404,8 +429,11 @@
     var prev = $('#prev');
     prev.innerHTML = T.Html.pages(show, st());
     var sc = $('#prev-scroll');
-    var w = sc.clientWidth - 36, pagePx = 21 / 2.54 * 96;
-    prev.style.zoom = Math.max(0.35, Math.min(1, w / pagePx)).toFixed(3);
+    if (sc.clientWidth) {   /* telefonda önizleme gizliyken genişlik 0 olur; açılınca yeniden hesaplanır */
+      var cs = getComputedStyle(sc);
+      var w = sc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), pagePx = 21 / 2.54 * 96;
+      prev.style.zoom = Math.max(0.35, Math.min(1, w / pagePx)).toFixed(3);
+    }
     $$('.oneprint').forEach(function (b) { b.disabled = curTab === 'all'; });
   }
 
@@ -484,8 +512,15 @@
       }
     });
     root.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-act],[data-tab]'); if (!b) return;
+      var b = e.target.closest('[data-act],[data-tab],[data-mv]'); if (!b) return;
       if (b.dataset.tab) { curTab = b.dataset.tab; renderPreview(); return; }
+      if (b.dataset.mv) {
+        mobView = b.dataset.mv; root.dataset.mob = mobView;
+        $$('.ed-switch [data-mv]', root).forEach(function (x) { x.classList.toggle('on', x === b); });
+        if (mobView === 'prev') renderPreview();
+        window.scrollTo(0, 0);
+        return;
+      }
       var a = b.dataset.act;
       if (a === 'now') { e.preventDefault(); var inp = $('[data-p="' + b.dataset.for + '"]'); inp.value = U.now(); setPath(b.dataset.for, inp.value); }
       else if (a === 'reauto') { setPath(b.dataset.for, null); }
@@ -547,11 +582,11 @@
       function run() {
         found = T.Parse.parse($('#ptext', el).value);
         var keys = Object.keys(T.Parse.FIELDS).filter(function (k) { return found[k]; });
-        $('#presult', el).innerHTML = keys.length ? '<table class="list"><tr><th></th><th>Alan</th><th>Bulunan</th><th>Formdaki</th></tr>' + keys.map(function (k) {
+        $('#presult', el).innerHTML = keys.length ? '<table class="list ptbl"><thead><tr><th></th><th>Alan</th><th>Bulunan</th><th>Formdaki</th></tr></thead><tbody>' + keys.map(function (k) {
           var p = (k === 'mahkeme' || k === 'dosya' || k === 'suc') ? 'emir.' + k : 'kisi.' + k;
           var now = U.get(cur, p) || '';
-          return '<tr><td><input type="checkbox" data-k="' + k + '"' + (!now || now !== found[k] ? ' checked' : '') + '></td><td>' + esc(T.Parse.FIELDS[k]) + '</td><td><input class="inp" data-v="' + k + '" value="' + esc(found[k]) + '"></td><td class="hint">' + esc(now) + '</td></tr>';
-        }).join('') + '</table>' + (found.tc && !U.tcValid(found.tc) ? '<p class="issue warn">Bulunan T.C. Kimlik No kontrol hanesini tutmuyor.</p>' : '') : '<p class="issue warn">Tanınan bir alan bulunamadı. Metni “Etiket: Değer” biçiminde düzenleyip tekrar deneyin.</p>';
+          return '<tr><td class="c-cb"><input type="checkbox" data-k="' + k + '"' + (!now || now !== found[k] ? ' checked' : '') + '></td><td class="c-alan">' + esc(T.Parse.FIELDS[k]) + '</td><td><input class="inp" data-v="' + k + '" value="' + esc(found[k]) + '"></td><td class="hint" data-l="Formdaki">' + esc(now) + '</td></tr>';
+        }).join('') + '</tbody></table>' + (found.tc && !U.tcValid(found.tc) ? '<p class="issue warn">Bulunan T.C. Kimlik No kontrol hanesini tutmuyor.</p>' : '') : '<p class="issue warn">Tanınan bir alan bulunamadı. Metni “Etiket: Değer” biçiminde düzenleyip tekrar deneyin.</p>';
         $('[data-x="apply"]', el).disabled = !keys.length;
       }
       el.addEventListener('click', function (e) {
@@ -628,13 +663,13 @@
   function renderList() {
     var rows = filteredCases();
     var tb = $('#list-body');
-    if (!rows.length) { tb.innerHTML = '<tr><td colspan="7"><div class="empty" style="border:0">' + (S.data.cases.length ? 'Aramaya uyan kayıt yok.' : 'Henüz kayıt yok. Soldaki “Taahhütle Serbest” veya “Mevcutlu Sevk” ile başlayın.') + '</div></td></tr>'; return; }
+    if (!rows.length) { tb.innerHTML = '<tr><td colspan="7"><div class="empty" style="border:0">' + (S.data.cases.length ? 'Aramaya uyan kayıt yok.' : 'Henüz kayıt yok. “Taahhütle Serbest” veya “Mevcutlu Sevk” ile başlayın.') + '</div></td></tr>'; return; }
     tb.innerHTML = rows.map(function (c) {
       var x = D.derive(c);
       var durum = c.tur === 'taahhut' ? TAKIP[c.taahhut.takip] + (c.taahhut.takip === 'bekliyor' && x.sonGun ? ' · son ' + U.d(x.sonGun) : '') : (c.gozalti.cikis ? 'Sevk edildi' : 'Gözaltında / açık');
-      return '<tr class="click" data-open="' + c.id + '"><td>' + esc(U.dt(c.olay.yakalama, ' ') || '-') + '</td><td><b>' + esc(U.formatName(c.kisi.ad) || '(isimsiz)') + '</b></td><td>' + esc(U.maskTc(c.kisi.tc)) + '</td>' +
-        '<td>' + (c.tur === 'taahhut' ? '<span class="tag auto">Taahhüt</span>' : '<span class="tag edit">Mevcutlu</span>') + '</td><td>' + esc(c.emir.suc || '-') + '<div class="hint">' + esc((c.emir.mahkeme || '') + ' ' + (c.emir.dosya || '')) + '</div></td>' +
-        '<td>' + esc(durum) + '</td><td class="acts"><button class="btn sm" data-copy="' + c.id + '" title="Aynı şahıs için başka bir yakalama emri">Aynı şahıs, yeni evrak</button> <button class="btn sm danger" data-del="' + c.id + '">Sil</button></td></tr>';
+      return '<tr class="click" data-open="' + c.id + '"><td data-l="Yakalama">' + esc(U.dt(c.olay.yakalama, ' ') || '-') + '</td><td class="c-name"><b>' + esc(U.formatName(c.kisi.ad) || '(isimsiz)') + '</b></td><td data-l="T.C.">' + esc(U.maskTc(c.kisi.tc)) + '</td>' +
+        '<td class="c-tur">' + (c.tur === 'taahhut' ? '<span class="tag auto">Taahhüt</span>' : '<span class="tag edit">Mevcutlu</span>') + '</td><td data-l="Suç">' + esc(c.emir.suc || '-') + '<div class="hint">' + esc((c.emir.mahkeme || '') + ' ' + (c.emir.dosya || '')) + '</div></td>' +
+        '<td data-l="Durum">' + esc(durum) + '</td><td class="acts"><button class="btn sm" data-copy="' + c.id + '" title="Aynı şahıs için başka bir yakalama emri">Aynı şahıs, yeni evrak</button> <button class="btn sm danger" data-del="' + c.id + '">Sil</button></td></tr>';
     }).join('');
   }
   function newFromPerson(id) {
@@ -668,6 +703,7 @@
       var gec = t.filter(function (r) { return r.c.taahhut.takip === 'bekliyor' && r.kalan != null && r.kalan < 0; }).length;
       var bek = t.filter(function (r) { return r.c.taahhut.takip === 'bekliyor'; }).length;
       main.innerHTML = '<div class="view"><h1>Kayıtlar</h1><p class="lead">Hazırlanan tüm evrak dosyaları. Satıra tıklayarak açın; evraklar her açılışta güncel bilgilerle yeniden üretilir.</p>' +
+        '<div class="m-only m-new"><button class="btn primary" data-nav="yeni-taahhut">+ Taahhütle Serbest</button><button class="btn blue" data-nav="yeni-mevcutlu">+ Mevcutlu Sevk</button></div>' +
         (!st().kurulumTamam ? '<div class="banner warn">İlk kullanım: önce <button class="linkbtn" data-nav="ayarlar">Birim ve Personel Ayarları</button> ekranını doldurun. Bu bilgiler bir kez girilir ve tüm evraklara kendiliğinden yazılır.</div>' : '') +
         backupBanner() +
         '<div class="stats"><div class="stat"><b>' + S.data.cases.length + '</b><span>Toplam kayıt</span></div><div class="stat"><b>' + bek + '</b><span>Müracaatı beklenen taahhüt</span></div><div class="stat"' + (gec ? ' style="border-color:#f3b8b3"' : '') + '><b style="color:' + (gec ? 'var(--err)' : 'inherit') + '">' + gec + '</b><span>Süresi geçen taahhüt</span></div></div>' +
@@ -702,11 +738,11 @@
         $('#tk').innerHTML = rs.length ? rs.map(function (r) {
           var c = r.c, k = r.kalan, bek = c.taahhut.takip === 'bekliyor';
           var cls = bek && k != null ? (k < 0 ? 'late' : k <= 1 ? 'soon' : '') : '';
-          return '<tr class="' + cls + '"><td><button class="linkbtn" data-open="' + c.id + '"><b>' + esc(U.formatName(c.kisi.ad) || '(isimsiz)') + '</b></button><div class="hint">' + esc(U.maskTc(c.kisi.tc)) + '</div></td>' +
-            '<td>' + esc(c.emir.mahkeme || '-') + '<div class="hint">' + esc((c.emir.dosya || '') + ' · ' + (c.emir.suc || '')) + '</div></td>' +
-            '<td>' + esc(U.dt(r.x.serbest, ' ') || '-') + '</td><td><b>' + esc(r.x.sonGun ? U.dDay(r.x.sonGun) : '-') + '</b></td>' +
-            '<td>' + (k == null ? '-' : !bek ? '—' : k < 0 ? '<b style="color:var(--err)">' + Math.abs(k) + ' gün geçti</b>' : k === 0 ? '<b>Bugün</b>' : k + ' gün') + '</td>' +
-            '<td><select class="inp" data-tk="' + c.id + '">' + Object.keys(TAKIP).map(function (s) { return '<option value="' + s + '"' + (c.taahhut.takip === s ? ' selected' : '') + '>' + TAKIP[s] + '</option>'; }).join('') + '</select></td></tr>';
+          return '<tr class="' + cls + '"><td class="c-head"><button class="linkbtn" data-open="' + c.id + '"><b>' + esc(U.formatName(c.kisi.ad) || '(isimsiz)') + '</b></button><div class="hint">' + esc(U.maskTc(c.kisi.tc)) + '</div></td>' +
+            '<td data-l="Yakalama emri">' + esc(c.emir.mahkeme || '-') + '<div class="hint">' + esc((c.emir.dosya || '') + ' · ' + (c.emir.suc || '')) + '</div></td>' +
+            '<td data-l="Serbest bırakıldı">' + esc(U.dt(r.x.serbest, ' ') || '-') + '</td><td data-l="Son müracaat"><b>' + esc(r.x.sonGun ? U.dDay(r.x.sonGun) : '-') + '</b></td>' +
+            '<td data-l="Kalan">' + (k == null ? '-' : !bek ? '—' : k < 0 ? '<b style="color:var(--err)">' + Math.abs(k) + ' gün geçti</b>' : k === 0 ? '<b>Bugün</b>' : k + ' gün') + '</td>' +
+            '<td class="c-durum" data-l="Durum"><select class="inp" data-tk="' + c.id + '">' + Object.keys(TAKIP).map(function (s) { return '<option value="' + s + '"' + (c.taahhut.takip === s ? ' selected' : '') + '>' + TAKIP[s] + '</option>'; }).join('') + '</select></td></tr>';
         }).join('') : '<tr><td colspan="6"><div class="empty" style="border:0">Gösterilecek kayıt yok.</div></td></tr>';
       }
       draw();
@@ -758,11 +794,11 @@
       sfi('Hazırlayan Telefonu', 'hazirlayan.telefon') + '</div>');
     html += scard('Personel Listesi', '<p class="hint" style="margin-top:0">Tutanaklarda imza bloğuna yazılacak personel. Rütbeyi evraklarda görünmesini istediğiniz biçimde yazın (ör. J.Asb.Kd.Çvş.).</p>' +
       '<table class="ptable"><thead><tr><th>Adı Soyadı</th><th>Rütbesi</th><th>Sicili</th><th></th></tr></thead><tbody id="pt">' +
-      s.personel.map(function (p, i) { return '<tr><td><input data-pp="' + i + '.ad" data-fmt="name" value="' + esc(p.ad) + '"></td><td><input data-pp="' + i + '.rutbe" value="' + esc(p.rutbe) + '"></td><td><input data-pp="' + i + '.sicil" value="' + esc(p.sicil) + '"></td><td><button class="btn sm danger" data-pdel="' + i + '">Sil</button></td></tr>'; }).join('') +
+      s.personel.map(function (p, i) { return '<tr><td data-l="Adı Soyadı"><input data-pp="' + i + '.ad" data-fmt="name" value="' + esc(p.ad) + '"></td><td data-l="Rütbesi"><input data-pp="' + i + '.rutbe" value="' + esc(p.rutbe) + '"></td><td data-l="Sicili"><input data-pp="' + i + '.sicil" value="' + esc(p.sicil) + '"></td><td class="c-del"><button class="btn sm danger" data-pdel="' + i + '">Sil</button></td></tr>'; }).join('') +
       '</tbody></table><div style="margin-top:8px"><button class="btn sm" id="padd">+ Personel ekle</button></div>' +
       '<div class="grid" style="margin-top:12px">' + ssel('Varsayılan düzenleyen (yeni kayıtlarda 1. imza)', 'varsayilan.duzenleyen', [['', '— Yok —']].concat(s.personel.map(function (p) { return [p.id, p.ad]; }))) + '</div>');
     html += scard('Cumhuriyet Savcıları', '<p class="hint" style="margin-top:0">Görüştüğünüz savcılar kendiliğinden listeye eklenir; buradan düzeltebilir veya silebilirsiniz.</p><table class="ptable"><thead><tr><th>Adı Soyadı</th><th>Savcılık Yeri</th><th></th></tr></thead><tbody>' +
-      s.savcilar.map(function (p, i) { return '<tr><td><input data-sv="' + i + '.ad" data-fmt="name" value="' + esc(p.ad) + '"></td><td><input data-sv="' + i + '.yer" value="' + esc(p.yer) + '"></td><td><button class="btn sm danger" data-sdel="' + i + '">Sil</button></td></tr>'; }).join('') +
+      s.savcilar.map(function (p, i) { return '<tr><td data-l="Adı Soyadı"><input data-sv="' + i + '.ad" data-fmt="name" value="' + esc(p.ad) + '"></td><td data-l="Savcılık Yeri"><input data-sv="' + i + '.yer" value="' + esc(p.yer) + '"></td><td class="c-del"><button class="btn sm danger" data-sdel="' + i + '">Sil</button></td></tr>'; }).join('') +
       '</tbody></table><div style="margin-top:8px"><button class="btn sm" id="sadd">+ Savcı ekle</button></div>');
     html += scard('Varsayılanlar', '<div class="grid">' +
       sfi('Savcılık Yeri (ilçe)', 'varsayilan.savcilikYeri', { ph: 'Kemer', fmt: 'title', hint: 'Muhatap “KEMER CUMHURİYET BAŞSAVCILIĞINA” ve müracaat yeri buradan üretilir.' }) +
@@ -961,7 +997,7 @@
     var mins = +st().guvenlik.kilitDk;
     if (!S.key || !mins) return;
     var reset = function () { clearTimeout(idleTimer); idleTimer = setTimeout(lockNow, mins * 60000); };
-    if (!setupIdle.bound) { ['mousemove', 'keydown', 'mousedown', 'wheel'].forEach(function (ev) { document.addEventListener(ev, function () { if (S.key && +st().guvenlik.kilitDk) reset(); }, { passive: true }); }); setupIdle.bound = true; }
+    if (!setupIdle.bound) { ['mousemove', 'keydown', 'mousedown', 'wheel', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, function () { if (S.key && +st().guvenlik.kilitDk) reset(); }, { passive: true }); }); setupIdle.bound = true; }
     reset();
   }
   function lockNow() { S.save().then(function () { location.reload(); }); }
