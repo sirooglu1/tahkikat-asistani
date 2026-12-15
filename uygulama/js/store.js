@@ -1,0 +1,253 @@
+/* Veri katmanı: ayarlar + kayıtlar. Tüm veri yalnızca bu tarayıcının yerel deposunda (localStorage) tutulur.
+   İsteğe bağlı PIN ile AES-GCM şifreleme (WebCrypto, cihaz içinde). Ağ isteği YOKTUR. */
+(function (root) {
+  'use strict';
+  var T = root.T = root.T || {};
+  var U = T.U;
+  var KEY = 'tahkikat.v1';
+  var S = T.Store = {};
+
+  S.DEFAULT_HOLIDAYS = [
+    '# Her yıl tekrarlayan resmî tatiller (AA-GG Açıklama)',
+    '01-01 Yılbaşı',
+    '04-23 Ulusal Egemenlik ve Çocuk Bayramı',
+    '05-01 Emek ve Dayanışma Günü',
+    '05-19 Atatürk\'ü Anma, Gençlik ve Spor Bayramı',
+    '07-15 Demokrasi ve Millî Birlik Günü',
+    '08-30 Zafer Bayramı',
+    '10-29 Cumhuriyet Bayramı',
+    '# Dinî bayramlar (YYYY-AA-GG Açıklama) — her yıl Diyanet takviminden kontrol ediniz.',
+    '2025-03-30 Ramazan Bayramı', '2025-03-31 Ramazan Bayramı', '2025-04-01 Ramazan Bayramı',
+    '2025-06-06 Kurban Bayramı', '2025-06-07 Kurban Bayramı', '2025-06-08 Kurban Bayramı', '2025-06-09 Kurban Bayramı',
+    '2026-03-20 Ramazan Bayramı', '2026-03-21 Ramazan Bayramı', '2026-03-22 Ramazan Bayramı',
+    '2026-05-27 Kurban Bayramı', '2026-05-28 Kurban Bayramı', '2026-05-29 Kurban Bayramı', '2026-05-30 Kurban Bayramı',
+    '2027-03-09 Ramazan Bayramı', '2027-03-10 Ramazan Bayramı', '2027-03-11 Ramazan Bayramı',
+    '2027-05-16 Kurban Bayramı', '2027-05-17 Kurban Bayramı', '2027-05-18 Kurban Bayramı', '2027-05-19 Kurban Bayramı',
+    '# 2028 ve sonrası: Diyanet takvimi yayımlanınca buraya ekleyiniz.'
+  ].join('\n');
+
+  S.DEFAULT_TEXTS = {
+    kanun943:
+      'İfadesi alınmak amacıyla düzenlenen yakalama emri üzerine mesai saatleri dışında yakalanan ve belirlenen tarihte yargı mercii önünde hazır bulunmayı taahhüt eden kişinin serbest bırakılması, Cumhuriyet savcısı tarafından emredilebilir. Bu hüküm her yakalama emri için ancak bir kez uygulanabilir. Taahhüdünü yerine getirmeyen kişiye, yakalama emrinin düzenlendiği yer Cumhuriyet savcısı tarafından üçbin otuzbeş Türk lirası idari para cezası verilir.',
+    haklar: [
+      'Kimliğinizle ilgili sorulara doğru cevap vermek zorundasınız. Kimliğiniz ile ilgili bilgileri vermemeniz veya yanlış bilgi vermeniz suç teşkil edecektir.',
+      'İsnat edilen suç hakkında açıklamada bulunmama yani susma hakkına sahipsiniz.',
+      'Yakalandığınızı ve/veya gözaltına alındığınızı yakınlarınıza haber verme hakkınız vardır. Haber vermek istediğiniz yakınınıza veya belirlediğiniz bir kişiye veya yazılı olarak karşı çıkmadığınız takdirde büyükelçiliğinize, konsolosluğunuza durum derhal bildirilecektir.',
+      'Aleyhinize var olan şüpheleri ortadan kaldırmak için lehinize olan hususları öne sürebilirsiniz.',
+      'Müdafi tayin hakkınız vardır. Müdafi tayin edebilecek durumunuz yoksa baro tarafından tayin edilebilecek bir müdafiin hukuki yardımından yararlanabilirsiniz. Müdafi ile görüşme ve konuşma hakkınız vardır. Müdafiiniz ifade alma esnasında hazır bulunabilir.',
+      'Yakalama, gözaltına alma işlemine veya gözaltı süresinin uzatılmasına ilişkin Cumhuriyet Savcısının yazılı emrine karşı, hemen serbest bırakılmanızı sağlamak için Sulh Ceza Hâkimine başvurabilirsiniz.'
+    ].join('\n'),
+    taahhutNot: '(İş bu tutanak CMK 161/3 maddesi uyarınca nöbetçi Cumhuriyet Savcısının sözlü talimatı ile hazırlanmış olup mümkün olan en kısa sürede imzaya sunulur.)'
+  };
+
+  S.defaultSettings = function () {
+    return {
+      kurulumTamam: false,
+      birim: {
+        il: '', ilce: '',
+        kaymakamlik: '',            /* ör. KEMER KAYMAKAMLIĞI */
+        karakolUzun: '',            /* ör. Yeşilköy Jandarma Karakol Komutanlığı */
+        karakolKisa: '',            /* ör. Yeşilköy J.Krk.K.lığı. */
+        karakolImza: '',            /* ör. Yeşilköy J.Krk.K. */
+        sayi: '',                   /* ör. 12345678-270.99- */
+        adres: '', telefon: '', eposta: '',
+        gizlilik: 'HİZMETE ÖZEL'
+      },
+      komutan: { ad: '', rutbe: '' },
+      hazirlayan: { ad: '', unvan: '', telefon: '' },
+      personel: [],                 /* {id, ad, rutbe, sicil} */
+      savcilar: [],                 /* {id, ad, yer} */
+      varsayilan: {
+        taahhutGun: 5, gunTuru: 'is',
+        mesaiBas: '08:00', mesaiBit: '17:00',
+        ipc: '3.035,00 TL', ipcYil: '',
+        savcilikYeri: '',           /* ör. Kemer */
+        hastane: '',                /* ör. Kemer Devlet Hastanesi */
+        faaliyet: 'devriye',
+        duzenleyen: '',             /* personel id */
+        sonGunYaz: false,
+        yaziTipi: 'Arial', puntoBuyuk: 11,
+        ekler: 'Uyap Çıktısı|1\nKPS Çıktısı|1'
+      },
+      metinler: U.clone(S.DEFAULT_TEXTS),
+      tatiller: S.DEFAULT_HOLIDAYS,
+      logolar: { sol: null, sag: null, goster: true },
+      guvenlik: { otoSilGun: 0, kilitDk: 15 },
+      surum: 1
+    };
+  };
+
+  /* Derin birleştirme: eksik ayar alanlarını varsayılandan tamamlar */
+  function merge(def, val) {
+    if (val == null) return def;
+    if (Array.isArray(def) || typeof def !== 'object' || def === null) return val;
+    var out = {};
+    Object.keys(def).forEach(function (k) { out[k] = merge(def[k], val[k]); });
+    Object.keys(val).forEach(function (k) { if (!(k in out)) out[k] = val[k]; });
+    return out;
+  }
+
+  /* Eski sürüm ayarlarını günceller: 2027 bayram tarihleri Diyanet takvimiyle doğrulandı */
+  function migrate(st) {
+    if (typeof st.tatiller === 'string' && st.tatiller.indexOf('(tahmini)') >= 0) {
+      st.tatiller = st.tatiller.replace('# 2027 tarihleri tahminîdir, resmî takvim yayımlanınca düzeltiniz:', '# 2027 (Diyanet takvimi)')
+        .replace(/^(2027-0[35]-\d\d [^\n]*?) \(tahmini\)$/gm, '$1');
+    }
+  }
+
+  S.data = null;          /* { settings, cases } */
+  S.key = null;           /* CryptoKey (PIN etkinse) */
+  S.envelope = null;      /* şifreli zarf: { enc, salt, iv, ct } */
+
+  S.raw = function () { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
+  S.isEncrypted = function () {
+    var r = S.raw(); if (!r) return false;
+    try { return !!JSON.parse(r).enc; } catch (e) { return false; }
+  };
+  S.cryptoOk = function () { return !!(root.crypto && root.crypto.subtle && root.isSecureContext !== false); };
+
+  function fromPlain(obj) {
+    obj = obj || {};
+    S.data = { settings: merge(S.defaultSettings(), obj.settings || {}), cases: obj.cases || [] };
+    migrate(S.data.settings);
+  }
+
+  /* Şifresiz yükleme. Şifreliyse false döner (önce unlock gerekir). */
+  S.load = function () {
+    var r = S.raw();
+    if (!r) { fromPlain(null); return true; }
+    var obj; try { obj = JSON.parse(r); } catch (e) { obj = null; }
+    if (obj && obj.enc) { S.envelope = obj; return false; }
+    fromPlain(obj);
+    return true;
+  };
+
+  /* ---------- WebCrypto ---------- */
+  var te = new TextEncoder(), td = new TextDecoder();
+  function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
+  function unb64(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function deriveKey(pin, salt) {
+    return crypto.subtle.importKey('raw', te.encode(pin), 'PBKDF2', false, ['deriveKey']).then(function (base) {
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: 250000, hash: 'SHA-256' },
+        base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    });
+  }
+  function encryptWith(key, salt, obj) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, te.encode(JSON.stringify(obj))).then(function (ct) {
+      return { enc: 1, alg: 'AES-GCM/PBKDF2-SHA256-250k', salt: b64(salt), iv: b64(iv), ct: b64(ct) };
+    });
+  }
+  S.unlock = function (pin) {
+    var env = S.envelope; var salt = unb64(env.salt);
+    return deriveKey(pin, salt).then(function (key) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, key, unb64(env.ct)).then(function (pt) {
+        fromPlain(JSON.parse(td.decode(pt)));
+        S.key = key; S.salt = salt;
+        return true;
+      });
+    });
+  };
+  S.setPin = function (pin) {
+    if (!pin) { S.key = null; S.salt = null; return S.save(); }
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    return deriveKey(pin, salt).then(function (key) { S.key = key; S.salt = salt; return S.save(); });
+  };
+
+  var saving = Promise.resolve();
+  S.save = function () {
+    var snapshot = { settings: S.data.settings, cases: S.data.cases };
+    saving = saving.then(function () {
+      if (S.key) {
+        return encryptWith(S.key, S.salt, snapshot).then(function (env) {
+          localStorage.setItem(KEY, JSON.stringify(env)); S.envelope = env;
+        });
+      }
+      localStorage.setItem(KEY, JSON.stringify(snapshot));
+    }).catch(function (e) {
+      if (root.T.App && T.App.toast) T.App.toast('Kaydedilemedi: ' + (e && e.message ? e.message : e), 'err');
+      console.error(e);
+    });
+    return saving;
+  };
+
+  /* Yedek dosyası içeriği (şifre açıksa şifreli zarf olarak) */
+  S.exportBackup = function () {
+    var snapshot = { settings: S.data.settings, cases: S.data.cases };
+    if (S.key) return encryptWith(S.key, S.salt, snapshot).then(function (env) { env.yedek = 1; return env; });
+    return Promise.resolve({ yedek: 1, tarih: U.now(), settings: snapshot.settings, cases: snapshot.cases });
+  };
+  /* Yedek yükleme. Şifreli yedek için pin gerekir. mode: 'replace' | 'merge' */
+  S.importBackup = function (obj, pin, mode) {
+    var p;
+    if (obj.enc) {
+      p = deriveKey(pin || '', unb64(obj.salt)).then(function (key) {
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(obj.iv) }, key, unb64(obj.ct));
+      }).then(function (pt) { return JSON.parse(td.decode(pt)); });
+    } else p = Promise.resolve(obj);
+    return p.then(function (data) {
+      if (!data || !data.settings || !Array.isArray(data.cases)) throw new Error('Geçerli bir yedek dosyası değil.');
+      if (mode === 'merge') {
+        var ids = {}; S.data.cases.forEach(function (c) { ids[c.id] = 1; });
+        data.cases.forEach(function (c) { if (!ids[c.id]) S.data.cases.push(c); });
+      } else {
+        S.data = { settings: merge(S.defaultSettings(), data.settings), cases: data.cases };
+        migrate(S.data.settings);
+      }
+      return S.save();
+    });
+  };
+  S.wipe = function () { localStorage.removeItem(KEY); S.key = null; fromPlain(null); };
+
+  /* Otomatik silme: belirtilen günden eski kayıtları temizler. Silinen sayısını döndürür. */
+  S.purgeOld = function () {
+    var g = +S.data.settings.guvenlik.otoSilGun;
+    if (!g) return 0;
+    var limit = Date.now() - g * 86400000, before = S.data.cases.length;
+    S.data.cases = S.data.cases.filter(function (c) {
+      var t = U.parse(c.guncelleme || c.olusturma); return !t || t.getTime() >= limit;
+    });
+    var n = before - S.data.cases.length;
+    if (n) S.save();
+    return n;
+  };
+
+  /* ---------- Kayıt (olay) modeli ---------- */
+  S.newCase = function (tur) {
+    var st = S.data.settings, v = st.varsayilan;
+    var c = {
+      id: U.uid(), olusturma: U.now(), guncelleme: U.now(),
+      tur: tur || 'taahhut',
+      kisi: { tc: '', ad: '', baba: '', anne: '', dogumYeri: '', dogumTarihi: '', nufus: '', adres: '', telefon: '' },
+      emir: { mahkeme: '', dosya: '', suc: '', ifade: true },
+      olay: { yakalama: '', yer: '', ilceDahil: '', faaliyet: v.faaliyet || 'devriye', sekil: 'Mukavemetsiz', ozet: null },
+      savci: { ad: '', yer: v.savcilikYeri || st.birim.ilce || '', gorusme: '', talimat: null },
+      pers: { p1: v.duzenleyen || '', p2: '', p3: '' },
+      taahhut: { gun: v.taahhutGun, gunTuru: v.gunTuru, yer: '', serbest: '', takip: 'bekliyor', not: '' },
+      gozalti: { giris: '', cikis: '', sekil: 'B', sekilDiger: '', yakinAd: '', yakinlik: '', yakinTel: '', haber: '', esya: '', rapor: '', raporNo: '', doktor: ['6', '10'], doktorDiger: '' },
+      ust: { muhatap: null, alt: '', konu: null, metin: null, tarih: '', ekler: v.ekler || '' },
+      belgeler: null, nusha: {}
+    };
+    /* Son 18 saat içindeki son kayıttan personel ve savcıyı devral (aynı nöbet) */
+    var last = S.data.cases.slice().sort(function (a, b) { return (b.olusturma || '').localeCompare(a.olusturma || ''); })[0];
+    if (last && U.diffHours(last.olusturma, U.now()) < 18) {
+      c.pers = U.clone(last.pers);
+      c.savci.ad = last.savci.ad; c.savci.yer = last.savci.yer;
+    }
+    return c;
+  };
+  S.getCase = function (id) { return S.data.cases.filter(function (c) { return c.id === id; })[0]; };
+  S.upsertCase = function (c) {
+    c.guncelleme = U.now();
+    var i = S.data.cases.findIndex(function (x) { return x.id === c.id; });
+    if (i < 0) S.data.cases.push(c); else S.data.cases[i] = c;
+    return S.save();
+  };
+  S.deleteCase = function (id) {
+    S.data.cases = S.data.cases.filter(function (c) { return c.id !== id; });
+    return S.save();
+  };
+  S.person = function (id) {
+    return S.data.settings.personel.filter(function (p) { return p.id === id; })[0] || null;
+  };
+})(window);

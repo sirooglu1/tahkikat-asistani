@@ -1,0 +1,50 @@
+# Tahkikat Asistanı
+
+Yakalanan şahıslar için evrak hazırlama uygulaması. Tek veri girişiyle iki iş akışının tüm evrakını üretir:
+
+- **Taahhütle serbest bırakma (CMK 94/3):** Savcı Görüşme Tutanağı, Taahhüt Belgesi, Tebliğ Tebellüğ Tutanağı, Üst Yazı. İsteğe bağlı olarak Yakalama Tutanağı, Haklar Formu, Üst Arama Tutanağı ve Doktor Raporu İstem Yazısı da eklenebilir.
+- **Mevcutlu sevk / gözaltı:** Savcı Görüşme Tutanağı, Yakalama Tutanağı, Şüpheli ve Sanık Hakları Formu, Üst Arama Tutanağı, Yakınlarına Haber Verme Tutanağı, Adli Doktor Raporu İstem Yazısı, Sevk/Serbest Bırakma Tutanağı, Üst Yazı.
+
+Çıktılar doğrudan yazdırılabilir veya Word (.docx) olarak indirilebilir.
+
+## Çalıştırma
+
+**İnternetten açmak için:** [sirooglu1.github.io/tahkikat-asistani/uygulama](https://sirooglu1.github.io/tahkikat-asistani/uygulama/) (veriler yine yalnızca sizin tarayıcınızda tutulur).
+
+**Bilgisayardan açmak için:** `uygulama\index.html` dosyasına çift tıklayın. Microsoft Edge veya Google Chrome ile açılması önerilir.
+
+- Kurulum, internet bağlantısı ya da sunucu gerekmez.
+- İlk açılışta **Birim ve Personel Ayarları** ekranını bir kez doldurun.
+- Kayıtlar, açıldığı tarayıcının yerel deposunda tutulur. Edge ile girilen kayıtlar Chrome'da görünmez; hep aynı tarayıcıyı kullanın.
+- Kullanım adımları uygulamanın içindeki **Kullanım Kılavuzu** ekranındadır.
+
+## Veri gizliliği
+
+- Sayfanın güvenlik politikası (CSP) dış adreslere her türlü bağlantıyı engeller. Hiçbir veri bilgisayardan çıkmaz.
+- **Yedek ve Gizlilik** ekranından şunlar yapılabilir:
+  - PIN ile AES-256 şifreleme
+  - Hareketsiz kalınca otomatik kilit
+  - Eski kayıtların otomatik silinmesi
+  - Yedek alma ve geri yükleme
+- Word dosyalarına yazar veya kurum üst verisi eklenmez. İndirilen dosyaları EBYS/UYAP'a yükledikten sonra İndirilenler klasöründen silin.
+
+## Klasör yapısı
+
+```
+uygulama/
+  index.html          Uygulama (bunu açın)
+  css/uygulama.css    Arayüz ve A4 sayfa stilleri
+  js/util.js          Türkçe metin, tarih, T.C. doğrulama, iş günü hesabı
+  js/store.js         Yerel depolama, şifreleme, yedek
+  js/belgeler.js      Evrak şablonları
+  js/cikti-html.js    Önizleme ve yazdırma çıktısı
+  js/cikti-docx.js    Word (.docx) çıktısı (harici kütüphane yok)
+  js/ayristir.js      UYAP/KPS metninden otomatik doldurma
+  js/uygulama.js      Ekranlar ve iş akışı
+  js/logolar.js       Üst yazı logoları (Ayarlar'dan değiştirilebilir)
+```
+
+## Yılda bir kontrol edilecekler (Ayarlar ekranı)
+
+- **İdari para cezası tutarı:** CMK 94/3'teki tutar her yıl yeniden değerleme oranıyla güncellenir. Güncel tutarı girip "Bu yıl için doğruladım" düğmesine basın; basılmazsa taahhüt evrakında uyarı görünür.
+- **Dinî bayram tarihleri:** Liste 2027 sonuna kadar Diyanet takvimine göre dolu. 2028 tarihlerini Resmî Tatiller listesine ekleyin; eksik yıl için uygulama uyarı verir.
