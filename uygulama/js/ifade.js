@@ -378,6 +378,10 @@
       arg = arg && typeof arg === 'object' ? arg : {};
       f = I.yeni(arg.tur || 'supheli');
       if (arg.suc) f.suc = arg.suc;
+      if (arg.dosyaId) {
+        var dd = S.al('dosyalar', arg.dosyaId), dk = dd && dd.kisiler.filter(function (x) { return x.id === arg.kisiId; })[0];
+        if (dk) { f.kisi = T.Dosya.ifadeKimlik(dd, dk); f.dosyaId = dd.id; f.kisiId = dk.id; f.av.var = !!dk.av; var ds = T.Kontrol.esle(dd.olay.suc); if (ds) f.suc = ds.id; }
+      }
       if (arg.caseId) {
         var c = S.getCase(arg.caseId);
         if (c) { f.kisi = I.kisiKayittan(c, f.tur); f.caseId = c.id; var ks = T.Kontrol.esle(c.emir.suc); if (ks && !f.suc) f.suc = ks.id; }
@@ -392,6 +396,7 @@
     var html = '<div class="editor ifade-ed" data-mob="form">' +
       '<div class="ed-switch"><button type="button" data-m="form" class="on">Form</button><button type="button" data-m="prev">Önizleme <span class="cnt" id="if-cnt" hidden></span></button></div>' +
       '<div class="form-col" id="iform">' +
+      (f.dosyaId && S.al('dosyalar', f.dosyaId) ? '<div class="bn-top"><button type="button" class="btn sm" data-if="dosya">← Tahkikat dosyasına dön</button></div>' : '') +
       '<div class="ed-head"><h1 id="if-baslik">' + esc(t.ad) + ' İfade Tutanağı</h1><span class="meta" id="if-meta">' + (S.al('ifadeler', f.id) ? 'Kayıtlı · ' + U.dt(f.guncelleme) : 'Yazmaya başlayınca kendiliğinden kaydedilir') + '</span></div>' +
       '<div class="card"><h3><span class="num">1</span> Tutanak</h3><div class="body">' +
       '<div class="if-turler">' + I.SIRA.map(function (k) { return '<button type="button" class="chip' + (f.tur === k ? ' on' : '') + '" data-tur="' + k + '">' + esc(TUR[k].ad) + '</button>'; }).join('') + '</div>' +
@@ -515,6 +520,7 @@
         window.scrollTo(0, 0); return;
       }
       var a = b.dataset.if;
+      if (a === 'dosya') { I.flush(); A.go('dosya', f.dosyaId); return; }
       if (a === 'simdi') { var d = new Date(); f.tarih = U.toDateStr(d); f.saat = U.t(U.toLocal(d)); $('[data-f=tarih]', root).value = f.tarih; $('[data-f=saat]', root).value = f.saat; degisti(); }
       else if (a === 'yazdir') { I.flush(); A.printHtml(I.sayfa(f, false)); }
       else if (a === 'bosyaz') A.printHtml(I.sayfa(f, true));

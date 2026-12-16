@@ -205,6 +205,7 @@
     yarim.forEach(function (n) { isler.push('<button class="as-is" data-nott="' + n.id + '"><b>Bilgi notu yarım:</b> ' + esc(n.konu || 'konusuz') + '</button>'); });
     ifBos.forEach(function (f) { isler.push('<button class="as-is" data-ift="' + f.id + '"><b>İfade:</b> ' + esc(T.Ifade.kisiAd(f) || '(isimsiz)') + ' · beyan yazılmadı</button>'); });
     var T_ = [
+      ['dosya', 'Olay oldu, savcıyı aradım', 'Talimatlar, kişiler, ifadeler, tüm evrak'],
       ['sucustu', 'Olayda şüpheli yakaladım', 'Suçüstü · gözaltı ya da serbest, haklar, doktor, üst yazı'],
       ['yakalama', 'Aranan şahıs yakalandı', 'Taahhütle serbest ya da gözaltı ve sevk evrakı'],
       ['ifade', 'İfade alacağım', 'Şüpheli, müşteki, mağdur, bilgi sahibi'],

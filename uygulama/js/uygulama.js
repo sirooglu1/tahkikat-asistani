@@ -70,8 +70,8 @@
   }
   function go(v, arg) {
     if (pendingCase) flushSave();
-    flushNot(); if (T.Ifade) T.Ifade.flush();
-    var NAV_ES = { 'bilgi-notu': 'bilgi-notlari', 'bilgi-sihirbaz': 'bilgi-notlari', ifade: 'ifadeler', 'kontrol-suc': 'kontrol' };
+    flushNot(); if (T.Ifade) T.Ifade.flush(); if (T.Dosya) T.Dosya.flush();
+    var NAV_ES = { 'bilgi-notu': 'bilgi-notlari', 'bilgi-sihirbaz': 'bilgi-notlari', ifade: 'ifadeler', 'kontrol-suc': 'kontrol', dosya: 'dosyalar' };
     view = v; setNav(NAV_ES[v] || v);
     if (v !== 'duzenle' && v !== 'yeni-taahhut' && v !== 'yeni-mevcutlu' && v !== 'yeni-sucustu') cur = null;
     (VIEWS[v] || VIEWS.kayitlar)(arg);
@@ -996,6 +996,7 @@
       '</span><button type="button" class="btn sm blue" id="n-5n1k">' + (!n.cevap ? '5N1K sorularıyla hazırla' : n.uretilen == null ? 'Sorulara devam et' : 'Cevapları düzenle') + '</button></div>' +
       (App.notSupheliler(n).length ? '<div class="banner sz-banner" style="border-color:var(--suc)"><span>Şüpheli suçüstü yakalandıysa evrakı bu bilgilerle açın; olay saati, yer, suç, anlatım, şüpheli ve mağdur yeniden yazılmaz.</span><span class="row" style="gap:6px;flex-wrap:wrap">' +
         App.notSupheliler(n).map(function (p, i) { return '<button type="button" class="btn sm suc" data-nevrak="' + i + '">' + esc(U.formatName(p.ad)) + ' için suçüstü evrakı</button>'; }).join('') + '</span></div>' : '') +
+      (n.cevap ? '<div class="banner sz-banner"><span>Savcının talimatlarını almak, kişilerin ifadelerini ve tüm evrakı tek dosyada yürütmek için olayı tahkikat dosyasına aktarın.</span><button type="button" class="btn sm" data-ndosya="1">Tahkikat dosyası aç</button></div>' : '') +
       '<div class="bn-grid"><div><div class="card"><div class="body">' +
       '<div class="f"><label>Konu</label><input id="n-konu" list="bn-konular" value="' + esc(n.konu) + '" placeholder="Ör. Yaralamalı Trafik Kazası"><datalist id="bn-konular">' +
       BN.KONULAR.map(function (k) { return '<option value="' + esc(k) + '">'; }).join('') + '</datalist></div>' +
@@ -1044,6 +1045,7 @@
     });
     root.addEventListener('click', function (e) {
       var nb = e.target.closest('[data-nav]'); if (nb) { go(nb.dataset.nav); return; }
+      if (e.target.closest('[data-ndosya]')) { flushNot(); go('dosya', { notId: n.id }); return; }
       var ev = e.target.closest('[data-nevrak]');
       if (ev) { flushNot(); T.Asistan.sucustuSor(function (so) { go('yeni-sucustu', { sonuc: so, notId: n.id, kisi: +ev.dataset.nevrak }); }); }
     });
@@ -1260,6 +1262,8 @@
     kontrol: function () { T.Asistan.kontrol(); },
     'kontrol-suc': function (a) { T.Asistan.kontrolSuc(a); },
     ifadeler: function () { T.Ifade.liste(); },
+    dosyalar: function () { T.Dosya.liste(); },
+    dosya: function (a) { T.Dosya.ac(a && a.notId ? T.Dosya.nottan(S.getNot(a.notId).cevap) : a); },
     ifade: function (a) { T.Ifade.duzenle(a); },
     'bilgi-sihirbaz': viewSihirbaz,
     'yeni-taahhut': function () { openCase(S.newCase('taahhut')); },

@@ -100,6 +100,15 @@ textarea.is-auto { background: #fbfcfe; color: #39424e; }
 details.mdk > summary { cursor: pointer; font-weight: 600; color: var(--accent-2); padding: 4px 0; }
 details.mdk[open] > summary { margin-bottom: 6px; }
 .as-tile.one { border-color: var(--suc); border-width: 1.5px; }
+.ds-kisi > h3 .ds-ad { flex: 1; }
+.ds-evr { margin-top: 10px; border-top: 1px solid var(--line2); padding-top: 10px; }
+.ds-evr > b { display: block; margin-bottom: 4px; }
+.ds-satir { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.ds-alt { margin: 4px 0 8px 26px; padding-left: 10px; border-left: 2px solid var(--line2); }
+.ds-is { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 0; border-bottom: 1px solid var(--line2); }
+.ds-is:last-child { border-bottom: 0; }
+.ds-is-ad { flex: 1; min-width: 160px; }
+.ds-is .chk { padding: 0; }
 .as-tile.one b { color: var(--suc); }
 .seg.blue button.on { background: var(--accent-2); }
 

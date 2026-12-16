@@ -103,7 +103,7 @@
 
   S.data = null;          /* { settings, cases, notlar, ifadeler, kontroller } */
   /* Kayıtlarla birlikte saklanan, yedeğe ve otomatik silmeye dahil diğer listeler */
-  var KOL = ['notlar', 'ifadeler', 'kontroller'];
+  var KOL = ['notlar', 'ifadeler', 'kontroller', 'dosyalar'];
   S.KOL = KOL;
   function veri(settings, obj) {
     var d = { settings: settings, cases: (obj && obj.cases) || [] };
@@ -293,6 +293,34 @@
     S.data.cases = S.data.cases.filter(function (c) { return c.id !== id; });
     return S.save();
   };
+  /* Tahkikat dosyası: bir olay, birden fazla kişi (şüpheli, mağdur, müşteki, tanık), savcının talimatları */
+  S.newDosya = function () {
+    var st = S.data.settings, v = st.varsayilan;
+    var d = {
+      id: U.uid(), olusturma: U.now(), guncelleme: U.now(),
+      olay: { zaman: '', yer: '', faaliyet: 'ihbar', suc: '', sorusturma: '', anlatim: '' },
+      savci: { ad: '', yer: v.savcilikYeri || st.birim.ilce || '', gorusme: '' },
+      kisiler: [],
+      olayIs: { gorgu: false, kamera: false, arastirma: false, elkoyma: false, tespit: '', esya: '', zaman: '', hazirAd: '', hazirSifat: '', yapildi: {} },
+      talimat: null,
+      pers: { p1: v.duzenleyen || '', p2: '', p3: '' },
+      ekler: v.ekler ? String(v.ekler).split(/\r?\n/).filter(function (l) { return !/^\s*uyap/i.test(l); }).join('\n') : ''
+    };
+    var last = S.data.cases.concat(S.data.dosyalar || []).sort(function (a, b) { return (b.olusturma || '').localeCompare(a.olusturma || ''); })[0];
+    if (last && U.diffHours(last.olusturma, U.now()) < 18) { d.pers = U.clone(last.pers); if (last.savci) { d.savci.ad = last.savci.ad; d.savci.yer = last.savci.yer || d.savci.yer; } }
+    return d;
+  };
+  S.yeniKisi = function (rol) {
+    var k = { id: U.uid(), rol: rol, ad: '', tc: '', baba: '', anne: '', dogumYeri: '', dogumTarihi: '', nufus: '', adres: '', telefon: '', cins: 'E',
+      ifade: true, av: false, deliller: '', doktor: false, raporNo: '' };
+    if (rol === 'supheli') {
+      k.haklar = true; k.sevk = true; k.yakalama = false; k.yakZaman = ''; k.mukavemet = false;
+      k.gozalti = false; k.gz = { giris: '', cikis: '', sekil: 'B', sekilDiger: '', yakinAd: '', yakinlik: '', yakinTel: '', haber: '', esya: '', rapor: '', raporNo: '', doktor: ['6', '10'], doktorDiger: '', cikisDoktor: ['7', '10'], uzatma: 0 };
+    }
+    if (rol === 'magdur' || rol === 'musteki') { k.doktorMadde = ['1', '2', '4d']; }
+    return k;
+  };
+
   /* Olay bilgi notları */
   S.newNot = function () {
     return { id: U.uid(), olusturma: U.now(), guncelleme: U.now(), konu: '', tarih: '', yer: '', metin: '', kalip: S.data.settings.varsayilan.bnKalip || 'kisa', cevap: null, uretilen: null };

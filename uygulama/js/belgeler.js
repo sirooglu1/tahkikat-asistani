@@ -19,6 +19,7 @@
     { id: 'haber', ad: 'Yakınlarına Haber Verme Tutanağı', ek: 'Yakınlarına Haber Verme Tutanağı', tur: ['mevcutlu'] },
     { id: 'doktor', ad: 'Adli Doktor Raporu İstem Yazısı', ek: 'Adli Doktor Raporu', tur: ['mevcutlu', 'taahhut'] },
     { id: 'mdoktor', ad: 'Mağdur Adli Muayene İstem Yazısı', ek: 'Mağdura Ait Adli Doktor Raporu', tur: ['mevcutlu'], sucustu: true },
+    { id: 'cdoktor', ad: 'Çıkış Adli Muayene İstem Yazısı', ek: 'Çıkış Adli Doktor Raporu', tur: ['mevcutlu'], dosya: true },
     { id: 'sevk', ad: 'Sevk / Serbest Bırakma Tutanağı', ek: 'Sevk ve Serbest Bırakma Tutanağı', tur: ['mevcutlu'] },
     { id: 'ustyazi', ad: 'Üst Yazı', ek: null, tur: ['taahhut', 'mevcutlu'] }
   ];
@@ -26,7 +27,7 @@
     taahhut: { savci: 1, taahhut: 1, teblig: 1, ustyazi: 1 },
     mevcutlu: { savci: 1, yakalama: 1, haklar: 1, ustarama: 1, haber: 1, doktor: 1, sevk: 1, ustyazi: 1 },
     /* Suçüstü yakalanıp gözaltına alınmadan ifadesi alınarak serbest bırakılan şüpheli */
-    gozaltisiz: { savci: 1, yakalama: 1, haklar: 1, ustarama: 1, doktor: 1, ustyazi: 1 }
+    gozaltisiz: { savci: 1, yakalama: 1, haklar: 1, ustarama: 1, doktor: 1, sevk: 1, ustyazi: 1 }
   };
   /* Yakalama nedeni: 'emir' (aranan şahıs, yakalama emri) | 'sucustu' (olay yerinde, CMK 90/1) */
   D.sucustu = function (c) { return c.neden === 'sucustu'; };
@@ -35,7 +36,7 @@
   /* Olay yerinde tespit ya da el konulan eşya yazıldıysa olay yeri / el koyma tutanağı hazırlanır */
   D.elkoymaVar = function (c) { return D.sucustu(c) && !!c.elkoyma && !!(U.trim(c.elkoyma.esya) || U.trim(c.elkoyma.tespit)); };
   D.uygun = function (c) {
-    return D.LIST.filter(function (d) { return d.tur.indexOf(c.tur) >= 0 && (!d.sucustu || D.sucustu(c)); });
+    return D.LIST.filter(function (d) { return !d.dosya && d.tur.indexOf(c.tur) >= 0 && (!d.sucustu || D.sucustu(c)); });
   };
   D.varsayilanSet = function (c) {
     if (c.tur !== 'mevcutlu') return D.DEFAULT_SET[c.tur];
@@ -419,11 +420,12 @@
     var m = { t: 2.0, r: 2.0, b: 2.0, l: 2.5 }, cw = W - 4.5, c = x.c, ek = c.elkoyma || {}, z = x.olayZ, gz = c.savci.gorusme || x.gorusme;
     var emir = U.trim(c.savci.ad) ? x.savciYer + ' Cumhuriyet Savcısı ' + x.savci + ' (sözlü emir' + (gz ? ', ' + U.dt(gz) : '') + ')' : BOS;
     var esya = x.elEsya.length;
-    var b = [].concat(SP(1), [P('**OLAY YERİ TESPİT VE EL KOYMA TUTANAĞI**', { align: 'center' })], SP(1), [
+    var baslik = esya ? 'OLAY YERİ TESPİT VE EL KOYMA TUTANAĞI' : (c._elBaslik || 'OLAY YERİ TESPİT VE EL KOYMA TUTANAĞI');
+    var b = [].concat(SP(1), [P('**' + baslik + '**', { align: 'center' })], SP(1), [
       KV([
         ['Olay Tarihi ve Saati', z ? U.dt(z) : BOS], ['Olay Yeri', x.yer], ['Suç', x.sucAd],
         U.trim(c.emir.dosya) ? ['Soruşturma No', x.dosya] : null,
-        ['Şüpheli', x.ad + (U.trim(c.kisi.tc) ? ' (T.C.: ' + x.tc + ')' : '')],
+        [c._supheliler && c._supheliler.length > 1 ? 'Şüpheliler' : 'Şüpheli', c._supheliler ? U.safe(c._supheliler.join(', ')) || BOS : x.ad + (U.trim(c.kisi.tc) ? ' (T.C.: ' + x.tc + ')' : '')],
         x.magdurAd ? ['Mağdur', x.magdurAd] : null,
         esya ? ['El Koyma Emri', emir] : null
       ], 4.5, cw)
@@ -436,7 +438,7 @@
       P('El konulan eşya ambalajlanıp etiketlenerek muhafaza altına alınmış olup Cumhuriyet Başsavcılığına teslim edilmek üzere iş bu tutanak olay yerinde tarafımızdan tanzim edilerek' +
         (U.trim(ek.hazirAd) ? ' hazır bulunanla birlikte' : '') + ' müştereken imza altına alınmıştır.', { align: 'justify', indent: 1.25, line: 1.3, before: 4 })
     ]) : [
-      P('Olay yerinde el konulacak eşyaya rastlanmamış olup iş bu tutanak olay yerinde tarafımızdan tanzim edilerek' + (U.trim(ek.hazirAd) ? ' hazır bulunanla birlikte' : '') +
+      P((c._elkoymaYok ? 'İş bu tutanak' : 'Olay yerinde el konulacak eşyaya rastlanmamış olup iş bu tutanak') + ' olay yerinde tarafımızdan tanzim edilerek' + (U.trim(ek.hazirAd) ? ' hazır bulunanla birlikte' : '') +
         ' müştereken imza altına alınmıştır.', { align: 'justify', indent: 1.25, line: 1.3 })
     ], [
       P(x.elZ ? U.d(x.elZ) + ' Saat: ' + U.t(x.elZ) : BOS, { align: 'right', before: 6 })
@@ -454,11 +456,16 @@
       baslik: 'Mağdurun Açık Kimlik Bilgisi', kim: 'mağdurun'
     }, md.doktor || [], md.doktorDiger || '');
   };
+  /* Gözaltından çıkışta muayene (tahkikat dosyası): emniyet odasından çıkarılırken darp-cebir izi */
+  D.build.cdoktor = function (x) {
+    var g = x.c.gozalti;
+    return doktorYazi(x, 'cdoktor', { tc: x.tc, ad: x.ad, babaAnne: x.babaAnne, tel: x.tel, baslik: 'Şahsın Açık Kimlik Bilgisi', kim: 'şüphelinin' }, g.cikisDoktor || ['7', '10'], '', x.cikis || x.giris);
+  };
   D.build.doktor = function (x) {
     var g = x.c.gozalti;
     return doktorYazi(x, 'doktor', { tc: x.tc, ad: x.ad, babaAnne: x.babaAnne, tel: x.tel, baslik: 'Şahsın Açık Kimlik Bilgisi', kim: x.sucustu ? 'şüphelinin' : 'şahsın' }, g.doktor || [], g.doktorDiger || '');
   };
-  function doktorYazi(x, id, kisi, secim, diger) {
+  function doktorYazi(x, id, kisi, secim, diger, tarihZorla) {
     var m = { t: 1.0, r: 1.5, b: 1.0, l: 2.0 }, cw = W - 3.5, g = { doktorDiger: diger };
     var sel = {}; secim.forEach(function (k) { sel[String(k)] = 1; });
     var items = D.DOKTOR.filter(function (it) {
@@ -475,7 +482,7 @@
     /* Matbudaki numaralar korunduğu için diğer istem 11. madde olur */
     if (U.trim(g.doktorDiger)) lines.push(P('11-\t( X ) ' + U.safe(g.doktorDiger), { left: 0.9, hang: 0.8, after: 2 }));
     if (!lines.length) lines.push(P('……………………………………………………………', { left: 0.9 }));
-    var tarih = x.c.tur === 'mevcutlu' && id === 'doktor' && !x.gozaltisiz ? (x.giris || x.yakalama) : x.yakalama;
+    var tarih = tarihZorla || (x.c.tur === 'mevcutlu' && id === 'doktor' && !x.gozaltisiz ? (x.giris || x.yakalama) : x.yakalama);
     var b = [].concat([sayiSatiri(x, cw, tarih), P('Konu\t: Adli Doktor Raporunun Verilmesi.')], SP(2), [
       P('**' + U.up(x.hastane) + ' BAŞTABİPLİĞİNE**', { align: 'center' })
     ], SP(1), [
@@ -520,8 +527,12 @@
 
   D.build.haklar = function (x) {
     var m = { t: 1.0, r: 1.5, b: 1.0, l: 2.0 }, cw = W - 3.5, mev = x.c.tur === 'mevcutlu' && !x.gozaltisiz;
-    /* Suçüstünde yakalamayı kolluk yapar (CMK 90/1); gözaltı savcının emriyle olur */
-    var bildirim = x.sucustu
+    /* Suçüstünde yakalamayı kolluk yapar (CMK 90/1); gözaltı savcının emriyle olur.
+       Tahkikat dosyasında yakalanmadan ifadeye çağrılan şüpheli için yakalama satırları "Yakalanmadı" olur. */
+    var yk = !!x.c.olay.yakalanmadi;
+    var bildirim = yk
+      ? '**' + x.sucAd + '** ' + (x.sucCoklu ? 'suçları' : 'suçu') + '/şüphesi ile hakkınızda soruşturma yürütülmektedir. Başka suçlara karışmış olma ihtimaliniz de aynı zamanda soruşturma kapsamındadır.'
+      : x.sucustu
       ? '**' + x.sucAd + '** ' + (x.sucCoklu ? 'suçları' : 'suçu') + '/şüphesi ile suçüstü yakalandınız' + (mev ? ' ve Cumhuriyet Savcısının emri ile gözaltına alındınız' : '') + '. Başka suçlara karışmış olma ihtimaliniz de aynı zamanda soruşturma kapsamındadır.'
       : '**' + x.sucAd + '** ' + (x.sucCoklu ? 'suçları' : 'suçu') + '/şüphesi ile Cumhuriyet Savcısının talimatı ile yakalandınız' + (mev ? '/gözaltına alındınız' : '') + '. Başka suçlara karışmış olma ihtimaliniz de aynı zamanda soruşturma kapsamındadır.';
     var haklar = String(x.st.metinler.haklar || '').split(/\r?\n/).map(U.trim).filter(Boolean).map(U.safe);
@@ -535,12 +546,12 @@
       kimlik(x, cw, 6.5, { size: fs }),
       P('**ŞAHSIN YAKALANDIĞI**', { before: 6, after: 2 }),
       KV([
-        ['Tarih - Saat', x.yakalama ? U.dt(x.yakalama) : BOS], ['Yer (Cadde ve Sokak)', x.yer],
-        ['Yakalamanın Hangi Koşulda Yapıldığı', x.sucustu ? 'Suçüstü, ' + U.low(x.sekil) : x.sekil], ['Yakalamaya Neden Olan Suç', x.suc],
-        ['Yakalamayı Yapan Görevliler', gor],
-        ['Yakalamanın Haber Verildiği C. Savcısı', x.savci],
-        ['Gözaltına Alma Emrini Veren C. Savcısı', mev ? x.savci : '---'],
-        ['Gözaltına Alınma Tarih ve Saati', mev ? (x.giris ? U.dt(x.giris) : BOS) : '---']
+        ['Tarih - Saat', yk ? 'Yakalanmadı' : x.yakalama ? U.dt(x.yakalama) : BOS], ['Yer (Cadde ve Sokak)', yk ? 'Yakalanmadı' : x.yer],
+        ['Yakalamanın Hangi Koşulda Yapıldığı', yk ? 'Yakalanmadı' : x.sucustu ? 'Suçüstü, ' + U.low(x.sekil) : x.sekil], ['Yakalamaya Neden Olan Suç', x.suc],
+        ['Yakalamayı Yapan Görevliler', yk ? 'Yakalanmadı' : gor],
+        ['Yakalamanın Haber Verildiği C. Savcısı', yk ? 'Yakalanmadı' : x.savci],
+        ['Gözaltına Alma Emrini Veren C. Savcısı', mev ? x.savci : x.gozaltisiz ? 'Alınmadı' : '---'],
+        ['Gözaltına Alınma Tarih ve Saati', mev ? (x.giris ? U.dt(x.giris) : BOS) : x.gozaltisiz ? 'Alınmadı' : '---']
       ], 6.5, cw, { size: fs })
     ], SP(1, fs), [
       P(bildirim, { align: 'justify', size: fs, after: 4 }),
@@ -615,21 +626,23 @@
 
   D.build.sevk = function (x) {
     var m = { t: 1.0, r: 1.5, b: 1.0, l: 2.0 }, cw = W - 3.5, g = x.c.gozalti, fs = 10.5;
-    function sek(k, t) { return g.sekil === k ? '__**' + t + '**__' : t; }
+    /* Gözaltına alınmadan ifadesi alınıp bırakılan şüpheli: karakoldan serbest (A) */
+    var sekil = x.gozaltisiz ? 'A' : g.sekil;
+    function sek(k, t) { return sekil === k ? '__**' + t + '**__' : t; }
     var uzun = x.gozaltiSaat != null && x.gozaltiSaat > 24;
     var b = [].concat([
       P('**T.C.**', { align: 'center' }), P('**İÇİŞLERİ BAKANLIĞI**', { align: 'center' }),
       P('**SEVK / SERBEST BIRAKMA TUTANAĞI**', { align: 'center', after: 6 }),
       P('**GÖZALTINA ALINMASINA KARAR VEREN**', { after: 2 }),
-      KV([['C. Savcısının Adı Soyadı', x.savci]], 6.5, cw, { size: fs }),
+      KV([['C. Savcısının Adı Soyadı', x.gozaltisiz ? 'Alınmadı' : x.savci]], 6.5, cw, { size: fs }),
       P('**GÖZALTINA ALAN BİRİMİN**', { before: 6, after: 2 }),
       KV([['İli', x.il], ['İlçesi', x.ilce], ['Karakolu / Bürosu', x.karakolKisa]], 6.5, cw, { size: fs }),
       P('**ŞÜPHELİ / SANIĞIN**', { before: 6, after: 2 }),
       kimlik(x, cw, 6.5, { size: fs }),
       P('**GÖZALTINA ALINDIĞI**', { before: 6, after: 2 }),
-      KV([['Tarih - Saat', x.giris ? U.dt(x.giris) : BOS]], 6.5, cw, { size: fs }),
+      KV([['Tarih - Saat', x.gozaltisiz ? 'Alınmadı' : x.giris ? U.dt(x.giris) : BOS]], 6.5, cw, { size: fs }),
       P('**GÖZALTINDAN ÇIKARILDIĞI**', { before: 6, after: 2 }),
-      KV([['Tarih - Saat', x.cikis ? U.dt(x.cikis) : BOS]], 6.5, cw, { size: fs }),
+      KV([['Tarih - Saat', x.gozaltisiz ? 'Alınmadı' : x.cikis ? U.dt(x.cikis) : BOS]], 6.5, cw, { size: fs }),
       P('**GÖZALTINDAN ÇIKARILMA ŞEKLİ**', { before: 6, after: 2 }),
       P(sek('A', 'A)\tKarakoldan / Şubeden serbest bırakma.'), { left: 0.6, size: fs }),
       P(sek('B', 'B)\tCumhuriyet Başsavcılığına sevk edilmiştir.'), { left: 0.6, size: fs }),
@@ -638,8 +651,8 @@
       P(uzun ? 'a) ……… C. Başsavcılığının …/…/…… gün ve ……… sayılı emri ile (…) gün nezarette kalmıştır.' : 'a) ---', { left: 0.6, size: fs }),
       P(uzun ? 'b) ……… Sulh Ceza Hâkimliğinin …/…/…… gün ve ……… sayılı kararıyla (…) gün nezarette kalmıştır.' : 'b) ---', { left: 0.6, size: fs, after: 6 }),
       KV([
-        ['Gözaltına Alınma Sırasındaki Raporu Veren Makam', x.hastane],
-        ['Raporun Tarihi ve Numarası', g.raporNo ? U.safe(g.raporNo) : '……………'],
+        ['Gözaltına Alınma Sırasındaki Raporu Veren Makam', x.gozaltisiz ? 'Alınmadı' : x.hastane],
+        ['Raporun Tarihi ve Numarası', x.gozaltisiz ? 'Alınmadı' : g.raporNo ? U.safe(g.raporNo) : '……………'],
         ['Nezarethaneden Geçici Ayrılışlar', '---'],
         ['Şahsi Eşyalarının Teslim Edilip Edilmediği', U.trim(g.esya) ? 'Teslim edildi.' : '---'],
         ['Diğer Hususlar', '---']
