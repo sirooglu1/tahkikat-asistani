@@ -124,7 +124,10 @@
 
     /* Suçüstü: konu olaydır, "aranan şahıs" değil */
     if (x.sucustu) {
-      var sucA = dolu(e.suc) ? sucAdi(e.suc) : '';
+      var sbS = D.sucBirlestir(dolu(e.suc) ? sucAdi(e.suc) : '');
+      var sucA = sbS.ad;
+      /* Olay saati (ihbar) ayrı girildiyse açılış onunla, yakalama anı ayrıca yazılır */
+      var oz = x.olayZ, ot = oz ? U.d(oz) : EKSIK, os = oz ? U.t(oz, '.') : EKSIK, yAni = D.yakalamaAni(x);
       var an = temiz(x.anlatim);
       var devam = /[dt][ıiuü]ğ[ıiuü]$/.test(U.low(an));
       var kisiK = '*' + ad + ' (T.C.:' + tc + ', ' + (yas == null ? EKSIK : yas) + ' Yaş, ' + dYeri + ')*';
@@ -138,16 +141,16 @@
       if (!det) {
         t.push('*KONU:* ' + (sucA ? sucA + ' Olayı (Şüphelinin Yakalanması)' : 'Şüphelinin Suçüstü Yakalanması'), '');
         t.push('*AÇIKLAMA:*');
-        var g1 = GIRINTI + il + ' İli, ' + ilce + ' İlçesi, ' + yer + ', ' + tarih + ' günü saat ' + saat + ' sıralarında meydana gelen ';
-        var yk = '*' + (sucA || EKSIK) + '* suçundan şüpheli ' + kisiK + ' isimli şahıs *' + birim + '* ekiplerince suçüstü yakalanmıştır.';
+        var g1 = GIRINTI + il + ' İli, ' + ilce + ' İlçesi, ' + yer + ', ' + ot + ' günü saat ' + os + ' sıralarında meydana gelen ';
+        var yk = '*' + (sucA || EKSIK) + '* ' + sbS.ek + ' şüpheli ' + kisiK + ' isimli şahıs *' + birim + '* ekiplerince ' + yAni + 'suçüstü yakalanmıştır.';
         t.push(an ? g1 + 'olayda; ' + an + (devam ? ' tespit edilmiş, olayla ilgili ' : '. Olayla ilgili ') + yk : g1 + 'olayda ' + yk);
         t.push(GIRINTI + (sonucS ? 'Şüpheli ' + savciYer + ' Nöb. C. Savcısının talimatı ile ' + sonucS : 'Şüpheli hakkında ' + savciYer + ' Nöb. C. Savcısının talimatı doğrultusunda işlem yapılmaktadır.'));
         t.push('', '*Arz Ederim*');
       } else {
         t.push('*KONU: ' + (sucA ? sucA + ' Olayı ve Şüphelinin Yakalanması' : 'Şüphelinin Suçüstü Yakalanması') + '*', '');
         t.push('*AÇIKLAMA*', '');
-        t.push(GIRINTI + tarih + ' tarihinde saat ' + saat + ' sıralarında, ' + il + ' ili, ' + ilce + ' ilçesi, ' + yer + ' meydana gelen olaya *' + birim + '* ekiplerince müdahale edilmiştir.', '');
-        t.push(GIRINTI + 'Yapılan çalışmada; ' + (an ? an + (devam ? ' tespit edilmiş olup olayla ilgili ' : '. Olayla ilgili ') : '') + '"' + (sucA || EKSIK) + '" suçundan şüpheli ' + kisiD + ' isimli şahıs suçüstü yakalanmıştır.', '');
+        t.push(GIRINTI + ot + ' tarihinde saat ' + os + ' sıralarında, ' + il + ' ili, ' + ilce + ' ilçesi, ' + yer + ' meydana gelen olaya *' + birim + '* ekiplerince müdahale edilmiştir.', '');
+        t.push(GIRINTI + 'Yapılan çalışmada; ' + (an ? an + (devam ? ' tespit edilmiş olup olayla ilgili ' : '. Olayla ilgili ') : '') + '"' + (sucA || EKSIK) + '" ' + sbS.ek + ' şüpheli ' + kisiD + ' isimli şahıs ' + yAni + 'suçüstü yakalanmıştır.', '');
         t.push(GIRINTI + 'Yakalanan şüpheliye yakalama nedeni ve kanuni hakları bildirilmiş, ' + savciYer + ' Cumhuriyet Başsavcılığı Nöbetçi Cumhuriyet Savcısı ile irtibat kurulmuştur. ' + (sonucS ? 'Alınan talimat doğrultusunda şüpheli ' + sonucS : 'Şüpheli hakkında alınan talimat doğrultusunda işlem yapılmaktadır.'));
         t.push('', '*ARZ EDERİM.*');
       }

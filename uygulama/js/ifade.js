@@ -65,8 +65,9 @@
   /* Yakalama kaydındaki şahıstan (ya da mağdurdan) kimlik */
   I.kisiKayittan = function (c, tur) {
     if (magdurdanMi(c, tur)) {
-      var m = c.magdur, mn = U.splitName(U.formatName(m.ad)), q = I.bosKisi();
+      var m = c.magdur, mn = U.splitName(U.formatName(m.ad)), q = I.bosKisi(), mnf = String(m.nufus || '').split(/\s*[-–\/]\s*/);
       q.ad = mn.ad; q.soyad = mn.soyad; q.tc = m.tc || ''; q.baba = m.baba || ''; q.anne = m.anne || ''; q.tel = m.telefon || '';
+      q.dyer = m.dogumYeri || ''; q.dtar = U.normDate(m.dogumTarihi || ''); q.nil = mnf[0] || ''; q.nilce = mnf[1] || ''; q.nmah = mnf[2] || ''; q.adres = m.adres || '';
       return q;
     }
     var k = c.kisi, nm = U.splitName(U.formatName(k.ad)), nf = String(k.nufus || '').split(/\s*[-–\/]\s*/);
@@ -362,6 +363,12 @@
     });
   };
 
+  /* Bağlanabilecek evrak dosyaları: son kayıtlar, bağlı olan her zaman listede */
+  function dosyalar(secili) {
+    var L = S.data.cases.slice().sort(function (a, b) { return (b.olay.yakalama || b.olusturma || '').localeCompare(a.olay.yakalama || a.olusturma || ''); }).slice(0, 20);
+    if (secili && !L.some(function (c) { return c.id === secili; })) { var c = S.getCase(secili); if (c) L.unshift(c); }
+    return L;
+  }
   /* Düzenleyici */
   var mob = 'form';
   I.duzenle = function (arg) {
@@ -390,7 +397,10 @@
       '<div class="if-turler">' + I.SIRA.map(function (k) { return '<button type="button" class="chip' + (f.tur === k ? ' on' : '') + '" data-tur="' + k + '">' + esc(TUR[k].ad) + '</button>'; }).join('') + '</div>' +
       '<div class="grid g3" style="margin-top:12px">' + fld('Tarih', '<input type="date" data-f="tarih" value="' + esc(f.tarih) + '">') +
       fld('Saat', '<div class="row"><input type="time" data-f="saat" value="' + esc(f.saat) + '"><button type="button" class="btn sm" data-if="simdi">Şimdi</button></div>') +
-      fld('Suç tipi (sorular için)', '<select data-f="suc"><option value="">Seçilmedi</option>' + T.Kontrol.SUCLAR.map(function (s) { return '<option value="' + s.id + '"' + (f.suc === s.id ? ' selected' : '') + '>' + esc(s.ad) + '</option>'; }).join('') + '</select>') + '</div></div></div>' +
+      fld('Suç tipi (sorular için)', '<select data-f="suc"><option value="">Seçilmedi</option>' + T.Kontrol.SUCLAR.map(function (s) { return '<option value="' + s.id + '"' + (f.suc === s.id ? ' selected' : '') + '>' + esc(s.ad) + '</option>'; }).join('') + '</select>') + '</div>' +
+      fld('Evrak dosyası (üst yazının ek listesine girer)', '<select data-f="caseId"><option value="">Bağlı değil</option>' + dosyalar(f.caseId).map(function (c) {
+        return '<option value="' + c.id + '"' + (f.caseId === c.id ? ' selected' : '') + '>' + esc([U.formatName(c.kisi.ad) || '(isimsiz)', c.emir.suc, U.d(c.olay.yakalama)].filter(Boolean).join(' · ')) + '</option>';
+      }).join('') + '</select>', 'full', 'Kimliği bir kayıttan aldığınızda o kayda kendiliğinden bağlanır.') + '</div></div>' +
       '<div class="card"><h3><span class="num">2</span> İfadeyi Alan</h3><div class="body"><div class="grid">' +
       fld('İfadeyi alan', persSec('alan'), 'full') + fld('Adı Soyadı', inp('alan.ad', f.alan.ad)) + fld('Rütbesi', inp('alan.rutbe', f.alan.rutbe)) +
       fld('Görevi (imzada)', inp('alan.gorev', f.alan.gorev, ' placeholder="Ör. Karakol Komutan Yrd."')) + fld('İfadenin alındığı yer', inp('yer', f.yer, ' placeholder="Ör. Kaş Merkez Jandarma Karakol Komutanlığı"')) +

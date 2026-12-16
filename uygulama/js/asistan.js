@@ -233,7 +233,8 @@
     });
   };
   /* Olay yerinde suçüstü yakalama: savcının talimatına göre evrak seti seçilir */
-  function sucustuSor() {
+  /* sec(sonuc): seçilince ne yapılacağı; verilmezse yeni suçüstü evrakı açılır */
+  function sucustuSor(sec) {
     var A = App();
     A.modal('<h2>Olayda şüpheli yakaladım</h2><div class="mbody"><p style="margin-top:0"><b>Nöbetçi Cumhuriyet savcısının talimatı ne?</b></p>' +
       '<div class="as-sec"><button type="button" class="as-tile" data-y="B"><b>Gözaltına alınıp savcılığa sevk edilecek</b><span>Yakalama, haklar, üst arama, yakınına haber, doktor, sevk, üst yazı</span></button>' +
@@ -255,10 +256,11 @@
         var y = b.dataset.y;
         if (y === 'kapat') A.closeModal();
         else if (y === 'bilmiyorum') $('#as-not', el).hidden = false;
-        else { A.closeModal(); A.go('yeni-sucustu', { sonuc: y }); }
+        else { A.closeModal(); if (sec) sec(y); else A.go('yeni-sucustu', { sonuc: y }); }
       });
     }, true);
   }
+  AS.sucustuSor = sucustuSor;
   function yakalamaSor() {
     var A = App();
     A.modal('<h2>Aranan şahıs yakalandı</h2><div class="mbody"><p style="margin-top:0"><b>Nöbetçi Cumhuriyet savcısının talimatı ne?</b></p>' +

@@ -40,6 +40,17 @@
     if (D.sucustu(c) && c.magdur && U.trim(c.magdur.ad)) set.mdoktor = 1;
     return set;
   };
+  /* Bu kayda bağlı, beyanı yazılmış ifade tutanakları (üst yazının ek listesine girer) */
+  D.bagliIfadeler = function (c) {
+    var L = (T.Store.data && T.Store.data.ifadeler) || [];
+    return L.filter(function (f) { return f.caseId === c.id && U.trim(f.beyan && f.beyan.metin); })
+      .sort(function (a, b) { return ((a.tarih || '') + (a.saat || '')).localeCompare((b.tarih || '') + (b.saat || '')); });
+  };
+  /* İfadenin yaklaşık sayfa sayısı: ilk sayfada başlık ve haklar, sonrası düz metin */
+  function ifadeSayfa(f) {
+    var k = (U.trim(f.beyan.metin).match(/\S+/g) || []).length;
+    return k <= 330 ? 1 : 1 + Math.ceil((k - 330) / 620);
+  }
   D.selected = function (c) {
     var set = c.belgeler || D.varsayilanSet(c);
     return D.uygun(c).filter(function (d) { return set[d.id]; });
@@ -66,6 +77,12 @@
   D.FAALIYET_S_AD = {
     ihbar: 'İhbar üzerine olay yerine intikal', devriye: 'Devriye esnasında rastlandı',
     uygulama: 'Yol kontrol / uygulama noktası', sikayet: 'Şikâyet üzerine çalışma'
+  };
+  /* Birden fazla suç: "Kasten Yaralama, Tehdit" -> { ad: "Kasten Yaralama ve Tehdit", coklu: true } */
+  D.sucBirlestir = function (raw) {
+    var a = String(raw || '').split(/\s*[,;\/]\s*|\s+ve\s+/).map(U.trim).filter(Boolean);
+    var ad = a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' ve ' + a[a.length - 1];
+    return { ad: ad, coklu: a.length > 1, ek: a.length > 1 ? 'suçlarından' : 'suçundan', sucu: a.length > 1 ? 'suçları' : 'suçu' };
   };
   /* Savcının talimatına göre sonuç: B sevk, A gözaltından serbest, C diğer, yok: gözaltısız serbest */
   D.sonuc = function (c) { return D.gozaltisiz(c) ? 'yok' : (c.gozalti && c.gozalti.sekil) || 'B'; };
@@ -152,12 +169,16 @@
     x.dogum = (k.dogumYeri || k.dogumTarihi) ? U.safe(k.dogumYeri || BOS) + ' - ' + U.safe(U.normDate(k.dogumTarihi) || BOS) : BOS;
     x.nufus = v(k.nufus); x.adres = v(k.adres); x.tel = v(k.telefon);
     x.mahkeme = v(e.mahkeme); x.dosya = v(e.dosya); x.suc = v(e.suc);
+    var sb = D.sucBirlestir(e.suc); x.sucAd = v(sb.ad); x.sucEk = sb.ek; x.sucCoklu = sb.coklu;
     x.yakalama = o.yakalama || '';
     x.yer = v(o.yer);
     x.yerLoc = o.yer ? U.locative(U.safe(o.yer)) : BOS;
     x.sucustu = D.sucustu(c); x.gozaltisiz = D.gozaltisiz(c); x.sonuc = D.sonuc(c);
     x.faaliyet = x.sucustu ? (D.FAALIYET_S[o.faaliyet] || D.FAALIYET_S.ihbar) : (D.FAALIYET[o.faaliyet] || D.FAALIYET.devriye);
     x.anlatim = U.trim(U.safe(o.anlatim || '')).replace(/[.\s]+$/, '');
+    /* Suçüstünde olay/ihbar saati yakalama saatinden önce olabilir; boşsa yakalama saati kullanılır */
+    x.olayZ = (x.sucustu && o.olayZamani) || o.yakalama || '';
+    x.yakAyri = !!(x.sucustu && o.olayZamani && o.yakalama && o.olayZamani !== o.yakalama);
     var md = c.magdur || {};
     x.magdurAd = U.trim(md.ad) ? U.safe(U.formatName(md.ad)) : '';
     x.sekil = o.sekil || 'Mukavemetsiz';
@@ -196,11 +217,17 @@
     return x;
   };
 
+  /* Olay saatinden farklıysa yakalama anı: "saat 23.55 sıralarında " (başka günse tarihiyle) */
+  D.yakalamaAni = function (x) {
+    if (!x.yakAyri) return '';
+    var y = x.yakalama, ayniGun = U.d(y) === U.d(x.olayZ);
+    return (ayniGun ? '' : U.d(y) + ' günü ') + 'saat ' + U.t(y, '.') + ' sıralarında ';
+  };
   D.autoOzet = function (x) {
-    var y = x.yakalama, mk = x.sekil === 'Mukavemetsiz' ? 'mukavemet göstermeden ' : '';
+    var y = x.olayZ, mk = x.sekil === 'Mukavemetsiz' ? 'mukavemet göstermeden ' : '';
     var bas = (y ? U.d(y) : BOS) + ' günü saat:' + (y ? U.t(y, '.') : BOS) + ' sıralarında Komutanlığımız sorumluluk sahasında bulunan ' + x.yerLoc + ' ' + x.faaliyet;
     if (x.sucustu) {
-      var yak = x.suc + ' suçundan şüpheli ' + x.ad + ' isimli şahıs suçüstü hâlinde ' + mk + 'yakalanmıştır.';
+      var yak = x.sucAd + ' ' + x.sucEk + ' şüpheli ' + x.ad + ' isimli şahıs ' + D.yakalamaAni(x) + 'suçüstü hâlinde ' + mk + 'yakalanmıştır.';
       if (!x.anlatim) return bas + '; ' + yak;
       /* "…yaralandığı" ile biterse cümlenin devamı, "…yaralanmıştır" gibi bitmiş bir cümleyse ayrı cümle */
       return /[dt][ıiuü]ğ[ıiuü]$/.test(U.low(x.anlatim))
@@ -208,7 +235,7 @@
         : bas + '; ' + x.anlatim + '. Olayla ilgili ' + yak;
     }
     return bas + ' ' + x.ad + ' isimli şahsın UYAP sisteminde ' + x.mahkeme + ' ' + x.dosya +
-      ' karar numaralı ' + x.suc + ' suçundan arandığı tespit edilerek ' + mk + 'yakalanmıştır.';
+      ' karar numaralı ' + x.sucAd + ' ' + x.sucEk + ' arandığı tespit edilerek ' + mk + 'yakalanmıştır.';
   };
   D.autoTalimat = function (x) {
     if (x.c.tur === 'taahhut') {
@@ -227,7 +254,7 @@
   D.autoKonu = function (x) {
     if (x.c.tur === 'taahhut') return x.ad + ' Hk.';
     var sevk = x.sonuc === 'B';
-    if (x.sucustu) return sevk ? 'Şüpheli ' + x.ad + ' MEVCUDEN Gönderildiği.' : (U.trim(x.c.emir.suc) ? U.safe(U.trim(x.c.emir.suc)) + ' Olayı Şüphelisi ' : 'Şüpheli ') + x.ad + ' Hk.';
+    if (x.sucustu) return sevk ? 'Şüpheli ' + x.ad + ' MEVCUDEN Gönderildiği.' : (U.trim(x.c.emir.suc) ? x.sucAd + ' Olayı Şüphelisi ' : 'Şüpheli ') + x.ad + ' Hk.';
     return sevk ? 'Yakalanan Şahıs ' + x.ad + ' MEVCUDEN Gönderildiği.' : 'Yakalanan Şahıs ' + x.ad + ' Hk.';
   };
   D.autoMuhatap = function (x) {
@@ -362,6 +389,7 @@
   D.build.ustyazi = function (x) {
     var m = { t: 1.0, r: 1.5, b: 1.0, l: 2.5 }, cw = W - 4, c = x.c;
     var ekler = D.selected(c).filter(function (d) { return d.ek; }).map(function (d) { return [d.ek, 1]; });
+    if (T.Ifade) D.bagliIfadeler(c).forEach(function (f) { ekler.push([T.Ifade.TUR[f.tur].ad + ' İfade Tutanağı (' + (T.Ifade.kisiAd(f) || '…') + ')', ifadeSayfa(f)]); });
     String(c.ust.ekler || '').split(/\r?\n/).forEach(function (l) {
       l = U.trim(l); if (!l) return;
       var p = l.split('|'); ekler.push([U.trim(p[0]), +(p[1] || 1) || 1]);
@@ -454,8 +482,8 @@
     var m = { t: 1.0, r: 1.5, b: 1.0, l: 2.0 }, cw = W - 3.5, mev = x.c.tur === 'mevcutlu' && !x.gozaltisiz;
     /* Suçüstünde yakalamayı kolluk yapar (CMK 90/1); gözaltı savcının emriyle olur */
     var bildirim = x.sucustu
-      ? '**' + x.suc + '** suçu/şüphesi ile suçüstü yakalandınız' + (mev ? ' ve Cumhuriyet Savcısının emri ile gözaltına alındınız' : '') + '. Başka suçlara karışmış olma ihtimaliniz de aynı zamanda soruşturma kapsamındadır.'
-      : '**' + x.suc + '** suçu/şüphesi ile Cumhuriyet Savcısının talimatı ile yakalandınız' + (mev ? '/gözaltına alındınız' : '') + '. Başka suçlara karışmış olma ihtimaliniz de aynı zamanda soruşturma kapsamındadır.';
+      ? '**' + x.sucAd + '** ' + (x.sucCoklu ? 'suçları' : 'suçu') + '/şüphesi ile suçüstü yakalandınız' + (mev ? ' ve Cumhuriyet Savcısının emri ile gözaltına alındınız' : '') + '. Başka suçlara karışmış olma ihtimaliniz de aynı zamanda soruşturma kapsamındadır.'
+      : '**' + x.sucAd + '** ' + (x.sucCoklu ? 'suçları' : 'suçu') + '/şüphesi ile Cumhuriyet Savcısının talimatı ile yakalandınız' + (mev ? '/gözaltına alındınız' : '') + '. Başka suçlara karışmış olma ihtimaliniz de aynı zamanda soruşturma kapsamındadır.';
     var haklar = String(x.st.metinler.haklar || '').split(/\r?\n/).map(U.trim).filter(Boolean).map(U.safe);
     var gor = x.p1.ad + ' ' + x.p1.rutbe + (x.p2set ? ', ' + x.p2.ad + ' ' + x.p2.rutbe : '');
     var fs = 10;

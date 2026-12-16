@@ -246,9 +246,9 @@
       neden: 'emir',
       kisi: { tc: '', ad: '', baba: '', anne: '', dogumYeri: '', dogumTarihi: '', nufus: '', adres: '', telefon: '' },
       emir: { mahkeme: '', dosya: '', suc: '', ifade: true },
-      olay: { yakalama: '', yer: '', ilceDahil: '', faaliyet: v.faaliyet || 'devriye', sekil: 'Mukavemetsiz', ozet: null, anlatim: '' },
+      olay: { yakalama: '', yer: '', ilceDahil: '', faaliyet: v.faaliyet || 'devriye', sekil: 'Mukavemetsiz', ozet: null, anlatim: '', olayZamani: '' },
       /* Suçüstünde mağdur/müşteki: adli muayene istem yazısı ve ifadedeki kimlik için */
-      magdur: { ad: '', tc: '', baba: '', anne: '', telefon: '', doktor: ['1', '2', '4d'], doktorDiger: '' },
+      magdur: S.bosMagdur(),
       savci: { ad: '', yer: v.savcilikYeri || st.birim.ilce || '', gorusme: '', talimat: null },
       pers: { p1: v.duzenleyen || '', p2: '', p3: '' },
       taahhut: { gun: v.taahhutGun, gunTuru: v.gunTuru, yer: '', serbest: '', takip: 'bekliyor', not: '' },
@@ -264,12 +264,18 @@
     }
     return c;
   };
+  S.bosMagdur = function () {
+    return { ad: '', tc: '', baba: '', anne: '', telefon: '', dogumYeri: '', dogumTarihi: '', nufus: '', adres: '', doktor: ['1', '2', '4d'], doktorDiger: '' };
+  };
   /* Eski kayıtlarda olmayan alanları tamamlar (suçüstü eklenmeden önceki kayıtlar) */
   S.tamamla = function (c) {
     if (!c) return c;
     if (!c.neden) c.neden = 'emir';
     if (c.olay && c.olay.anlatim == null) c.olay.anlatim = '';
-    if (!c.magdur) c.magdur = { ad: '', tc: '', baba: '', anne: '', telefon: '', doktor: ['1', '2', '4d'], doktorDiger: '' };
+    if (c.olay && c.olay.olayZamani == null) c.olay.olayZamani = '';
+    var bm = S.bosMagdur();
+    if (!c.magdur) c.magdur = bm;
+    else Object.keys(bm).forEach(function (k) { if (c.magdur[k] == null) c.magdur[k] = bm[k]; });
     if (c.gozalti && c.gozalti.yok == null) c.gozalti.yok = false;
     return c;
   };
