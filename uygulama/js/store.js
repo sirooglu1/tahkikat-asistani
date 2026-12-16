@@ -67,7 +67,8 @@
         duzenleyen: '',             /* personel id */
         sonGunYaz: false,
         yaziTipi: 'Arial', puntoBuyuk: 11,
-        ekler: 'Uyap Çıktısı|1\nKPS Çıktısı|1'
+        ekler: 'Uyap Çıktısı|1\nKPS Çıktısı|1',
+        bnKalip: 'kisa'             /* bilgi notu kalıbı: kisa | detayli (son seçilen) */
       },
       metinler: U.clone(S.DEFAULT_TEXTS),
       tatiller: S.DEFAULT_HOLIDAYS,
@@ -95,7 +96,7 @@
     }
   }
 
-  S.data = null;          /* { settings, cases } */
+  S.data = null;          /* { settings, cases, notlar } — notlar: olay bilgi notları */
   S.key = null;           /* CryptoKey (PIN etkinse) */
   S.envelope = null;      /* şifreli zarf: { enc, salt, iv, ct } */
 
@@ -108,7 +109,7 @@
 
   function fromPlain(obj) {
     obj = obj || {};
-    S.data = { settings: merge(S.defaultSettings(), obj.settings || {}), cases: obj.cases || [] };
+    S.data = { settings: merge(S.defaultSettings(), obj.settings || {}), cases: obj.cases || [], notlar: obj.notlar || [] };
     migrate(S.data.settings);
   }
 
@@ -156,7 +157,7 @@
 
   var saving = Promise.resolve();
   S.save = function () {
-    var snapshot = { settings: S.data.settings, cases: S.data.cases };
+    var snapshot = { settings: S.data.settings, cases: S.data.cases, notlar: S.data.notlar };
     saving = saving.then(function () {
       if (S.key) {
         return encryptWith(S.key, S.salt, snapshot).then(function (env) {
@@ -173,9 +174,9 @@
 
   /* Yedek dosyası içeriği (şifre açıksa şifreli zarf olarak) */
   S.exportBackup = function () {
-    var snapshot = { settings: S.data.settings, cases: S.data.cases };
+    var snapshot = { settings: S.data.settings, cases: S.data.cases, notlar: S.data.notlar };
     if (S.key) return encryptWith(S.key, S.salt, snapshot).then(function (env) { env.yedek = 1; return env; });
-    return Promise.resolve({ yedek: 1, tarih: U.now(), settings: snapshot.settings, cases: snapshot.cases });
+    return Promise.resolve({ yedek: 1, tarih: U.now(), settings: snapshot.settings, cases: snapshot.cases, notlar: snapshot.notlar });
   };
   /* Yedek yükleme. Şifreli yedek için pin gerekir. mode: 'replace' | 'merge' */
   S.importBackup = function (obj, pin, mode) {
@@ -190,8 +191,10 @@
       if (mode === 'merge') {
         var ids = {}; S.data.cases.forEach(function (c) { ids[c.id] = 1; });
         data.cases.forEach(function (c) { if (!ids[c.id]) S.data.cases.push(c); });
+        var nids = {}; S.data.notlar.forEach(function (n) { nids[n.id] = 1; });
+        (data.notlar || []).forEach(function (n) { if (!nids[n.id]) S.data.notlar.push(n); });
       } else {
-        S.data = { settings: merge(S.defaultSettings(), data.settings), cases: data.cases };
+        S.data = { settings: merge(S.defaultSettings(), data.settings), cases: data.cases, notlar: data.notlar || [] };
         migrate(S.data.settings);
       }
       return S.save();
@@ -203,11 +206,11 @@
   S.purgeOld = function () {
     var g = +S.data.settings.guvenlik.otoSilGun;
     if (!g) return 0;
-    var limit = Date.now() - g * 86400000, before = S.data.cases.length;
-    S.data.cases = S.data.cases.filter(function (c) {
-      var t = U.parse(c.guncelleme || c.olusturma); return !t || t.getTime() >= limit;
-    });
-    var n = before - S.data.cases.length;
+    var limit = Date.now() - g * 86400000, before = S.data.cases.length + S.data.notlar.length;
+    var taze = function (c) { var t = U.parse(c.guncelleme || c.olusturma); return !t || t.getTime() >= limit; };
+    S.data.cases = S.data.cases.filter(taze);
+    S.data.notlar = S.data.notlar.filter(taze);
+    var n = before - S.data.cases.length - S.data.notlar.length;
     if (n) S.save();
     return n;
   };
@@ -245,6 +248,21 @@
   };
   S.deleteCase = function (id) {
     S.data.cases = S.data.cases.filter(function (c) { return c.id !== id; });
+    return S.save();
+  };
+  /* Olay bilgi notları */
+  S.newNot = function () {
+    return { id: U.uid(), olusturma: U.now(), guncelleme: U.now(), konu: '', tarih: '', yer: '', metin: '', kalip: S.data.settings.varsayilan.bnKalip || 'kisa' };
+  };
+  S.getNot = function (id) { return S.data.notlar.filter(function (n) { return n.id === id; })[0]; };
+  S.upsertNot = function (n) {
+    n.guncelleme = U.now();
+    var i = S.data.notlar.findIndex(function (x) { return x.id === n.id; });
+    if (i < 0) S.data.notlar.push(n); else S.data.notlar[i] = n;
+    return S.save();
+  };
+  S.deleteNot = function (id) {
+    S.data.notlar = S.data.notlar.filter(function (n) { return n.id !== id; });
     return S.save();
   };
   S.person = function (id) {

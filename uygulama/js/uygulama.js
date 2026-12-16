@@ -28,11 +28,12 @@
     $('#toasts').appendChild(t);
     setTimeout(function () { t.remove(); }, kind === 'err' ? 6000 : 3000);
   };
-  function modal(html, mount) {
+  function modal(html, mount, noFocus) {
     $('#modal-card').innerHTML = html;
     $('#modal').hidden = false;
+    $('#modal-card').scrollTop = 0;
     if (mount) mount($('#modal-card'));
-    var f = $('#modal-card input, #modal-card textarea, #modal-card select');
+    var f = !noFocus && $('#modal-card input, #modal-card textarea, #modal-card select');
     if (f) setTimeout(function () { f.focus(); }, 30);
   }
   var modalSticky = false;
@@ -67,7 +68,8 @@
   }
   function go(v, arg) {
     if (pendingCase) flushSave();
-    view = v; setNav(v);
+    flushNot();
+    view = v; setNav(v === 'bilgi-notu' ? 'bilgi-notlari' : v);
     if (v !== 'duzenle' && v !== 'yeni-taahhut' && v !== 'yeni-mevcutlu') cur = null;
     (VIEWS[v] || VIEWS.kayitlar)(arg);
     main.scrollTop = 0; window.scrollTo(0, 0);
@@ -194,7 +196,7 @@
       '<button type="button" data-mv="prev" class="' + (mobView === 'prev' ? 'on' : '') + '">Önizleme <span class="cnt" id="mv-cnt" hidden></span></button></div>' +
       '<div class="form-col" id="form">' + datalists() +
       '<div class="ed-head"><h1>' + title + '</h1><div class="seg" id="tur-seg"><button data-act="tur" data-v="taahhut" class="' + (tah ? 'on' : '') + '">Taahhüt</button><button data-act="tur" data-v="mevcutlu" class="' + (!tah ? 'on' : '') + '">Mevcutlu</button></div></div>' +
-      '<div class="ed-head"><button class="btn blue" data-act="parse">UYAP / KPS metni yapıştır → Otomatik doldur</button>' + (isSaved(c) ? '<button class="btn sm" data-act="ayniolay" title="Aynı olayda yakalanan başka bir şahıs için yeni evrak (olay, savcı ve personel bilgileri kopyalanır)">+ Bu olayda başka şahıs</button>' : '') + '<span class="meta" id="ed-meta">' + (isSaved(c) ? 'Kayıtlı · ' + U.dt(c.guncelleme) : 'Henüz kaydedilmedi (ilk girişte otomatik kaydedilir)') + '</span></div>';
+      '<div class="ed-head"><button class="btn blue" data-act="parse">UYAP / KPS metni yapıştır → Otomatik doldur</button><button class="btn sm" data-act="bilgi" title="Bu yakalama için WhatsApp’a gönderilecek bilgi notu">Bilgi Notu</button>' + (isSaved(c) ? '<button class="btn sm" data-act="ayniolay" title="Aynı olayda yakalanan başka bir şahıs için yeni evrak (olay, savcı ve personel bilgileri kopyalanır)">+ Bu olayda başka şahıs</button>' : '') + '<span class="meta" id="ed-meta">' + (isSaved(c) ? 'Kayıtlı · ' + U.dt(c.guncelleme) : 'Henüz kaydedilmedi (ilk girişte otomatik kaydedilir)') + '</span></div>';
 
     html += card(++n, 'Yakalanan Şahıs', '<div class="grid">' +
       fi('T.C. Kimlik No', 'kisi.tc', { attrs: ' inputmode="numeric" maxlength="11"', tag: ' <span data-tag="tc"></span>' }) +
@@ -531,6 +533,7 @@
       }
       else if (a === 'parse') parseModal();
       else if (a === 'ayniolay') newFromOlay(cur);
+      else if (a === 'bilgi') openRecordBN(cur);
       else if (a === 'addpers') addPersonModal();
       else if (a === 'alldoktor') { showAllDoktor = !showAllDoktor; renderEditor(); }
       else if (a === 'copykisi') {
@@ -669,7 +672,7 @@
       var durum = c.tur === 'taahhut' ? TAKIP[c.taahhut.takip] + (c.taahhut.takip === 'bekliyor' && x.sonGun ? ' · son ' + U.d(x.sonGun) : '') : (c.gozalti.cikis ? 'Sevk edildi' : 'Gözaltında / açık');
       return '<tr class="click" data-open="' + c.id + '"><td data-l="Yakalama">' + esc(U.dt(c.olay.yakalama, ' ') || '-') + '</td><td class="c-name"><b>' + esc(U.formatName(c.kisi.ad) || '(isimsiz)') + '</b></td><td data-l="T.C.">' + esc(U.maskTc(c.kisi.tc)) + '</td>' +
         '<td class="c-tur">' + (c.tur === 'taahhut' ? '<span class="tag auto">Taahhüt</span>' : '<span class="tag edit">Mevcutlu</span>') + '</td><td data-l="Suç">' + esc(c.emir.suc || '-') + '<div class="hint">' + esc((c.emir.mahkeme || '') + ' ' + (c.emir.dosya || '')) + '</div></td>' +
-        '<td data-l="Durum">' + esc(durum) + '</td><td class="acts"><button class="btn sm" data-copy="' + c.id + '" title="Aynı şahıs için başka bir yakalama emri">Aynı şahıs, yeni evrak</button> <button class="btn sm danger" data-del="' + c.id + '">Sil</button></td></tr>';
+        '<td data-l="Durum">' + esc(durum) + '</td><td class="acts"><button class="btn sm" data-bn="' + c.id + '" title="Bu yakalamanın bilgi notu">Bilgi notu</button> <button class="btn sm" data-copy="' + c.id + '" title="Aynı şahıs için başka bir yakalama emri">Aynı şahıs, yeni evrak</button> <button class="btn sm danger" data-del="' + c.id + '">Sil</button></td></tr>';
     }).join('');
   }
   function newFromPerson(id) {
@@ -693,10 +696,191 @@
     App.toast('Olay, savcı ve personel bilgileri kopyalandı. Yeni şahsın kimlik ve yakalama emri bilgilerini girin.');
   }
 
+  /* ---------- Bilgi notu ---------- */
+  var BN = T.BN;
+  var canShare = typeof navigator.share === 'function';
+  function copyText(t) {
+    function eski() {
+      var ta = document.createElement('textarea');
+      ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove(); return ok;
+    }
+    function bitti(ok) { App.toast(ok ? 'Bilgi notu kopyalandı. WhatsApp’a yapıştırabilirsiniz.' : 'Kopyalanamadı. Metni seçip elle kopyalayın.', ok ? 'ok' : 'err'); }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(function () { bitti(true); }, function () { bitti(eski()); });
+    else bitti(eski());
+  }
+  function shareText(t) {
+    navigator.share({ text: t }).catch(function (e) { if (!e || e.name !== 'AbortError') copyText(t); });
+  }
+  function kalipSeg(id, kalip) {
+    return '<div class="seg" id="' + id + '"><button type="button" data-v="kisa" class="' + (kalip !== 'detayli' ? 'on' : '') + '">Kısa</button><button type="button" data-v="detayli" class="' + (kalip === 'detayli' ? 'on' : '') + '">Detaylı</button></div>';
+  }
+  function birimOnerileri() {
+    var set = {}, k = U.trim(st().birim.karakolKisa || '').replace(/\.+$/, '');
+    if (k) set[k] = 1;
+    S.data.cases.forEach(function (c) { if (c.bilgiNotu && U.trim(c.bilgiNotu.birim)) set[U.trim(c.bilgiNotu.birim)] = 1; });
+    return Object.keys(set);
+  }
+
+  /* Yakalama kaydının bilgi notu (alttan açılan pencere) */
+  function openRecordBN(c) {
+    if (!c) return;
+    var ay = BN.ayar(c);
+    function kaydet() {
+      c.bilgiNotu = { kalip: ay.kalip, amac: ay.amac, birim: ay.birim, metin: ay.metin };
+      if (isSaved(c)) S.upsertCase(c);
+    }
+    modal('<h2>Bilgi Notu · ' + esc(U.formatName(c.kisi.ad) || 'İsimsiz kayıt') + '</h2><div class="mbody">' +
+      '<div class="bn-ctl">' + kalipSeg('bn-kalip', ay.kalip) + '<span class="hint" id="bn-kilit" hidden>Kalıbı değiştirmek için önce otomatik metne dönün.</span></div>' +
+      '<div class="grid"><div class="f"><label>Yakalama emrinin amacı</label><select id="bn-amac">' + BN.AMAC.map(function (a) { return '<option value="' + a.id + '"' + (ay.amac === a.id ? ' selected' : '') + '>' + esc(a.ad) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="f"><label>Yakalayan birim</label><input id="bn-birim" list="bn-birimler" value="' + esc(ay.birim) + '" placeholder="Ör. Kalkan J.Krk.K.lığı ve 15/27 JASAT">' +
+      '<datalist id="bn-birimler">' + birimOnerileri().map(function (b) { return '<option value="' + esc(b) + '">'; }).join('') + '</datalist></div></div>' +
+      '<div id="bn-eksik"></div>' +
+      '<div class="f" style="margin-top:12px"><label>Metin <span class="tag" id="bn-durum"></span><button type="button" class="linkbtn" id="bn-oto" hidden>Otomatik metne dön</button></label>' +
+      '<textarea id="bn-metin" rows="11" spellcheck="false"></textarea><div class="hint">Metni burada düzeltebilirsiniz. Yıldız (*) arasındaki yazılar WhatsApp’ta kalın görünür.</div></div>' +
+      '<div class="bn-wa-lbl">WhatsApp’ta görünümü</div><div class="bn-wa-bg"><div class="bn-wa" id="bn-wa"></div></div>' +
+      '</div><div class="mfoot"><button class="btn" data-x="close">Kapat</button>' + (canShare ? '<button class="btn" data-x="share">Paylaş</button>' : '') + '<button class="btn primary" data-x="copy">Kopyala</button></div>', function (el) {
+      var ta = $('#bn-metin', el);
+      function ciz(metniYenile) {
+        var r = BN.kayit(c, ay);
+        if (metniYenile) ta.value = r.metin;
+        $('#bn-wa', el).innerHTML = BN.html(ta.value);
+        $('#bn-eksik', el).innerHTML = r.eksik.length ? '<div class="banner warn" style="margin:12px 0 0"><b>Eksik bilgi:</b> ' + esc(r.eksik.join(', ')) + '. Kayıtta doldurursanız nota kendiliğinden geçer; doldurulmayanlar “…” olarak kalır.</div>' : '';
+        var d = $('#bn-durum', el); d.className = 'tag ' + (r.elle ? 'edit' : 'auto'); d.textContent = r.elle ? 'Elle düzenlendi' : 'Otomatik';
+        $('#bn-oto', el).hidden = !r.elle; $('#bn-kilit', el).hidden = !r.elle;
+        $$('#bn-kalip button', el).forEach(function (b) { b.classList.toggle('on', b.dataset.v === ay.kalip); b.disabled = r.elle; });
+        $('#bn-amac', el).disabled = r.elle; $('#bn-birim', el).disabled = r.elle;
+      }
+      ciz(true);
+      $('#bn-kalip', el).addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b || b.disabled) return;
+        ay.kalip = b.dataset.v; st().varsayilan.bnKalip = ay.kalip; kaydet(); S.save(); ciz(true);
+      });
+      $('#bn-amac', el).addEventListener('change', function (e) { ay.amac = e.target.value; kaydet(); ciz(true); });
+      $('#bn-birim', el).addEventListener('input', function (e) { ay.birim = e.target.value; kaydet(); ciz(true); });
+      ta.addEventListener('input', function () {
+        var oto = BN.kayit(c, { kalip: ay.kalip, amac: ay.amac, birim: ay.birim, metin: null }).otomatik;
+        ay.metin = ta.value === oto ? null : ta.value; kaydet(); ciz(false);
+      });
+      $('#bn-oto', el).addEventListener('click', function () { ay.metin = null; kaydet(); ciz(true); });
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-x]'); if (!b) return;
+        if (b.dataset.x === 'close') closeModal();
+        else if (b.dataset.x === 'copy') copyText(ta.value);
+        else if (b.dataset.x === 'share') shareText(ta.value);
+      });
+    }, true);
+  }
+
+  /* Olay bilgi notu kaydı: yazarken kısa aralıklarla, ekran değişince hemen kaydedilir */
+  var pendingNot = null, notTimer = null;
+  function flushNot() {
+    clearTimeout(notTimer); notTimer = null;
+    var n = pendingNot; pendingNot = null;
+    if (!n) return;
+    S.upsertNot(n);
+    var m = $('#bn-meta'); if (m) m.textContent = 'Otomatik kaydedildi · ' + U.t(U.now());
+  }
+  function saveNot(n) { pendingNot = n; clearTimeout(notTimer); notTimer = setTimeout(flushNot, 500); }
+  window.addEventListener('pagehide', flushNot);
+
+  function viewBilgiNotlari() {
+    var notlar = S.data.notlar.slice().sort(function (a, b) { return (b.tarih || b.olusturma || '').localeCompare(a.tarih || a.olusturma || ''); });
+    var kayitlar = S.data.cases.slice().sort(function (a, b) { return (b.olay.yakalama || b.olusturma || '').localeCompare(a.olay.yakalama || a.olusturma || ''); }).slice(0, 30);
+    main.innerHTML = '<div class="view"><h1>Bilgi Notları</h1><p class="lead">Yakalama kayıtlarının bilgi notu kayıttaki bilgilerden kendiliğinden hazırlanır. Kaza, kavga, yangın gibi başka olaylar için yeni bilgi notu yazabilirsiniz. Notu kopyalayıp WhatsApp’a yapıştırın.</p>' +
+      '<div class="row" style="gap:8px;margin-bottom:20px"><button class="btn primary" data-bnyeni>+ Yeni olay bilgi notu</button></div>' +
+      '<h2 class="bn-h">Olay bilgi notları</h2>' +
+      (notlar.length ? '<div class="bn-list">' + notlar.map(function (n) {
+        var ilk = U.trim(String(n.metin || '').split(/\r?\n/).filter(function (s) { return U.trim(s); })[0] || '');
+        return '<div class="bn-item" data-not="' + n.id + '"><div class="bn-main"><b>' + esc(n.konu || '(Konusuz not)') + '</b>' +
+          '<div class="hint">' + esc([n.tarih ? U.dt(n.tarih, ' ') : U.d(n.olusturma), n.yer].filter(Boolean).join(' · ')) + '</div>' +
+          (ilk ? '<div class="bn-snip">' + esc(ilk) + '</div>' : '') + '</div>' +
+          '<div class="acts"><button class="btn sm" data-ncopy="' + n.id + '">Kopyala</button><button class="btn sm danger" data-ndel="' + n.id + '">Sil</button></div></div>';
+      }).join('') + '</div>' : '<div class="empty bn-empty">Henüz olay bilgi notu yok. “+ Yeni olay bilgi notu” ile başlayın.</div>') +
+      '<h2 class="bn-h">Yakalama kayıtlarından</h2>' +
+      (kayitlar.length ? '<div class="bn-list">' + kayitlar.map(function (c) {
+        return '<div class="bn-item" data-bnc="' + c.id + '"><div class="bn-main"><b>' + esc(U.formatName(c.kisi.ad) || '(isimsiz)') + '</b> ' +
+          (c.tur === 'taahhut' ? '<span class="tag auto">Taahhüt</span>' : '<span class="tag edit">Mevcutlu</span>') +
+          '<div class="hint">' + esc([U.dt(c.olay.yakalama, ' '), c.emir.suc].filter(Boolean).join(' · ')) + '</div></div>' +
+          '<div class="acts"><button class="btn sm" data-bncopy="' + c.id + '">Kopyala</button><button class="btn sm primary" data-bnc="' + c.id + '">Bilgi notu</button></div></div>';
+      }).join('') + '</div>' : '<div class="empty bn-empty">Henüz yakalama kaydı yok.</div>') + '</div>';
+    main.querySelector('.view').addEventListener('click', function (e) {
+      var t;
+      if (e.target.closest('[data-bnyeni]')) { go('bilgi-notu'); return; }
+      if ((t = e.target.closest('[data-ncopy]'))) { var n = S.getNot(t.dataset.ncopy); if (n) copyText(BN.serbest(n)); return; }
+      if ((t = e.target.closest('[data-ndel]'))) {
+        var nd = S.getNot(t.dataset.ndel); if (!nd) return;
+        confirmBox('Bilgi notunu sil', '<p><b>' + esc(nd.konu || 'Bu not') + '</b> kalıcı olarak silinecek. Bu işlem geri alınamaz.</p>', 'Sil', true).then(function (ok) {
+          if (ok) S.deleteNot(nd.id).then(function () { App.toast('Bilgi notu silindi.'); viewBilgiNotlari(); });
+        });
+        return;
+      }
+      if ((t = e.target.closest('[data-bncopy]'))) { var cc = S.getCase(t.dataset.bncopy); if (cc) copyText(BN.kayit(cc).metin); return; }
+      if ((t = e.target.closest('[data-bnc]'))) { openRecordBN(S.getCase(t.dataset.bnc)); return; }
+      if ((t = e.target.closest('[data-not]'))) go('bilgi-notu', t.dataset.not);
+    });
+  }
+
+  function viewBilgiNotu(id) {
+    var n = (id && S.getNot(id)) || S.newNot();
+    var kayitli = !!S.getNot(n.id);
+    main.innerHTML = '<div class="view"><div class="bn-top"><button class="btn sm" data-nav="bilgi-notlari">← Bilgi Notları</button><span class="meta" id="bn-meta">' +
+      (kayitli ? 'Kayıtlı · ' + U.dt(n.guncelleme) : 'Yazmaya başlayınca kendiliğinden kaydedilir') + '</span></div>' +
+      '<h1>Olay Bilgi Notu</h1><p class="lead">Olayı yazın; bilgi notu başlıkları ve girintiler kendiliğinden eklenir.</p>' +
+      '<div class="bn-grid"><div><div class="card"><div class="body">' +
+      '<div class="f"><label>Konu</label><input id="n-konu" list="bn-konular" value="' + esc(n.konu) + '" placeholder="Ör. Yaralamalı Trafik Kazası"><datalist id="bn-konular">' +
+      BN.KONULAR.map(function (k) { return '<option value="' + esc(k) + '">'; }).join('') + '</datalist></div>' +
+      '<div class="grid" style="margin-top:12px"><div class="f"><label>Olay tarihi ve saati</label><div class="row"><input type="datetime-local" id="n-tarih" value="' + esc(n.tarih) + '"><button type="button" class="btn sm" id="n-simdi">Şimdi</button></div></div>' +
+      '<div class="f"><label>Olay yeri</label><input id="n-yer" value="' + esc(n.yer) + '" placeholder="Ör. Bezirgan Mahallesi"></div></div>' +
+      '<div class="f" style="margin-top:12px"><label>Açıklama <button type="button" class="linkbtn" id="n-giris" title="Tarih, saat ve yerden giriş cümlesi yazar">Giriş cümlesini ekle</button></label>' +
+      '<textarea id="n-metin" rows="11" placeholder="Olayı yazın. Her satır ayrı paragraf olur. Kalın yazmak için yıldız arasına alın: *Ahmet YILMAZ*">' + esc(n.metin) + '</textarea>' +
+      '<div class="hint">Her satır girintili ayrı bir paragraf olarak yazılır.</div></div>' +
+      '</div></div></div>' +
+      '<div class="bn-side"><div class="bn-prevhead">' + kalipSeg('n-kalip', n.kalip) + '<span style="flex:1"></span>' + (canShare ? '<button class="btn" id="n-share">Paylaş</button>' : '') + '<button class="btn primary" id="n-copy">Kopyala</button></div>' +
+      '<div class="bn-wa-lbl">WhatsApp’ta görünümü</div><div class="bn-wa-bg"><div class="bn-wa" id="n-wa"></div></div></div></div>' +
+      '<div class="row" style="gap:8px;margin-top:18px"><button class="btn danger" id="n-sil">' + (kayitli ? 'Notu sil' : 'Vazgeç') + '</button></div></div>';
+    var root = main.querySelector('.view');
+    function dolu() { return !!(U.trim(n.konu) || U.trim(n.metin) || n.tarih || U.trim(n.yer)); }
+    function ciz() { $('#n-wa').innerHTML = BN.html(BN.serbest(n)); }
+    function degisti() { ciz(); if (dolu()) { saveNot(n); $('#n-sil').textContent = 'Notu sil'; } }
+    ciz();
+    $('#n-konu').addEventListener('input', function (e) { n.konu = e.target.value; degisti(); });
+    $('#n-tarih').addEventListener('input', function (e) { n.tarih = e.target.value; degisti(); });
+    $('#n-yer').addEventListener('input', function (e) { n.yer = e.target.value; degisti(); });
+    $('#n-metin').addEventListener('input', function (e) { n.metin = e.target.value; degisti(); });
+    $('#n-simdi').addEventListener('click', function () { n.tarih = U.toLocal(new Date()); $('#n-tarih').value = n.tarih; degisti(); });
+    $('#n-giris').addEventListener('click', function () {
+      var g = BN.giris(n.tarih, n.yer), ta = $('#n-metin');
+      if (U.trim(ta.value).indexOf(U.trim(g)) === 0) { ta.focus(); return; }
+      ta.value = g + ta.value.replace(/^\s+/, ''); n.metin = ta.value; degisti();
+      ta.focus(); ta.setSelectionRange(g.length, g.length);
+    });
+    $('#n-kalip').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      n.kalip = b.dataset.v; st().varsayilan.bnKalip = n.kalip; S.save();
+      $$('#n-kalip button').forEach(function (x) { x.classList.toggle('on', x === b); }); degisti();
+    });
+    $('#n-copy').addEventListener('click', function () { flushNot(); copyText(BN.serbest(n)); });
+    if (canShare) $('#n-share').addEventListener('click', function () { flushNot(); shareText(BN.serbest(n)); });
+    $('#n-sil').addEventListener('click', function () {
+      if (!S.getNot(n.id) && !pendingNot) { go('bilgi-notlari'); return; }
+      confirmBox('Bilgi notunu sil', '<p><b>' + esc(n.konu || 'Bu not') + '</b> kalıcı olarak silinecek. Bu işlem geri alınamaz.</p>', 'Sil', true).then(function (ok) {
+        if (!ok) return;
+        clearTimeout(notTimer); pendingNot = null;
+        S.deleteNot(n.id).then(function () { App.toast('Bilgi notu silindi.'); go('bilgi-notlari'); });
+      });
+    });
+    root.addEventListener('click', function (e) { var nb = e.target.closest('[data-nav]'); if (nb) go(nb.dataset.nav); });
+  }
+
   var VIEWS = {
     'yeni-taahhut': function () { openCase(S.newCase('taahhut')); },
     'yeni-mevcutlu': function () { openCase(S.newCase('mevcutlu')); },
     duzenle: function (id) { var c = S.getCase(id); if (c) openCase(c); else go('kayitlar'); },
+    'bilgi-notlari': viewBilgiNotlari,
+    'bilgi-notu': viewBilgiNotu,
 
     kayitlar: function () {
       var t = takipList();
@@ -715,7 +899,8 @@
       $('#turf').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; listFilter.tur = b.dataset.v; $$('#turf button').forEach(function (x) { x.classList.toggle('on', x === b); }); renderList(); });
       main.querySelector('.view').addEventListener('click', function (e) {
         var nb = e.target.closest('[data-nav]'); if (nb) { go(nb.dataset.nav); return; }
-        var del = e.target.closest('[data-del]'), cp = e.target.closest('[data-copy]'), op = e.target.closest('[data-open]');
+        var del = e.target.closest('[data-del]'), cp = e.target.closest('[data-copy]'), op = e.target.closest('[data-open]'), bnb = e.target.closest('[data-bn]');
+        if (bnb) { e.stopPropagation(); openRecordBN(S.getCase(bnb.dataset.bn)); return; }
         if (del) {
           e.stopPropagation();
           var c = S.getCase(del.dataset.del);
@@ -955,7 +1140,7 @@
     var fr = new FileReader();
     fr.onload = function () {
       var obj; try { obj = JSON.parse(fr.result); } catch (e) { App.toast('Dosya okunamadı.', 'err'); return; }
-      modal('<h2>Yedekten yükle</h2><div class="mbody">' + (obj.enc ? '<div class="f"><label>Yedeğin PIN’i</label><input type="password" id="rpin"></div>' : '<p>' + (obj.yalnizAyar ? 'Bu dosya yalnız ayarları içeriyor.' : (obj.cases || []).length + ' kayıt içeren yedek.') + '</p>') +
+      modal('<h2>Yedekten yükle</h2><div class="mbody">' + (obj.enc ? '<div class="f"><label>Yedeğin PIN’i</label><input type="password" id="rpin"></div>' : '<p>' + (obj.yalnizAyar ? 'Bu dosya yalnız ayarları içeriyor.' : (obj.cases || []).length + ' kayıt' + ((obj.notlar || []).length ? ' ve ' + obj.notlar.length + ' bilgi notu' : '') + ' içeren yedek.') + '</p>') +
         '<p class="hint">“Birleştir”: mevcut kayıtlar korunur, yedekteki yeni kayıtlar eklenir. “Değiştir”: mevcut tüm veri yedektekiyle değiştirilir.</p></div>' +
         '<div class="mfoot"><button class="btn" data-x="0">Vazgeç</button><button class="btn" data-x="merge">Birleştir</button><button class="btn danger" data-x="replace">Değiştir</button></div>', function (el) {
         el.addEventListener('click', function (e) {
@@ -984,7 +1169,9 @@
       '<h2>5. Taahhüt takibi</h2><p>Son müracaat günü; resmî tatiller ve hafta sonları atlanarak, serbest bırakıldığı günün ertesinden itibaren hesaplanır. <b>Taahhüt Takibi</b> ekranında süresi geçenler kırmızı görünür; durumu “Müracaat etti / etmedi” olarak işaretleyin. Taahhüdüne uymayanlar için ilgili Cumhuriyet Başsavcılığına bilgi verilmesi gerekir.</p>' +
       '<h2>6. Aynı şahsın birden fazla yakalama emri</h2><p>Kayıtlar ekranında <b>Aynı şahıs, yeni evrak</b> düğmesi kimlik, personel ve savcı bilgilerini kopyalar; yalnız yeni emrin mahkeme/dosya/suç bilgisini girersiniz.</p>' +
       '<h2>7. Aynı olayda birden fazla şahıs</h2><p>Kaydedilmiş bir evrakta üstteki <b>+ Bu olayda başka şahıs</b> düğmesi olay yeri/saati, savcı ve personel bilgilerini yeni kayda kopyalar; yalnız yeni şahsın kimliğini ve yakalama emrini girersiniz.</p>' +
-      '<h2>8. Excel’e aktarma ve yedek</h2><p>Kayıtlar ekranındaki <b>Excel’e aktar</b> düğmesi listelenen kayıtları (arama ve tür filtresine göre) Excel’de açılan bir dosyaya yazar; aylık çizelge vb. için kullanabilirsiniz. Dosya kişisel veri içerir, işiniz bitince silin. 14 günden uzun süre yedek alınmazsa Kayıtlar ekranında hatırlatma çıkar.</p>' +
+      '<h2>8. Bilgi notu</h2><p>Kayıt ekranındaki veya Kayıtlar listesindeki <b>Bilgi notu</b> düğmesi, kayıttaki bilgilerden WhatsApp’a gönderilecek bilgi notunu hazırlar. <b>Kısa</b> ve <b>Detaylı</b> kalıp arasında geçiş yapabilir, yakalama emrinin amacını ve yakalayan birimi (ör. “Kalkan J.Krk.K.lığı ve 15/27 JASAT”) değiştirebilirsiniz. Eksik bilgiler uyarı olarak görünür ve metinde “…” olarak kalır. <b>Kopyala</b> ile kopyalayıp WhatsApp’a yapıştırın; telefonda <b>Paylaş</b> ile doğrudan gönderebilirsiniz.</p>' +
+      '<p>Kaza, kavga, yangın gibi başka olaylar için menüdeki <b>Bilgi Notları</b> ekranından <b>+ Yeni olay bilgi notu</b> ile not yazın. Başlıklar ve girintiler kendiliğinden eklenir; <b>Giriş cümlesini ekle</b> tarih, saat ve yeri yazar. Notlar kaydedilir ve yedeğe dahildir.</p>' +
+      '<h2>9. Excel’e aktarma ve yedek</h2><p>Kayıtlar ekranındaki <b>Excel’e aktar</b> düğmesi listelenen kayıtları (arama ve tür filtresine göre) Excel’de açılan bir dosyaya yazar; aylık çizelge vb. için kullanabilirsiniz. Dosya kişisel veri içerir, işiniz bitince silin. 14 günden uzun süre yedek alınmazsa Kayıtlar ekranında hatırlatma çıkar.</p>' +
       '<h2>Yıllık kontroller</h2><ul><li>Yılbaşında güncel idari para cezası tutarını Ayarlar’a girin; girilmezse taahhüt evrakında uyarı görünür.</li><li>Yeni yılın dinî bayram tarihlerini Resmî Tatiller listesine ekleyin; eksikse uyarı görünür.</li></ul>' +
       '<h2>Kısayollar</h2><p><kbd>Ctrl</kbd>+<kbd>P</kbd> düzenleyicide tüm evrakı yazdırır. <kbd>Esc</kbd> açık pencereyi kapatır.</p>' +
       '<h2>Önemli</h2><p>Uygulama yardımcı araçtır; üretilen evrakın mevzuata ve birim talimatlarına uygunluğunu imzalamadan önce kontrol ediniz. Kanun metni, hak listesi ve idari para cezası tutarı Ayarlar ekranından güncellenebilir.</p></div>';

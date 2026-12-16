@@ -37,6 +37,7 @@ uygulama/
   js/util.js          Türkçe metin, tarih, T.C. doğrulama, iş günü hesabı
   js/store.js         Yerel depolama, şifreleme, yedek
   js/belgeler.js      Evrak şablonları
+  js/bilgi-notu.js    Bilgi notu metinleri (WhatsApp biçimi, kısa/detaylı kalıp)
   js/cikti-html.js    Önizleme ve yazdırma çıktısı
   js/cikti-docx.js    Word (.docx) çıktısı (harici kütüphane yok)
   js/ayristir.js      UYAP/KPS metninden otomatik doldurma
