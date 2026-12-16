@@ -1,7 +1,8 @@
 # Tahkikat Asistanı
 
-Yakalanan şahıslar için evrak hazırlama uygulaması. Tek veri girişiyle iki iş akışının tüm evrakını üretir:
+Yakalanan şahıslar için evrak hazırlama uygulaması. Tek veri girişiyle üç iş akışının tüm evrakını üretir:
 
+- **Suçüstü yakalama (CMK 90/1, devriye):** Olay yerinde yakalanan şüpheli için Savcı Görüşme Tutanağı, Yakalama Tutanağı, Haklar Formu, Üst Arama, Yakınlarına Haber Verme, Adli Doktor Raporu İstem Yazısı (şüpheli ve isteğe bağlı mağdur), Sevk/Serbest Bırakma Tutanağı ve Üst Yazı. Savcının talimatına göre üç sonuç: mevcutlu sevk, gözaltından serbest veya gözaltına alınmadan serbest (evrak ikmalen).
 - **Taahhütle serbest bırakma (CMK 94/3):** Savcı Görüşme Tutanağı, Taahhüt Belgesi, Tebliğ Tebellüğ Tutanağı, Üst Yazı. İsteğe bağlı olarak Yakalama Tutanağı, Haklar Formu, Üst Arama Tutanağı ve Doktor Raporu İstem Yazısı da eklenebilir.
 - **Mevcutlu sevk / gözaltı:** Savcı Görüşme Tutanağı, Yakalama Tutanağı, Şüpheli ve Sanık Hakları Formu, Üst Arama Tutanağı, Yakınlarına Haber Verme Tutanağı, Adli Doktor Raporu İstem Yazısı, Sevk/Serbest Bırakma Tutanağı, Üst Yazı.
 

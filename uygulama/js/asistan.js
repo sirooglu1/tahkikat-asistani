@@ -25,7 +25,7 @@
   ];
   AS.gozaltilar = function (hepsi) {
     var simdi = Date.now();
-    return S.data.cases.filter(function (c) { return c.tur === 'mevcutlu' && !c.gozalti.cikis && (c.olay.yakalama || c.gozalti.giris); }).map(function (c) {
+    return S.data.cases.filter(function (c) { return c.tur === 'mevcutlu' && !c.gozalti.yok && !c.gozalti.cikis && (c.olay.yakalama || c.gozalti.giris); }).map(function (c) {
       var bas = U.parse(c.olay.yakalama || c.gozalti.giris), uz = +(c.gozalti.uzatma || 0);
       var bit = bas ? bas.getTime() + 24 * SAAT * (1 + uz) : null;
       return { c: c, bas: bas, bit: bit, kalan: bit == null ? null : bit - simdi, uz: uz };
@@ -68,13 +68,13 @@
     var A = App(), main = $('#main');
     function ciz() {
       var L = AS.gozaltilar(), gizli = AS.gozaltilar(true).length - L.length;
-      main.innerHTML = '<div class="view"><h1>Gözaltı Takibi</h1><p class="lead">Mevcutlu kayıtlardaki şahıslar, çıkış saati girilene kadar burada görünür. Süre yakalama anından başlar: 24 saat (CMK 91). Toplu suçlarda savcının yazılı emriyle her defasında 1 gün, en çok 3 gün uzatılabilir.</p>' +
-        '<div class="row" style="gap:8px;margin-bottom:16px;flex-wrap:wrap"><button class="btn blue" data-nav="yeni-mevcutlu">+ Yeni gözaltı (mevcutlu evrak)</button></div>' +
+      main.innerHTML = '<div class="view"><h1>Gözaltı Takibi</h1><p class="lead">Gözaltındaki şahıslar (aranan şahıs ya da suçüstü), çıkış saati girilene kadar burada görünür. Gözaltına alınmadan serbest bırakılanlar burada görünmez. Süre yakalama anından başlar: 24 saat (CMK 91). Toplu suçlarda savcının yazılı emriyle her defasında 1 gün, en çok 3 gün uzatılabilir.</p>' +
+        '<div class="row" style="gap:8px;margin-bottom:16px;flex-wrap:wrap"><button class="btn suc" data-nav="yeni-sucustu">+ Suçüstü gözaltı</button><button class="btn blue" data-nav="yeni-mevcutlu">+ Aranan şahıs gözaltısı</button></div>' +
         '<div id="gz-list">' + (L.length ? L.map(function (g) {
           var c = g.c, ad = U.formatName(c.kisi.ad) || '(isimsiz)';
           var yap = KONTROL.filter(function (k) { return kontrolDurum(c, k[0]); }).length;
           return '<div class="card gz-card" data-gz="' + c.id + '"><div class="body">' +
-            '<div class="gz-bas"><div><b class="gz-ad">' + esc(ad) + '</b><div class="hint">' + esc([c.emir.suc, c.emir.mahkeme].filter(Boolean).join(' · ')) + '</div></div>' + kalanHtml(g) + '</div>' +
+            '<div class="gz-bas"><div><b class="gz-ad">' + esc(ad) + '</b> ' + A.turEtiket(c) + '<div class="hint">' + esc([c.emir.suc, c.neden === 'sucustu' ? c.olay.yer : c.emir.mahkeme].filter(Boolean).join(' · ')) + '</div></div>' + kalanHtml(g) + '</div>' +
             '<div class="gz-zaman"><span>Başladı: <b>' + esc(g.bas ? U.dt(U.toLocal(g.bas), ' ') : '—') + '</b></span><span>Bitiş: <b>' + esc(g.bit ? U.dt(U.toLocal(new Date(g.bit)), ' ') : '—') + '</b></span>' + (g.uz ? '<span class="tag edit">' + g.uz + ' gün uzatıldı</span>' : '') + '</div>' +
             '<details class="gz-kontrol"' + (yap < KONTROL.length ? ' open' : '') + '><summary>Yapılacaklar · ' + yap + '/' + KONTROL.length + '</summary>' +
             KONTROL.map(function (k) { return '<label class="chk"><input type="checkbox" data-gk="' + k[0] + '"' + (kontrolDurum(c, k[0]) ? ' checked' : '') + '> ' + esc(k[1]) + '</label>'; }).join('') + '</details>' +
@@ -205,6 +205,7 @@
     yarim.forEach(function (n) { isler.push('<button class="as-is" data-nott="' + n.id + '"><b>Bilgi notu yarım:</b> ' + esc(n.konu || 'konusuz') + '</button>'); });
     ifBos.forEach(function (f) { isler.push('<button class="as-is" data-ift="' + f.id + '"><b>İfade:</b> ' + esc(T.Ifade.kisiAd(f) || '(isimsiz)') + ' · beyan yazılmadı</button>'); });
     var T_ = [
+      ['sucustu', 'Olayda şüpheli yakaladım', 'Suçüstü · gözaltı ya da serbest, haklar, doktor, üst yazı'],
       ['yakalama', 'Aranan şahıs yakalandı', 'Taahhütle serbest ya da gözaltı ve sevk evrakı'],
       ['ifade', 'İfade alacağım', 'Şüpheli, müşteki, mağdur, bilgi sahibi'],
       ['olay', 'Olay oldu, bilgi notu yazacağım', '5N1K sorularıyla hazırlanır'],
@@ -214,7 +215,7 @@
     ];
     main.innerHTML = '<div class="view as"><h1>Asistan</h1><p class="lead">Ne yapmak istiyorsun? Seçtiğin işe göre adım adım yönlendiririm; evrak, ifade ve bilgi notu kayıttaki bilgilerden hazırlanır.</p>' +
       (isler.length ? '<div class="card as-simdi"><h3>Şu an dikkat</h3><div class="body">' + isler.join('') + '</div></div>' : '') +
-      '<div class="as-tiles">' + T_.map(function (x) { return '<button type="button" class="as-tile" data-as="' + x[0] + '"><b>' + esc(x[1]) + '</b><span>' + esc(x[2]) + '</span></button>'; }).join('') + '</div>' +
+      '<div class="as-tiles">' + T_.map(function (x, i) { return '<button type="button" class="as-tile' + (i ? '' : ' one') + '" data-as="' + x[0] + '"><b>' + esc(x[1]) + '</b><span>' + esc(x[2]) + '</span></button>'; }).join('') + '</div>' +
       '<label class="chk" style="margin-top:16px"><input type="checkbox" id="as-acilis"' + (st().varsayilan.acilis === 'asistan' ? ' checked' : '') + '> Uygulama bu ekranla açılsın</label></div>';
     var v = main.querySelector('.view');
     $('#as-acilis').addEventListener('change', function (e) { st().varsayilan.acilis = e.target.checked ? 'asistan' : 'kayitlar'; S.save(); });
@@ -224,12 +225,40 @@
       if (b.dataset.nott) { A.go('bilgi-sihirbaz', b.dataset.nott); return; }
       if (b.dataset.ift) { T.Ifade.ac(b.dataset.ift); return; }
       var a = b.dataset.as;
-      if (a === 'yakalama') yakalamaSor();
+      if (a === 'sucustu') sucustuSor();
+      else if (a === 'yakalama') yakalamaSor();
       else if (a === 'ifade') T.Ifade.yeniSor();
       else if (a === 'olay') A.go('bilgi-sihirbaz');
       else A.go(a);
     });
   };
+  /* Olay yerinde suçüstü yakalama: savcının talimatına göre evrak seti seçilir */
+  function sucustuSor() {
+    var A = App();
+    A.modal('<h2>Olayda şüpheli yakaladım</h2><div class="mbody"><p style="margin-top:0"><b>Nöbetçi Cumhuriyet savcısının talimatı ne?</b></p>' +
+      '<div class="as-sec"><button type="button" class="as-tile" data-y="B"><b>Gözaltına alınıp savcılığa sevk edilecek</b><span>Yakalama, haklar, üst arama, yakınına haber, doktor, sevk, üst yazı</span></button>' +
+      '<button type="button" class="as-tile" data-y="A"><b>Gözaltına alınıp işlemler bitince serbest bırakılacak</b><span>Sevk/serbest bırakma tutanağında “karakoldan serbest”</span></button>' +
+      '<button type="button" class="as-tile" data-y="yok"><b>Gözaltına alınmadan ifadesi alınıp serbest bırakılacak</b><span>Yakalama, haklar, üst arama, doktor, üst yazı · evrak ikmalen</span></button>' +
+      '<button type="button" class="as-tile" data-y="bilmiyorum"><b>Henüz savcıyla görüşmedim</b><span>Ne yapacağımı hatırlat</span></button></div>' +
+      '<div id="as-not" hidden class="banner" style="margin-top:12px"><ol style="margin:0;padding-left:18px">' +
+      '<li>Yaralı varsa 112’ye haber ver. Olay yerini koru, gerekiyorsa olay yeri inceleme ekibini çağır.</li>' +
+      '<li>Şüphelinin kaçmasını ve kendine ya da başkasına zarar vermesini önle; ardından yakalama nedenini ve kanuni haklarını hemen bildir (CMK 90/4).</li>' +
+      '<li>Üst aramasını yap; suç aletine ve delillere el koy, tutanağa bağla.</li>' +
+      '<li>Nöbetçi Cumhuriyet savcısına hemen bilgi ver, talimatını al (CMK 90/5).</li>' +
+      '<li>Şüpheli 18 yaşından küçükse 5395 sayılı Çocuk Koruma Kanunu hükümlerine göre işlem yap.</li>' +
+      '<li>Aile içi şiddet ya da kadına şiddet varsa 6284 sayılı Kanun kapsamındaki tedbirleri değerlendir.</li>' +
+      '<li>Mağdur, müşteki ve tanıkların kimliğini tespit et; ifadelerini al ya da alınmak üzere çağır.</li>' +
+      '<li>Talimata göre yukarıdan seç. Evrak açılınca KPS metnini yapıştırırsan kimlik kendiliğinden dolar.</li></ol></div>' +
+      '</div><div class="mfoot"><button class="btn" data-y="kapat">Kapat</button></div>', function (el) {
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-y]'); if (!b) return;
+        var y = b.dataset.y;
+        if (y === 'kapat') A.closeModal();
+        else if (y === 'bilmiyorum') $('#as-not', el).hidden = false;
+        else { A.closeModal(); A.go('yeni-sucustu', { sonuc: y }); }
+      });
+    }, true);
+  }
   function yakalamaSor() {
     var A = App();
     A.modal('<h2>Aranan şahıs yakalandı</h2><div class="mbody"><p style="margin-top:0"><b>Nöbetçi Cumhuriyet savcısının talimatı ne?</b></p>' +

@@ -60,8 +60,15 @@
     if (ph) { f.hazir.ad = ph.ad; f.hazir.rutbe = ph.rutbe; }
     return f;
   };
-  /* Yakalama kaydındaki şahıstan kimlik */
-  I.kisiKayittan = function (c) {
+  /* Mağdur/müşteki ifadesinde, suçüstü kaydında mağdur yazılıysa kimlik mağdurdan gelir */
+  function magdurdanMi(c, tur) { return (tur === 'magdur' || tur === 'musteki') && c.magdur && U.trim(c.magdur.ad); }
+  /* Yakalama kaydındaki şahıstan (ya da mağdurdan) kimlik */
+  I.kisiKayittan = function (c, tur) {
+    if (magdurdanMi(c, tur)) {
+      var m = c.magdur, mn = U.splitName(U.formatName(m.ad)), q = I.bosKisi();
+      q.ad = mn.ad; q.soyad = mn.soyad; q.tc = m.tc || ''; q.baba = m.baba || ''; q.anne = m.anne || ''; q.tel = m.telefon || '';
+      return q;
+    }
     var k = c.kisi, nm = U.splitName(U.formatName(k.ad)), nf = String(k.nufus || '').split(/\s*[-–\/]\s*/);
     var p = I.bosKisi();
     p.ad = nm.ad; p.soyad = nm.soyad; p.tc = k.tc || ''; p.baba = k.baba || ''; p.anne = k.anne || '';
@@ -314,7 +321,7 @@
     A.modal('<h2>Yeni ifade tutanağı</h2><div class="mbody"><p class="hint" style="margin-top:0">İfadeyi verenin sıfatı:</p><div class="if-turler">' +
       I.SIRA.map(function (k) { return '<button type="button" class="chip" data-tur="' + k + '">' + esc(TUR[k].ad) + '</button>'; }).join('') + '</div>' +
       (kayitlar.length ? '<div class="f" style="margin-top:14px"><label>Kimlik bir yakalama kaydından gelsin mi? (isteğe bağlı)</label><select id="if-kayit"><option value="">Hayır, boş başla</option>' +
-        kayitlar.map(function (c) { return '<option value="' + c.id + '">' + esc((U.formatName(c.kisi.ad) || '(isimsiz)') + ' · ' + (U.d(c.olay.yakalama) || '') + ' · ' + (c.emir.suc || '')) + '</option>'; }).join('') + '</select></div>' : '') +
+        kayitlar.map(function (c) { return '<option value="' + c.id + '">' + esc((U.formatName(c.kisi.ad) || '(isimsiz)') + ' · ' + (U.d(c.olay.yakalama) || '') + ' · ' + (c.emir.suc || '')) + '</option>'; }).join('') + '</select><div class="hint">Mağdur veya müşteki ifadesinde, suçüstü kaydına mağdur yazıldıysa kimlik mağdurdan alınır.</div></div>' : '') +
       '</div><div class="mfoot"><button class="btn" data-x="0">Vazgeç</button></div>', function (el) {
       el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-tur]'); if (b) { var c = $('#if-kayit', el); var cid = c ? c.value : ''; A.closeModal(); (onSecim || I.ac)({ tur: b.dataset.tur, caseId: cid || null }); return; }
@@ -366,7 +373,7 @@
       if (arg.suc) f.suc = arg.suc;
       if (arg.caseId) {
         var c = S.getCase(arg.caseId);
-        if (c) { f.kisi = I.kisiKayittan(c); f.caseId = c.id; var ks = T.Kontrol.esle(c.emir.suc); if (ks && !f.suc) f.suc = ks.id; }
+        if (c) { f.kisi = I.kisiKayittan(c, f.tur); f.caseId = c.id; var ks = T.Kontrol.esle(c.emir.suc); if (ks && !f.suc) f.suc = ks.id; }
       }
     }
     mob = 'form';
@@ -524,11 +531,12 @@
       else if (a === 'kayit') {
         var kl = S.data.cases.slice().sort(function (x, y) { return (y.olay.yakalama || '').localeCompare(x.olay.yakalama || ''); }).slice(0, 20);
         A.modal('<h2>Yakalama kaydından al</h2><div class="mbody"><div class="bn-list">' + kl.map(function (c) {
-          return '<div class="bn-item" data-cid="' + c.id + '"><div class="bn-main"><b>' + esc(U.formatName(c.kisi.ad) || '(isimsiz)') + '</b><div class="hint">' + esc([U.dt(c.olay.yakalama, ' '), c.emir.suc].filter(Boolean).join(' · ')) + '</div></div></div>';
+          var mg = magdurdanMi(c, f.tur);
+          return '<div class="bn-item" data-cid="' + c.id + '"><div class="bn-main"><b>' + esc(mg ? U.formatName(c.magdur.ad) : U.formatName(c.kisi.ad) || '(isimsiz)') + '</b>' + (mg ? ' <span class="tag suc">Mağdur</span>' : '') + '<div class="hint">' + esc([U.dt(c.olay.yakalama, ' '), c.emir.suc, mg ? 'şüpheli: ' + U.formatName(c.kisi.ad) : ''].filter(Boolean).join(' · ')) + '</div></div></div>';
         }).join('') + '</div></div><div class="mfoot"><button class="btn" data-x="0">Vazgeç</button></div>', function (el) {
           el.addEventListener('click', function (ev) {
             var it = ev.target.closest('[data-cid]');
-            if (it) { var c = S.getCase(it.dataset.cid); f.kisi = I.kisiKayittan(c); f.caseId = c.id; var ks = T.Kontrol.esle(c.emir.suc); if (ks && !f.suc) f.suc = ks.id; A.closeModal(); kaydet(f); I.duzenle(f); A.toast('Kimlik bilgileri kayıttan alındı.', 'ok'); return; }
+            if (it) { var c = S.getCase(it.dataset.cid); f.kisi = I.kisiKayittan(c, f.tur); f.caseId = c.id; var ks = T.Kontrol.esle(c.emir.suc); if (ks && !f.suc) f.suc = ks.id; A.closeModal(); kaydet(f); I.duzenle(f); A.toast('Kimlik bilgileri kayıttan alındı.', 'ok'); return; }
             if (ev.target.closest('[data-x]')) A.closeModal();
           });
         }, true);

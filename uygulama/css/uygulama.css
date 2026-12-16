@@ -5,6 +5,7 @@
   --bg: #eef1f4; --panel: #ffffff; --panel2: #f7f8fa;
   --accent: #1d5c47; --accent-ink: #ffffff; --accent-soft: #e5f0eb; --accent-2: #24476b; --accent-2-soft: #e6edf5;
   --warn: #9a6100; --warn-bg: #fff6e0; --err: #b3261e; --err-bg: #fdecea; --ok: #1e7b4f; --ok-bg: #e6f4ec;
+  --suc: #8a3d14; --suc-soft: #fbeee6;
   --radius: 8px;
   --font: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
 }
@@ -30,6 +31,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .nav-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .nav-btn.primary { background: var(--accent); color: #fff; font-weight: 600; flex-direction: column; align-items: flex-start; gap: 0; padding: 10px 12px; }
 .nav-btn.primary.alt { background: var(--accent-2); }
+.nav-btn.primary.suc { background: var(--suc); }
 .nav-btn.primary:hover { filter: brightness(1.08); }
 .nav-btn.primary b { font-size: 15px; margin-right: 2px; }
 .nav-btn.primary small { font-weight: 400; opacity: .8; font-size: 11.5px; }
@@ -49,6 +51,7 @@ main { overflow: auto; min-width: 0; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .btn.primary:hover { filter: brightness(1.08); background: var(--accent); }
 .btn.blue { background: var(--accent-2); border-color: var(--accent-2); color: #fff; font-weight: 600; }
+.btn.suc { background: var(--suc); border-color: var(--suc); color: #fff; font-weight: 600; }
 .btn.danger { color: var(--err); }
 .btn.danger.solid { background: var(--err); color: #fff; border-color: var(--err); }
 .btn.ghost { background: transparent; }
@@ -80,6 +83,7 @@ main { overflow: auto; min-width: 0; }
 .tag.edit { background: var(--warn-bg); color: var(--warn); }
 .tag.ok { background: var(--ok-bg); color: var(--ok); }
 .tag.bad { background: var(--err-bg); color: var(--err); }
+.tag.suc { background: var(--suc-soft); color: var(--suc); }
 textarea.is-auto { background: #fbfcfe; color: #39424e; }
 .chk { display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; }
 .chk input { width: 16px; height: 16px; accent-color: var(--accent); }
@@ -87,6 +91,16 @@ textarea.is-auto { background: #fbfcfe; color: #39424e; }
 .seg button { border: 0; background: #fff; padding: 7px 14px; cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+#neden-seg button.on[data-v=sucustu] { background: var(--suc); }
+/* Savcının talimatı (sonuç): telefonda 2x2 dizilir; çizgiler aradaki boşluktan gelir */
+.seg.sonuc-seg { display: grid; grid-template-columns: repeat(4, auto); gap: 1px; background: var(--line); justify-content: start; }
+.seg.sonuc-seg button { border: 0 !important; }
+.sub-h { grid-column: 1 / -1; border-top: 1px solid var(--line2); padding-top: 12px; margin-top: 2px; }
+.sub-h .hint { font-weight: 400; }
+details.mdk > summary { cursor: pointer; font-weight: 600; color: var(--accent-2); padding: 4px 0; }
+details.mdk[open] > summary { margin-bottom: 6px; }
+.as-tile.one { border-color: var(--suc); border-width: 1.5px; }
+.as-tile.one b { color: var(--suc); }
 .seg.blue button.on { background: var(--accent-2); }
 
 /* ---- Düzenleyici (form + önizleme) ---- */
@@ -370,6 +384,8 @@ a.btn { text-decoration: none; color: inherit; display: inline-flex; align-items
   .view h1 { font-size: 22px; }
   .m-only { display: block; }
   .m-new { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  .m-new .btn.suc { grid-column: 1 / -1; order: -1; }
+  .seg.sonuc-seg { grid-template-columns: 1fr 1fr; display: grid; width: 100%; }
 
   /* Dokunmaya uygun düğme ve alanlar (16px altı yazı iPhone'da yakınlaştırmaya yol açar) */
   .btn { min-height: 44px; padding: 9px 14px; white-space: normal; justify-content: center; text-align: center; line-height: 1.25; }

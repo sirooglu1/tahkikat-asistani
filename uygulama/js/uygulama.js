@@ -73,7 +73,7 @@
     flushNot(); if (T.Ifade) T.Ifade.flush();
     var NAV_ES = { 'bilgi-notu': 'bilgi-notlari', 'bilgi-sihirbaz': 'bilgi-notlari', ifade: 'ifadeler', 'kontrol-suc': 'kontrol' };
     view = v; setNav(NAV_ES[v] || v);
-    if (v !== 'duzenle' && v !== 'yeni-taahhut' && v !== 'yeni-mevcutlu') cur = null;
+    if (v !== 'duzenle' && v !== 'yeni-taahhut' && v !== 'yeni-mevcutlu' && v !== 'yeni-sucustu') cur = null;
     (VIEWS[v] || VIEWS.kayitlar)(arg);
     main.scrollTop = 0; window.scrollTo(0, 0);
     updateBadge();
@@ -191,20 +191,38 @@
   window.addEventListener('pagehide', function () { if (pendingCase) flushSave(); });
   var refreshPreview = U.debounce(function () { renderPreview(); }, 220);
 
+  /* Evrak listesi (mağdur adı girilince mağdur istem yazısı kendiliğinden eklendiği için ayrıca yenilenir) */
+  function docListHtml(c) {
+    var set = c.belgeler || D.varsayilanSet(c);
+    return D.uygun(c).map(function (d) {
+      var on = !!set[d.id];
+      return '<div class="di' + (on ? '' : ' off') + '"><label class="chk"><input type="checkbox" data-doc="' + d.id + '"' + (on ? ' checked' : '') + '> ' + esc(d.ad) + '</label>' +
+        '<input type="number" min="1" max="9" data-copy="' + d.id + '" value="' + (c.nusha[d.id] || 1) + '" title="Yazdırılacak nüsha"></div>';
+    }).join('');
+  }
+  function doktorKutular(secim, attr, hepsi, yalniz) {
+    var sel = (secim || []).map(String);
+    return D.DOKTOR.filter(function (it) { return hepsi || yalniz.indexOf(it[0]) >= 0; }).map(function (it) {
+      return it[0] === '4' || it[0] === '5' ? '<div class="hint" style="margin-top:4px"><b>' + esc(it[1] + ' ' + it[2]) + '</b></div>' :
+        '<label class="chk" style="' + (it[0].length > 1 && /[a-e]$/.test(it[0]) ? 'margin-left:18px' : '') + '"><input type="checkbox" ' + attr + '="' + it[0] + '"' + (sel.indexOf(it[0]) >= 0 ? ' checked' : '') + '> ' + esc(it[1] + ' ' + it[2]) + '</label>';
+    }).join('');
+  }
+  var SONUC = [['B', 'Savcılığa mevcutlu sevk'], ['A', 'Gözaltından serbest'], ['yok', 'Gözaltına alınmadı'], ['C', 'Diğer']];
+
   function renderEditor() {
-    var c = cur, tah = c.tur === 'taahhut';
-    var title = tah ? 'Taahhütle Serbest Bırakma (CMK 94/3)' : 'Mevcutlu Sevk / Gözaltı Evrakı';
-    var docs = D.LIST.filter(function (d) { return d.tur.indexOf(c.tur) >= 0; });
-    var set = c.belgeler || D.DEFAULT_SET[c.tur];
+    var c = cur, tah = c.tur === 'taahhut', suc = D.sucustu(c), gzs = D.gozaltisiz(c);
+    var title = suc ? 'Suçüstü Yakalama Evrakı' : tah ? 'Taahhütle Serbest Bırakma (CMK 94/3)' : 'Mevcutlu Sevk / Gözaltı Evrakı';
     var n = 0;
     var html = '<div class="editor" data-mob="' + mobView + '">' +
       '<div class="ed-switch"><button type="button" data-mv="form" class="' + (mobView === 'form' ? 'on' : '') + '">Form</button>' +
       '<button type="button" data-mv="prev" class="' + (mobView === 'prev' ? 'on' : '') + '">Önizleme <span class="cnt" id="mv-cnt" hidden></span></button></div>' +
       '<div class="form-col" id="form">' + datalists() +
-      '<div class="ed-head"><h1>' + title + '</h1><div class="seg" id="tur-seg"><button data-act="tur" data-v="taahhut" class="' + (tah ? 'on' : '') + '">Taahhüt</button><button data-act="tur" data-v="mevcutlu" class="' + (!tah ? 'on' : '') + '">Mevcutlu</button></div></div>' +
-      '<div class="ed-head"><button class="btn blue" data-act="parse">UYAP / KPS metni yapıştır → Otomatik doldur</button><button class="btn sm" data-act="bilgi" title="Bu yakalama için WhatsApp’a gönderilecek bilgi notu">Bilgi Notu</button>' + (isSaved(c) ? '<button class="btn sm" data-act="ayniolay" title="Aynı olayda yakalanan başka bir şahıs için yeni evrak (olay, savcı ve personel bilgileri kopyalanır)">+ Bu olayda başka şahıs</button>' : '') + '<span class="meta" id="ed-meta">' + (isSaved(c) ? 'Kayıtlı · ' + U.dt(c.guncelleme) : 'Henüz kaydedilmedi (ilk girişte otomatik kaydedilir)') + '</span></div>';
+      '<div class="ed-head"><h1>' + title + '</h1>' +
+      '<div class="seg" id="neden-seg" title="Şahıs neden yakalandı?"><button data-act="neden" data-v="emir" class="' + (!suc ? 'on' : '') + '">Aranan şahıs</button><button data-act="neden" data-v="sucustu" class="' + (suc ? 'on' : '') + '">Suçüstü</button></div>' +
+      (suc ? '' : '<div class="seg" id="tur-seg"><button data-act="tur" data-v="taahhut" class="' + (tah ? 'on' : '') + '">Taahhüt</button><button data-act="tur" data-v="mevcutlu" class="' + (!tah ? 'on' : '') + '">Mevcutlu</button></div>') + '</div>' +
+      '<div class="ed-head"><button class="btn blue" data-act="parse">' + (suc ? 'KPS metni yapıştır → Kimliği doldur' : 'UYAP / KPS metni yapıştır → Otomatik doldur') + '</button><button class="btn sm" data-act="bilgi" title="Bu yakalama için WhatsApp’a gönderilecek bilgi notu">Bilgi Notu</button>' + (isSaved(c) ? '<button class="btn sm" data-act="ayniolay" title="Aynı olayda yakalanan başka bir şahıs için yeni evrak (olay, savcı ve personel bilgileri kopyalanır)">+ Bu olayda başka şahıs</button>' : '') + '<span class="meta" id="ed-meta">' + (isSaved(c) ? 'Kayıtlı · ' + U.dt(c.guncelleme) : 'Henüz kaydedilmedi (ilk girişte otomatik kaydedilir)') + '</span></div>';
 
-    html += card(++n, 'Yakalanan Şahıs', '<div class="grid">' +
+    html += card(++n, suc ? 'Şüpheli' : 'Yakalanan Şahıs', '<div class="grid">' +
       fi('T.C. Kimlik No', 'kisi.tc', { attrs: ' inputmode="numeric" maxlength="11"', tag: ' <span data-tag="tc"></span>' }) +
       fi('Adı Soyadı', 'kisi.ad', { fmt: 'name', ph: 'Ahmet YILMAZ' }) +
       '<div class="full" id="tc-match"></div>' +
@@ -214,17 +232,34 @@
       fi('Adres', 'kisi.adres', { cls: 'full' }) + fi('Telefon', 'kisi.telefon', { ph: '05xx xxx xx xx', fmt: 'tel' }) +
       '</div>');
 
-    html += card(++n, 'Yakalama Emri (UYAP)', '<div class="grid">' +
-      fi('Karar Veren Mahkeme / Birim', 'emir.mahkeme', { cls: 'full', list: 'dl-mahkeme', ph: 'Ankara 1. Sulh Ceza Hakimliği' }) +
-      fi('Dosya / Karar No', 'emir.dosya', { ph: '2026/1234' }) +
-      fi('Suç', 'emir.suc', { list: 'dl-suc', ph: 'Dolandırıcılık' }) +
-      (tah ? '<label class="chk full"><input type="checkbox" data-p="emir.ifade"' + (c.emir.ifade ? ' checked' : '') + '> Yakalama emri ifade alınması amacıyla düzenlenmiş (CMK 94/3 şartı)</label>' : '') +
-      '</div>');
+    if (suc) {
+      html += card(++n, 'Suç ve Olay', '<div class="grid">' +
+        fi('Suç', 'emir.suc', { list: 'dl-suc', ph: 'Kasten Yaralama' }) +
+        fi('Soruşturma No (varsa)', 'emir.dosya', { ph: '2026/1234' }) +
+        fta('Olayın kısa anlatımı (özete, yakalama tutanağına ve üst yazıya girer)', 'olay.anlatim', { rows: 3, ph: 'Ör. şahıslar arasında çıkan tartışmanın kavgaya dönüşmesi sonucu Mehmet KAYA isimli şahsın bıçakla yaralandığı',
+          hint: '“…yaralandığı” gibi bitirirseniz cümle “…tespit edilmiş, olayla ilgili … şüpheli … suçüstü yakalanmıştır” diye devam eder.' }) +
+        '<div class="f full sub-h"><b>Mağdur / müşteki</b> <span class="hint">(isteğe bağlı: adı yazılınca mağdurun adli muayene istem yazısı hazırlanır)</span></div>' +
+        fi('Adı Soyadı', 'magdur.ad', { fmt: 'name', ph: 'Mehmet KAYA' }) +
+        fi('T.C. Kimlik No', 'magdur.tc', { attrs: ' inputmode="numeric" maxlength="11"', tag: ' <span data-tag="mtc"></span>' }) +
+        fi('Baba Adı', 'magdur.baba', { fmt: 'title' }) + fi('Anne Adı', 'magdur.anne', { fmt: 'title' }) +
+        fi('Telefon', 'magdur.telefon', { ph: '05xx xxx xx xx', fmt: 'tel' }) + '<div></div>' +
+        '<details class="f full mdk"><summary>Mağdurdan istenecek muayene maddeleri (' + (c.magdur.doktor || []).length + ' seçili)</summary>' +
+        doktorKutular(c.magdur.doktor, 'data-mdoktor', true) + fi('Diğer istem', 'magdur.doktorDiger', { cls: 'full' }) + '</details>' +
+        '</div>');
+    } else {
+      html += card(++n, 'Yakalama Emri (UYAP)', '<div class="grid">' +
+        fi('Karar Veren Mahkeme / Birim', 'emir.mahkeme', { cls: 'full', list: 'dl-mahkeme', ph: 'Ankara 1. Sulh Ceza Hakimliği' }) +
+        fi('Dosya / Karar No', 'emir.dosya', { ph: '2026/1234' }) +
+        fi('Suç', 'emir.suc', { list: 'dl-suc', ph: 'Dolandırıcılık' }) +
+        (tah ? '<label class="chk full"><input type="checkbox" data-p="emir.ifade"' + (c.emir.ifade ? ' checked' : '') + '> Yakalama emri ifade alınması amacıyla düzenlenmiş (CMK 94/3 şartı)</label>' : '') +
+        '</div>');
+    }
 
+    var FA = suc ? D.FAALIYET_S_AD : D.FAALIYET_AD;
     html += card(++n, 'Olay', '<div class="grid">' +
       fdt('Yakalama Tarih ve Saati', 'olay.yakalama', 'yakalama') +
-      fi('Yakalandığı Yer', 'olay.yer', { list: 'dl-yer', ph: 'Yeşilköy Mahallesi' }) +
-      fsel('Faaliyet', 'olay.faaliyet', Object.keys(D.FAALIYET_AD).map(function (k) { return [k, D.FAALIYET_AD[k]]; })) +
+      fi(suc ? 'Olay / Yakalama Yeri' : 'Yakalandığı Yer', 'olay.yer', { list: 'dl-yer', ph: suc ? 'Andifli Mahallesi' : 'Yeşilköy Mahallesi' }) +
+      fsel(suc ? 'Nasıl müdahale edildi?' : 'Faaliyet', 'olay.faaliyet', Object.keys(FA).map(function (k) { return [k, FA[k]]; })) +
       fsel('Yakalama Şekli', 'olay.sekil', [['Mukavemetsiz', 'Mukavemetsiz'], ['Mukavemetli', 'Mukavemetli']]) +
       fauto('Olay Özeti (tutanak ve üst yazıda kullanılır)', 'olay.ozet', 4) +
       fta('Üst Aramada Alınan Eşyalar (her satıra bir kalem)', 'gozalti.esya', { rows: 3, ph: '1 Adet siyah renkli cep telefonu\n1 Adet cüzdan', hint: 'Boş bırakılırsa Üst Arama Tutanağına “herhangi bir eşyaya rastlanmamıştır” yazılır.' }) +
@@ -251,21 +286,19 @@
         '</div><div class="grid" style="margin-top:10px">' + fdt('Serbest Bırakılma Tarih ve Saati', 'taahhut.serbest', 'serbest') +
         '<div class="f"><label>Son Müracaat Günü</label><div class="calc" data-h="songun"></div></div></div>');
     } else {
-      var dk = D.DOKTOR.filter(function (it) { return showAllDoktor || ['6', '7', '8', '9', '10'].indexOf(it[0]) >= 0; });
-      var sel = (c.gozalti.doktor || []).map(String);
-      html += card(++n, 'Gözaltı ve Sevk', '<div class="grid">' +
-        fdt('Gözaltına Alınma', 'gozalti.giris', 'giris') + fdt('Gözaltından Çıkış', 'gozalti.cikis', 'cikis') +
-        fsel('Çıkarılma Şekli', 'gozalti.sekil', [['B', 'B) Cumhuriyet Başsavcılığına sevk'], ['A', 'A) Karakoldan serbest bırakma'], ['C', 'C) Diğer']]) +
-        fi('Diğer ise açıklama', 'gozalti.sekilDiger') +
-        fi('Haber Verilen Yakını', 'gozalti.yakinAd', { fmt: 'name', ph: 'Mehmet YILMAZ' }) +
+      var so = D.sonuc(c);
+      var sonSeg = '<div class="f full"><label>Savcının talimatı (sonuç)</label><div class="seg sonuc-seg" id="sonuc-seg">' +
+        SONUC.filter(function (s) { return suc || s[0] !== 'yok'; }).map(function (s) { return '<button type="button" data-act="sonuc" data-v="' + s[0] + '" class="' + (so === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="hint">' + (so === 'yok' ? 'Gözaltı yok: gözaltı takibi ve sevk tutanağı çıkmaz; talimat ve üst yazı “ifadesi alınarak serbest bırakıldı, evrak ikmalen” olarak yazılır.' : so === 'A' ? 'Sevk / Serbest Bırakma Tutanağında “A) Karakoldan serbest bırakma” işaretlenir.' : so === 'C' ? 'Sevk / Serbest Bırakma Tutanağında “C) Diğer” satırına açıklamayı yazın.' : 'Sevk / Serbest Bırakma Tutanağında “B) Cumhuriyet Başsavcılığına sevk” işaretlenir.') + '</div></div>';
+      html += card(++n, gzs ? 'Serbest Bırakma ve Adli Muayene' : 'Gözaltı ve Sevk', '<div class="grid">' + sonSeg +
+        (gzs ? '' : fdt('Gözaltına Alınma', 'gozalti.giris', 'giris') + fdt('Gözaltından Çıkış', 'gozalti.cikis', 'cikis')) +
+        (so === 'C' ? fi('Diğer: açıklama', 'gozalti.sekilDiger', { cls: 'full' }) : '') +
+        fi('Haber Verilen Yakını' + (gzs ? ' (isteğe bağlı)' : ''), 'gozalti.yakinAd', { fmt: 'name', ph: 'Mehmet YILMAZ' }) +
         '<div class="grid" style="gap:10px">' + fi('Yakınlığı', 'gozalti.yakinlik', { list: 'dl-yakinlik', ph: 'Babası' }) + fi('Telefonu', 'gozalti.yakinTel', { fmt: 'tel' }) + '</div>' +
         fdt('Yakınına Haber Verme', 'gozalti.haber', 'haber') + '<div></div>' +
-        fi('Raporu Veren Makam (hastane)', 'gozalti.rapor', { h: 'hastane', hint: '' }) + fi('Rapor Tarihi ve Numarası', 'gozalti.raporNo') +
-        '<div class="f full"><label>Adli Doktor Raporu İstem Maddeleri <button class="linkbtn" data-act="alldoktor">' + (showAllDoktor ? 'Yalnız sık kullanılanlar' : 'Tüm maddeleri göster (yaralama vb.)') + '</button></label>' +
-        dk.map(function (it) {
-          return it[0] === '4' || it[0] === '5' ? '<div class="hint" style="margin-top:4px"><b>' + esc(it[1] + ' ' + it[2]) + '</b></div>' :
-            '<label class="chk" style="' + (it[0].length > 1 && /[a-e]$/.test(it[0]) ? 'margin-left:18px' : '') + '"><input type="checkbox" data-doktor="' + it[0] + '"' + (sel.indexOf(it[0]) >= 0 ? ' checked' : '') + '> ' + esc(it[1] + ' ' + it[2]) + '</label>';
-        }).join('') + '</div>' +
+        fi('Raporu Veren Makam (hastane)', 'gozalti.rapor', { h: 'hastane', hint: '' }) + (gzs ? '<div></div>' : fi('Rapor Tarihi ve Numarası', 'gozalti.raporNo')) +
+        '<div class="f full"><label>' + (suc ? 'Şüpheliden istenecek' : 'Adli Doktor Raporu İstem') + ' Maddeleri <button class="linkbtn" data-act="alldoktor">' + (showAllDoktor ? 'Yalnız sık kullanılanlar' : 'Tüm maddeleri göster (yaralama vb.)') + '</button></label>' +
+        doktorKutular(c.gozalti.doktor, 'data-doktor', showAllDoktor, ['6', '7', '8', '9', '10']) + '</div>' +
         fi('Doktor raporu: diğer istem', 'gozalti.doktorDiger', { cls: 'full' }) +
         '</div>');
     }
@@ -279,11 +312,7 @@
       fta('Ek Belgeler (seçili evraklara ek olarak; “Belge adı|sayfa”)', 'ust.ekler', { rows: 3, hint: 'Seçtiğiniz evraklar Ek listesine kendiliğinden eklenir. Buraya yalnız UYAP/KPS çıktısı gibi dışarıdan eklenecekleri yazın.' }) +
       '</div>');
 
-    html += card(++n, 'Evraklar ve Nüsha Sayısı', '<div class="doclist">' + docs.map(function (d) {
-      var on = !!set[d.id];
-      return '<div class="di' + (on ? '' : ' off') + '"><label class="chk"><input type="checkbox" data-doc="' + d.id + '"' + (on ? ' checked' : '') + '> ' + esc(d.ad) + '</label>' +
-        '<input type="number" min="1" max="9" data-copy="' + d.id + '" value="' + (c.nusha[d.id] || 1) + '" title="Yazdırılacak nüsha"></div>';
-    }).join('') + '</div><div class="hint" style="margin-top:6px">Nüsha sayısı yalnız yazdırmada ve “Tümünü Word” çıktısında kullanılır.</div>');
+    html += card(++n, 'Evraklar ve Nüsha Sayısı', '<div class="doclist" id="doclist">' + docListHtml(c) + '</div><div class="hint" style="margin-top:6px">Nüsha sayısı yalnız yazdırmada ve “Tümünü Word” çıktısında kullanılır.</div>');
 
     html += '<div class="row ed-actions" style="gap:8px;margin-top:6px"><button class="btn primary" data-act="printall">Tümünü Yazdır</button><button class="btn" data-act="wordall">Tümünü Word İndir</button>' +
       '<span style="flex:1"></span><button class="btn danger" data-act="delete">Kaydı Sil</button></div>';
@@ -306,7 +335,8 @@
     if (!cur) return;
     var x = D.derive(cur), c = cur;
     var hint = function (k, h) { var el = $('[data-h="' + k + '"]'); if (el) el.innerHTML = h; };
-    hint('yakalama', x.offHours == null ? '' : x.offHours ? '<span class="tag ok">Mesai dışı</span> ' + esc(U.dDay(x.yakalama)) : '<span class="tag bad">Mesai içi</span> ' + esc(U.dDay(x.yakalama)));
+    /* Mesai içi/dışı yalnız CMK 94/3 (taahhüt) için önemlidir */
+    hint('yakalama', x.offHours == null || x.sucustu ? (x.yakalama ? esc(U.dDay(x.yakalama)) : '') : x.offHours ? '<span class="tag ok">Mesai dışı</span> ' + esc(U.dDay(x.yakalama)) : '<span class="tag bad">Mesai içi</span> ' + esc(U.dDay(x.yakalama)));
     hint('gorusme', c.savci.gorusme ? '' : x.gorusme ? 'Boş bırakılırsa: <b>' + U.dt(x.gorusme, ' ') + '</b> (yakalama + 15 dk)' : 'Boş bırakılırsa yakalama + 15 dk');
     hint('serbest', c.taahhut.serbest ? '' : x.serbest ? 'Boş bırakılırsa: <b>' + U.dt(x.serbest, ' ') + '</b> (görüşme + 20 dk)' : 'Boş bırakılırsa görüşme + 20 dk');
     hint('giris', c.gozalti.giris ? '' : x.giris ? 'Boş bırakılırsa: <b>' + U.dt(x.giris, ' ') + '</b> (görüşme saati)' : '');
@@ -333,6 +363,8 @@
       var tc = c.kisi.tc;
       tg.innerHTML = !tc ? '' : U.tcValid(tc) ? '<span class="tag ok">Geçerli</span>' : '<span class="tag bad">' + (tc.length < 11 ? tc.length + '/11' : 'Geçersiz') + '</span>';
     }
+    var mt = $('[data-tag="mtc"]');
+    if (mt) { var mtc = c.magdur.tc; mt.innerHTML = !mtc ? '' : U.tcValid(mtc) ? '<span class="tag ok">Geçerli</span>' : '<span class="tag bad">' + (mtc.length < 11 ? mtc.length + '/11' : 'Geçersiz') + '</span>'; }
     var tm = $('#tc-match');
     if (tm) {
       var prev = U.tcValid(c.kisi.tc) ? S.data.cases.filter(function (o) { return o.id !== c.id && o.kisi.tc === c.kisi.tc; }) : [];
@@ -362,8 +394,15 @@
     else if (!U.tcValid(c.kisi.tc)) add('err', 'T.C. Kimlik No geçersiz görünüyor (kontrol hanesi tutmuyor).');
     if (!U.trim(c.kisi.ad)) add('err', 'Şahsın adı soyadı girilmedi.');
     if (!c.olay.yakalama) add('err', 'Yakalama tarih ve saati girilmedi.');
-    if (!U.trim(c.emir.mahkeme) || !U.trim(c.emir.dosya)) add('warn', 'Yakalama emrini veren mahkeme / dosya no eksik.');
-    if (!U.trim(c.emir.suc)) add('warn', 'Suç bilgisi eksik.');
+    if (x.sucustu) {
+      if (!U.trim(c.emir.suc)) add('err', 'Suç girilmedi; yakalama tutanağı, haklar formu ve üst yazıda kullanılır.');
+      if (!x.anlatim && c.olay.ozet == null) add('info', 'Olayın kısa anlatımını yazarsanız özet, yakalama tutanağı ve üst yazı olayı da anlatır.');
+      if (U.trim(c.magdur.tc) && !U.tcValid(c.magdur.tc)) add('warn', 'Mağdurun T.C. Kimlik No’su geçersiz görünüyor.');
+      if (U.trim(c.magdur.ad) && !(c.magdur.doktor || []).length && !U.trim(c.magdur.doktorDiger)) add('warn', 'Mağdur istem yazısında muayene maddesi seçilmedi.');
+    } else {
+      if (!U.trim(c.emir.mahkeme) || !U.trim(c.emir.dosya)) add('warn', 'Yakalama emrini veren mahkeme / dosya no eksik.');
+      if (!U.trim(c.emir.suc)) add('warn', 'Suç bilgisi eksik.');
+    }
     if (!U.trim(c.savci.ad)) add('warn', 'Görüşülen Cumhuriyet Savcısı girilmedi.');
     if (!c.pers.p1) add('warn', 'Düzenleyen personel seçilmedi.');
     if (c.pers.p1 && c.pers.p1 === c.pers.p2) add('warn', '1. ve 2. imza aynı kişi.');
@@ -377,11 +416,14 @@
       if (x.serbest && x.yakalama && x.serbest < x.yakalama) add('warn', 'Serbest bırakılma saati yakalama saatinden önce.');
       if (!U.trim(c.kisi.adres)) add('warn', 'Şahsın adresi girilmedi; taahhüt ve tebliğ belgelerinde adres zorunlu bilgidir.');
       if (st().varsayilan.ipcYil !== yilNow()) add('warn', 'Taahhüt belgesindeki idari para cezası tutarı (' + (st().varsayilan.ipc || '-') + ') ' + yilNow() + ' yılı için doğrulanmadı. Ayarlar > Varsayılanlar bölümünden güncel tutarı girin ve “Bu yıl için doğruladım” düğmesine basın.');
-    } else {
+    } else if (!x.gozaltisiz) {
       if (x.gozaltiSaat != null && x.gozaltiSaat > 24) add('warn', 'Gözaltı süresi 24 saati aşıyor (' + x.gozaltiSaat.toFixed(1).replace('.', ',') + ' sa). Uzatma emri/kararı gereklidir; Sevk tutanağında a/b satırlarını doldurun.');
       if (x.gozaltiSaat != null && x.gozaltiSaat < 0) add('warn', 'Gözaltından çıkış saati gözaltına alınmadan önce.');
       if (!U.trim(c.gozalti.yakinAd)) add('warn', 'Haber verilen yakın girilmedi; Yakınlarına Haber Verme Tutanağı boş kalır.');
       if (!c.gozalti.cikis) add('info', 'Gözaltından çıkış saati henüz girilmedi (sevk sırasında girebilirsiniz).');
+      if (x.sonuc === 'C' && !U.trim(c.gozalti.sekilDiger)) add('warn', '“Diğer” sonuç seçildi ama açıklaması yazılmadı.');
+    } else if (D.selected(c).some(function (d) { return d.id === 'haber'; }) && !U.trim(c.gozalti.yakinAd)) {
+      add('warn', 'Haber verilen yakın girilmedi; Yakınlarına Haber Verme Tutanağı boş kalır.');
     }
     if (x.gorusme && x.yakalama && x.gorusme < x.yakalama) add('warn', 'Savcı görüşme saati yakalama saatinden önce.');
     if (c.olay.yakalama && U.diffHours(U.now(), c.olay.yakalama) > 0.5) add('warn', 'Yakalama saati ileri bir tarih/saat gösteriyor. Kontrol edin.');
@@ -422,7 +464,7 @@
     }
     /* bölüm tamamlanma işaretleri */
     var c = cur;
-    var done = [U.tcValid(c.kisi.tc) && U.trim(c.kisi.ad), U.trim(c.emir.mahkeme) && U.trim(c.emir.dosya) && U.trim(c.emir.suc), c.olay.yakalama && U.trim(c.olay.yer), U.trim(c.savci.ad), c.pers.p1 && c.pers.p2];
+    var done = [U.tcValid(c.kisi.tc) && U.trim(c.kisi.ad), D.sucustu(c) ? U.trim(c.emir.suc) : U.trim(c.emir.mahkeme) && U.trim(c.emir.dosya) && U.trim(c.emir.suc), c.olay.yakalama && U.trim(c.olay.yer), U.trim(c.savci.ad), c.pers.p1 && c.pers.p2];
     $$('.num[data-sec]').forEach(function (n, i) { n.classList.toggle('done', !!done[i]); });
   }
 
@@ -484,9 +526,25 @@
   };
 
   function setPath(p, v) {
+    var mOnce = p === 'magdur.ad' && !!U.trim(cur.magdur.ad);
     U.set(cur, p, v);
     saveCase(); refreshDerived(); refreshPreview();
+    /* Mağdur adı ilk girildiğinde/silindiğinde mağdur istem yazısı listeye girer/çıkar */
+    if (p === 'magdur.ad' && mOnce !== !!U.trim(v) && !cur.belgeler) { var dl = $('#doclist'); if (dl) dl.innerHTML = docListHtml(cur); }
   }
+  /* Aranan şahıs ↔ suçüstü geçişi: olaya bağlı otomatik metinler sıfırlanır, faaliyet uyumlu hale getirilir */
+  function nedenAyarla(c, neden) {
+    c.neden = neden;
+    if (neden === 'sucustu') {
+      c.tur = 'mevcutlu';
+      if (!D.FAALIYET_S[c.olay.faaliyet]) c.olay.faaliyet = 'ihbar';
+    } else {
+      c.gozalti.yok = false;
+      if (!D.FAALIYET[c.olay.faaliyet]) c.olay.faaliyet = st().varsayilan.faaliyet || 'devriye';
+    }
+    c.belgeler = null; c.olay.ozet = null; c.savci.talimat = null; c.ust.konu = null; c.ust.metin = null;
+  }
+  App.nedenAyarla = nedenAyarla;
 
   function bindEditor() {
     var form = $('#form'), root = $('.editor');
@@ -494,7 +552,7 @@
       var t = e.target;
       if (t.dataset.p) {
         var v = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (+t.value || '') : t.value;
-        if (t.dataset.p === 'kisi.tc') { v = v.replace(/\D/g, '').slice(0, 11); if (t.value !== v) t.value = v; }
+        if (t.dataset.p === 'kisi.tc' || t.dataset.p === 'magdur.tc') { v = v.replace(/\D/g, '').slice(0, 11); if (t.value !== v) t.value = v; }
         if (t.dataset.auto) { var tg = $('[data-tag="' + t.dataset.p + '"]'); if (tg) { tg.className = 'tag edit'; tg.textContent = 'Elle düzenlendi'; } t.classList.remove('is-auto'); }
         if (t.dataset.p === 'ust.tarih') v = v ? v + 'T12:00' : '';
         setPath(t.dataset.p, v);
@@ -505,7 +563,7 @@
     form.addEventListener('change', function (e) {
       var t = e.target;
       if (t.dataset.doc) {
-        if (!cur.belgeler) cur.belgeler = U.clone(D.DEFAULT_SET[cur.tur]);
+        if (!cur.belgeler) cur.belgeler = U.clone(D.varsayilanSet(cur));
         cur.belgeler[t.dataset.doc] = t.checked ? 1 : 0;
         t.closest('.di').classList.toggle('off', !t.checked);
         saveCase(); refreshPreview();
@@ -513,6 +571,11 @@
         var arr = (cur.gozalti.doktor || []).map(String).filter(function (k) { return k !== t.dataset.doktor; });
         if (t.checked) arr.push(t.dataset.doktor);
         cur.gozalti.doktor = arr; saveCase(); refreshPreview();
+      } else if (t.dataset.mdoktor) {
+        var ma = (cur.magdur.doktor || []).map(String).filter(function (k) { return k !== t.dataset.mdoktor; });
+        if (t.checked) ma.push(t.dataset.mdoktor);
+        cur.magdur.doktor = ma; saveCase(); refreshPreview();
+        var sm = $('.mdk summary'); if (sm) sm.textContent = 'Mağdurdan istenecek muayene maddeleri (' + ma.length + ' seçili)';
       } else if (t.tagName === 'SELECT' && t.dataset.p) {
         setPath(t.dataset.p, t.value);
       }
@@ -546,6 +609,21 @@
       else if (a === 'tur') {
         if (cur.tur === b.dataset.v) return;
         cur.tur = b.dataset.v; cur.belgeler = null; cur.savci.talimat = null; cur.ust.konu = null; cur.ust.metin = null;
+        saveCase(); renderEditor();
+      }
+      else if (a === 'neden') {
+        if ((cur.neden || 'emir') === b.dataset.v) return;
+        nedenAyarla(cur, b.dataset.v);
+        saveCase(); renderEditor();
+        App.toast(b.dataset.v === 'sucustu' ? 'Suçüstü: evrak metinleri olay üzerinden yazılır, yakalama emri istenmez.' : 'Aranan şahıs: evrak metinleri yakalama emri üzerinden yazılır.');
+      }
+      else if (a === 'sonuc') {
+        if (D.sonuc(cur) === b.dataset.v) return;
+        var dk = (cur.gozalti.doktor || []).map(String).sort().join(',');
+        if (b.dataset.v === 'yok') { cur.gozalti.yok = true; if (dk === '10,6') cur.gozalti.doktor = ['10']; }
+        else { if (cur.gozalti.yok && dk === '10') cur.gozalti.doktor = ['6', '10']; cur.gozalti.yok = false; cur.gozalti.sekil = b.dataset.v; }
+        /* Sonuca bağlı otomatik metinler ve evrak listesi yeniden kurulur; elle düzenlenenlere dokunulmaz */
+        cur.belgeler = null;
         saveCase(); renderEditor();
       }
       else if (a === 'parse') parseModal();
@@ -650,10 +728,20 @@
     return S.data.cases.slice().sort(function (a, b) { return (b.olay.yakalama || b.olusturma || '').localeCompare(a.olay.yakalama || a.olusturma || ''); });
   }
   var TAKIP = { bekliyor: 'Bekliyor', geldi: 'Müracaat etti', gelmedi: 'Müracaat etmedi', iptal: 'İptal / Diğer' };
+  /* Mevcutlu/suçüstü kaydın durumu: gözaltısız serbest, gözaltında, sevk edildi, serbest bırakıldı */
+  function mevDurum(c) {
+    if (D.gozaltisiz(c)) return 'Gözaltısız serbest';
+    if (!c.gozalti.cikis) return 'Gözaltında / açık';
+    return c.gozalti.sekil === 'A' ? 'Serbest bırakıldı' : c.gozalti.sekil === 'C' ? 'Gözaltı bitti' : 'Sevk edildi';
+  }
+  function turEtiket(c) {
+    return c.tur === 'taahhut' ? '<span class="tag auto">Taahhüt</span>' : D.sucustu(c) ? '<span class="tag suc">Suçüstü</span>' : '<span class="tag edit">Mevcutlu</span>';
+  }
+  App.turEtiket = turEtiket;
   function filteredCases() {
     var q = U.low(listFilter.q);
     return sortedCases().filter(function (c) {
-      if (listFilter.tur && c.tur !== listFilter.tur) return false;
+      if (listFilter.tur === 'sucustu' ? !D.sucustu(c) : listFilter.tur === 'mevcutlu' ? (c.tur !== 'mevcutlu' || D.sucustu(c)) : listFilter.tur && c.tur !== listFilter.tur) return false;
       if (!q) return true;
       return U.low([c.kisi.ad, c.kisi.tc, c.emir.dosya, c.emir.suc, c.emir.mahkeme, c.savci.ad].join(' ')).indexOf(q) >= 0;
     });
@@ -666,8 +754,8 @@
     var head = ['Yakalama Tarihi', 'Yakalama Saati', 'Tür', 'Adı Soyadı', 'T.C. Kimlik No', 'Baba Adı', 'Doğum Tarihi', 'Mahkeme', 'Dosya No', 'Suç', 'Yakalandığı Yer', 'Savcı', 'Serbest/Sevk', 'Son Müracaat', 'Durum'];
     var lines = [head.join(';')].concat(rows.map(function (c) {
       var x = D.derive(c), tah = c.tur === 'taahhut';
-      return [U.d(c.olay.yakalama), U.t(c.olay.yakalama), tah ? 'Taahhüt' : 'Mevcutlu', U.formatName(c.kisi.ad), c.kisi.tc ? '="' + c.kisi.tc + '"' : '', c.kisi.baba, U.normDate(c.kisi.dogumTarihi), c.emir.mahkeme, c.emir.dosya, c.emir.suc, c.olay.yer, U.formatName(c.savci.ad),
-        U.dt(tah ? x.serbest : x.cikis, ' '), tah ? U.d(x.sonGun) : '', tah ? TAKIP[c.taahhut.takip] : (c.gozalti.cikis ? 'Sevk edildi' : 'Açık')].map(q).join(';');
+      return [U.d(c.olay.yakalama), U.t(c.olay.yakalama), tah ? 'Taahhüt' : D.sucustu(c) ? 'Suçüstü' : 'Mevcutlu', U.formatName(c.kisi.ad), c.kisi.tc ? '="' + c.kisi.tc + '"' : '', c.kisi.baba, U.normDate(c.kisi.dogumTarihi), c.emir.mahkeme, c.emir.dosya, c.emir.suc, c.olay.yer, U.formatName(c.savci.ad),
+        U.dt(tah ? x.serbest : x.cikis, ' '), tah ? U.d(x.sonGun) : '', tah ? TAKIP[c.taahhut.takip] : mevDurum(c)].map(q).join(';');
     }));
     download('\ufeff' + lines.join('\r\n'), 'tahkikat-kayitlar-' + U.toDateStr(new Date()) + '.csv', 'text/csv;charset=utf-8');
     App.toast(rows.length + ' kayıt İndirilenler klasörüne aktarıldı. Dosya kişisel veri içerir; işiniz bitince silin.', 'ok');
@@ -683,12 +771,12 @@
   function renderList() {
     var rows = filteredCases();
     var tb = $('#list-body');
-    if (!rows.length) { tb.innerHTML = '<tr><td colspan="7"><div class="empty" style="border:0">' + (S.data.cases.length ? 'Aramaya uyan kayıt yok.' : 'Henüz kayıt yok. “Taahhütle Serbest” veya “Mevcutlu Sevk” ile başlayın.') + '</div></td></tr>'; return; }
+    if (!rows.length) { tb.innerHTML = '<tr><td colspan="7"><div class="empty" style="border:0">' + (S.data.cases.length ? 'Aramaya uyan kayıt yok.' : 'Henüz kayıt yok. “Suçüstü Yakalama”, “Taahhütle Serbest” veya “Mevcutlu Sevk” ile başlayın.') + '</div></td></tr>'; return; }
     tb.innerHTML = rows.map(function (c) {
       var x = D.derive(c);
-      var durum = c.tur === 'taahhut' ? TAKIP[c.taahhut.takip] + (c.taahhut.takip === 'bekliyor' && x.sonGun ? ' · son ' + U.d(x.sonGun) : '') : (c.gozalti.cikis ? 'Sevk edildi' : 'Gözaltında / açık');
+      var durum = c.tur === 'taahhut' ? TAKIP[c.taahhut.takip] + (c.taahhut.takip === 'bekliyor' && x.sonGun ? ' · son ' + U.d(x.sonGun) : '') : mevDurum(c);
       return '<tr class="click" data-open="' + c.id + '"><td data-l="Yakalama">' + esc(U.dt(c.olay.yakalama, ' ') || '-') + '</td><td class="c-name"><b>' + esc(U.formatName(c.kisi.ad) || '(isimsiz)') + '</b></td><td data-l="T.C.">' + esc(U.maskTc(c.kisi.tc)) + '</td>' +
-        '<td class="c-tur">' + (c.tur === 'taahhut' ? '<span class="tag auto">Taahhüt</span>' : '<span class="tag edit">Mevcutlu</span>') + '</td><td data-l="Suç">' + esc(c.emir.suc || '-') + '<div class="hint">' + esc((c.emir.mahkeme || '') + ' ' + (c.emir.dosya || '')) + '</div></td>' +
+        '<td class="c-tur">' + turEtiket(c) + '</td><td data-l="Suç">' + esc(c.emir.suc || '-') + '<div class="hint">' + esc(D.sucustu(c) ? (c.emir.dosya ? 'Soruşturma ' + c.emir.dosya : 'Suçüstü · ' + (c.olay.yer || '')) : (c.emir.mahkeme || '') + ' ' + (c.emir.dosya || '')) + '</div></td>' +
         '<td data-l="Durum">' + esc(durum) + '</td><td class="acts"><button class="btn sm" data-bn="' + c.id + '" title="Bu yakalamanın bilgi notu">Bilgi notu</button> <button class="btn sm" data-copy="' + c.id + '" title="Aynı şahıs için başka bir yakalama emri">Aynı şahıs, yeni evrak</button> <button class="btn sm danger" data-del="' + c.id + '">Sil</button></td></tr>';
     }).join('');
   }
@@ -704,13 +792,15 @@
   function newFromOlay(o) {
     flushSave();
     var c = S.newCase(o.tur);
+    c.neden = o.neden || 'emir';
     c.olay = U.clone(o.olay); c.olay.ozet = null;
+    if (D.sucustu(o)) { c.magdur = U.clone(o.magdur); c.emir.suc = o.emir.suc; c.emir.dosya = o.emir.dosya; c.gozalti.yok = !!o.gozalti.yok; c.gozalti.sekil = o.gozalti.sekil; c.gozalti.doktor = U.clone(o.gozalti.doktor); }
     c.savci.ad = o.savci.ad; c.savci.yer = o.savci.yer; c.savci.gorusme = o.savci.gorusme;
     c.pers = U.clone(o.pers); c.ust.alt = o.ust.alt;
     c.taahhut.gun = o.taahhut.gun; c.taahhut.gunTuru = o.taahhut.gunTuru; c.taahhut.yer = o.taahhut.yer;
     c.gozalti.giris = o.gozalti.giris; c.gozalti.rapor = o.gozalti.rapor;
     view = 'duzenle'; setNav(''); openCase(c);
-    App.toast('Olay, savcı ve personel bilgileri kopyalandı. Yeni şahsın kimlik ve yakalama emri bilgilerini girin.');
+    App.toast(D.sucustu(o) ? 'Olay, suç, mağdur, savcı ve personel bilgileri kopyalandı. Diğer şüphelinin kimliğini girin.' : 'Olay, savcı ve personel bilgileri kopyalandı. Yeni şahsın kimlik ve yakalama emri bilgilerini girin.');
   }
 
   /* ---------- Bilgi notu ---------- */
@@ -751,7 +841,7 @@
     }
     modal('<h2>Bilgi Notu · ' + esc(U.formatName(c.kisi.ad) || 'İsimsiz kayıt') + '</h2><div class="mbody">' +
       '<div class="bn-ctl">' + kalipSeg('bn-kalip', ay.kalip) + '<span class="hint" id="bn-kilit" hidden>Kalıbı değiştirmek için önce otomatik metne dönün.</span></div>' +
-      '<div class="grid"><div class="f"><label>Yakalama emrinin amacı</label><select id="bn-amac">' + BN.AMAC.map(function (a) { return '<option value="' + a.id + '"' + (ay.amac === a.id ? ' selected' : '') + '>' + esc(a.ad) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="grid"><div class="f"' + (D.sucustu(c) ? ' hidden' : '') + '><label>Yakalama emrinin amacı</label><select id="bn-amac">' + BN.AMAC.map(function (a) { return '<option value="' + a.id + '"' + (ay.amac === a.id ? ' selected' : '') + '>' + esc(a.ad) + '</option>'; }).join('') + '</select></div>' +
       '<div class="f"><label>Yakalayan birim</label><input id="bn-birim" list="bn-birimler" value="' + esc(ay.birim) + '" placeholder="Ör. Kalkan J.Krk.K.lığı ve 15/27 JASAT">' +
       '<datalist id="bn-birimler">' + birimOnerileri().map(function (b) { return '<option value="' + esc(b) + '">'; }).join('') + '</datalist></div></div>' +
       '<div id="bn-eksik"></div>' +
@@ -825,7 +915,7 @@
       '<h2 class="bn-h">Yakalama kayıtlarından</h2>' +
       (kayitlar.length ? '<div class="bn-list">' + kayitlar.map(function (c) {
         return '<div class="bn-item" data-bnc="' + c.id + '"><div class="bn-main"><b>' + esc(U.formatName(c.kisi.ad) || '(isimsiz)') + '</b> ' +
-          (c.tur === 'taahhut' ? '<span class="tag auto">Taahhüt</span>' : '<span class="tag edit">Mevcutlu</span>') +
+          turEtiket(c) +
           '<div class="hint">' + esc([U.dt(c.olay.yakalama, ' '), c.emir.suc].filter(Boolean).join(' · ')) + '</div></div>' +
           '<div class="acts"><button class="btn sm" data-bncopy="' + c.id + '">Kopyala</button><button class="btn sm primary" data-bnc="' + c.id + '">Bilgi notu</button></div></div>';
       }).join('') + '</div>' : '<div class="empty bn-empty">Henüz yakalama kaydı yok.</div>') + '</div>';
@@ -1102,6 +1192,15 @@
     'bilgi-sihirbaz': viewSihirbaz,
     'yeni-taahhut': function () { openCase(S.newCase('taahhut')); },
     'yeni-mevcutlu': function () { openCase(S.newCase('mevcutlu')); },
+    /* Suçüstü: a = { sonuc: 'B' | 'A' | 'yok' } (Asistan'dan savcının talimatıyla gelir) */
+    'yeni-sucustu': function (a) {
+      var c = S.newCase('mevcutlu'), so = a && a.sonuc;
+      nedenAyarla(c, 'sucustu');
+      c.olay.faaliyet = 'ihbar';   /* devriyede suçüstü çoğunlukla ihbar üzerine intikalde olur; formdan değişir */
+      if (so === 'yok') { c.gozalti.yok = true; c.gozalti.doktor = ['10']; }
+      else if (so === 'A' || so === 'B') c.gozalti.sekil = so;
+      openCase(c);
+    },
     duzenle: function (id) { var c = S.getCase(id); if (c) openCase(c); else go('kayitlar'); },
     'bilgi-notlari': viewBilgiNotlari,
     'bilgi-notu': viewBilgiNotu,
@@ -1111,12 +1210,12 @@
       var gec = t.filter(function (r) { return r.c.taahhut.takip === 'bekliyor' && r.kalan != null && r.kalan < 0; }).length;
       var bek = t.filter(function (r) { return r.c.taahhut.takip === 'bekliyor'; }).length;
       main.innerHTML = '<div class="view"><h1>Kayıtlar</h1><p class="lead">Hazırlanan tüm evrak dosyaları. Satıra tıklayarak açın; evraklar her açılışta güncel bilgilerle yeniden üretilir.</p>' +
-        '<div class="m-only m-new"><button class="btn primary" data-nav="yeni-taahhut">+ Taahhütle Serbest</button><button class="btn blue" data-nav="yeni-mevcutlu">+ Mevcutlu Sevk</button></div>' +
+        '<div class="m-only m-new"><button class="btn primary" data-nav="yeni-taahhut">+ Taahhütle Serbest</button><button class="btn blue" data-nav="yeni-mevcutlu">+ Mevcutlu Sevk</button><button class="btn suc" data-nav="yeni-sucustu">+ Suçüstü</button></div>' +
         (anaEkrandanMi() && !S.data.cases.length && !S.data.notlar.length && !S.data.ifadeler.length ? '<div class="banner">Uygulamayı ana ekrandan açtınız. iPhone’da ana ekrandaki uygulamanın kayıtları Safari’dekinden ayrı tutulur. Safari’de kayıtlarınız varsa orada <b>Yedek ve Gizlilik → Yedek al</b>, sonra burada <button class="linkbtn" data-nav="guvenlik">Yedekten yükle</button>.</div>' : '') +
         (!st().kurulumTamam ? '<div class="banner warn">İlk kullanım: önce <button class="linkbtn" data-nav="ayarlar">Birim ve Personel Ayarları</button> ekranını doldurun. Bu bilgiler bir kez girilir ve tüm evraklara kendiliğinden yazılır.</div>' : '') +
         backupBanner() +
         '<div class="stats"><div class="stat"><b>' + S.data.cases.length + '</b><span>Toplam kayıt</span></div><div class="stat"><b>' + bek + '</b><span>Müracaatı beklenen taahhüt</span></div><div class="stat"' + (gec ? ' style="border-color:#f3b8b3"' : '') + '><b style="color:' + (gec ? 'var(--err)' : 'inherit') + '">' + gec + '</b><span>Süresi geçen taahhüt</span></div></div>' +
-        '<div class="toolbar"><input class="inp" id="q" placeholder="Ad, T.C., dosya no, suç ara…" value="' + esc(listFilter.q) + '"><div class="seg" id="turf"><button data-v="" class="' + (!listFilter.tur ? 'on' : '') + '">Tümü</button><button data-v="taahhut" class="' + (listFilter.tur === 'taahhut' ? 'on' : '') + '">Taahhüt</button><button data-v="mevcutlu" class="' + (listFilter.tur === 'mevcutlu' ? 'on' : '') + '">Mevcutlu</button></div><span style="flex:1"></span><button class="btn" id="csv" title="Listelenen kayıtları Excel’de açılabilen dosya olarak bu bilgisayara kaydeder">Excel’e aktar</button></div>' +
+        '<div class="toolbar"><input class="inp" id="q" placeholder="Ad, T.C., dosya no, suç ara…" value="' + esc(listFilter.q) + '"><div class="seg" id="turf"><button data-v="" class="' + (!listFilter.tur ? 'on' : '') + '">Tümü</button><button data-v="taahhut" class="' + (listFilter.tur === 'taahhut' ? 'on' : '') + '">Taahhüt</button><button data-v="mevcutlu" class="' + (listFilter.tur === 'mevcutlu' ? 'on' : '') + '">Mevcutlu</button><button data-v="sucustu" class="' + (listFilter.tur === 'sucustu' ? 'on' : '') + '">Suçüstü</button></div><span style="flex:1"></span><button class="btn" id="csv" title="Listelenen kayıtları Excel’de açılabilen dosya olarak bu bilgisayara kaydeder">Excel’e aktar</button></div>' +
         '<table class="list"><thead><tr><th>Yakalama</th><th>Adı Soyadı</th><th>T.C.</th><th>Tür</th><th>Suç / Dosya</th><th>Durum</th><th></th></tr></thead><tbody id="list-body"></tbody></table></div>';
       renderList();
       $('#csv').addEventListener('click', exportCsv);
@@ -1385,27 +1484,31 @@
   }
 
   function renderHelp() {
-    main.innerHTML = '<div class="view help"><h1>Kullanım Kılavuzu</h1><p class="lead">Bir yakalamada yapılacaklar, en az adımla.</p>' +
+    main.innerHTML = '<div class="view help"><h1>Kullanım Kılavuzu</h1><p class="lead">Bir olayda ya da yakalamada yapılacaklar, en az adımla.</p>' +
       '<h2>1. İlk kurulum (bir kez)</h2><p><b>Birim ve Personel Ayarları</b> ekranında karakol, kaymakamlık, komutan, sayı kodu ve personel listesini girin. Bu bilgiler her evraka kendiliğinden yazılır.</p>' +
-      '<h2>2. Yakalama anında</h2><ol><li>Soldan <b>Taahhütle Serbest</b> (CMK 94/3) veya <b>Mevcutlu Sevk</b> seçin.</li>' +
+      '<h2>2. Olayda şüpheli yakaladıysanız (suçüstü)</h2><ol><li>Soldan <b>Suçüstü Yakalama</b>’yı ya da Asistan’da <b>Olayda şüpheli yakaladım</b>’ı seçin. Asistan önce savcının talimatını sorar.</li>' +
+      '<li>Şüphelinin kimliğini KPS metniyle doldurun. Suçu, olay yerini ve olayın kısa anlatımını yazın. Mağdurun adını yazarsanız mağdur için adli muayene istem yazısı da hazırlanır; mağdur ifadesinde kimlik bu kayıttan alınabilir.</li>' +
+      '<li><b>Savcının talimatı</b> bölümünden sonucu seçin: savcılığa mevcutlu sevk, gözaltından serbest ya da gözaltına alınmadan serbest. Talimat, haber verme tutanağı, üst yazı ve bilgi notu buna göre yazılır. Gözaltı yoksa kayıt gözaltı takibine girmez, sevk tutanağı çıkmaz.</li>' +
+      '<li>Metinler olay üzerinden yazılır: yakalama tutanağında “Yakalama Sebebi: Suçüstü (CMK m.90/1)”, haklar formunda “suçüstü yakalandınız” yazar; yakalama emri sorulmaz.</li></ol>' +
+      '<h2>3. Aranan şahıs yakalandıysa</h2><ol><li>Soldan <b>Taahhütle Serbest</b> (CMK 94/3) veya <b>Mevcutlu Sevk</b> seçin. Evrakın üstündeki <b>Aranan şahıs / Suçüstü</b> seçimiyle bir kaydın türünü sonradan da değiştirebilirsiniz.</li>' +
       '<li><b>UYAP / KPS metni yapıştır</b> düğmesine basın; UYAP arama kaydını ve KPS sorgusunu kopyalayıp yapıştırın. Kimlik, mahkeme, dosya no ve suç kendiliğinden dolar. Kontrol edip aktarın.</li>' +
       '<li>Yakalama saati için <b>Şimdi</b>’ye basın, yeri yazın, savcı adını girin, personeli seçin.</li>' +
       '<li>Görüşme, serbest bırakma ve gözaltı saatlerini boş bırakırsanız makul varsayılanlar kullanılır (ipucu satırında görünür). Gerçek saatleri girmeniz önerilir.</li>' +
       '<li>Sağdaki önizlemede uyarıları kontrol edin, <b>Tümünü Yazdır</b> (Ctrl+P) veya <b>Tümünü Word</b> ile çıktı alın.</li></ol>' +
-      '<h2>3. Otomatik metinler</h2><p>Olay özeti, savcı talimatları, üst yazı konusu, muhatap ve metni girdiğiniz bilgilerden üretilir (<span class="tag auto">Otomatik</span>). Kutunun içine yazdığınız anda elle düzenlenmiş olur ve artık kendiliğinden değişmez; <b>Otomatiğe döndür</b> ile eski hâline gelir.</p>' +
-      '<h2>4. Kontroller</h2><ul><li>T.C. Kimlik No kontrol hanesi doğrulanır.</li><li>CMK 94/3 için: yakalamanın mesai dışı olması, yakalama emrinin ifade amaçlı olması ve aynı yakalama emri için daha önce taahhüt alınmamış olması denetlenir.</li><li>Gözaltı süresi 24 saati aşarsa uyarılır.</li><li>Aynı T.C. ile önceki kayıt varsa kimlik bilgileri tek tıkla getirilir.</li></ul>' +
-      '<h2>5. Taahhüt takibi</h2><p>Son müracaat günü; resmî tatiller ve hafta sonları atlanarak, serbest bırakıldığı günün ertesinden itibaren hesaplanır. <b>Taahhüt Takibi</b> ekranında süresi geçenler kırmızı görünür; durumu “Müracaat etti / etmedi” olarak işaretleyin. Taahhüdüne uymayanlar için ilgili Cumhuriyet Başsavcılığına bilgi verilmesi gerekir.</p>' +
-      '<h2>6. Aynı şahsın birden fazla yakalama emri</h2><p>Kayıtlar ekranında <b>Aynı şahıs, yeni evrak</b> düğmesi kimlik, personel ve savcı bilgilerini kopyalar; yalnız yeni emrin mahkeme/dosya/suç bilgisini girersiniz.</p>' +
-      '<h2>7. Aynı olayda birden fazla şahıs</h2><p>Kaydedilmiş bir evrakta üstteki <b>+ Bu olayda başka şahıs</b> düğmesi olay yeri/saati, savcı ve personel bilgilerini yeni kayda kopyalar; yalnız yeni şahsın kimliğini ve yakalama emrini girersiniz.</p>' +
-      '<h2>Asistan</h2><p>Menünün en üstündeki <b>Asistan</b> ne yapmak istediğinizi sorar ve sizi doğru ekrana götürür: aranan şahıs yakalandıysa savcının talimatına göre taahhüt veya mevcutlu evrak, ifade alacaksanız sıfata göre ifade tutanağı, olay olduysa 5N1K soruları, gözaltı varsa takip ekranı. “Şu an dikkat” kutusu süresi dolmak üzere olan gözaltıları ve taahhütleri gösterir. İsterseniz uygulama bu ekranla açılır.</p>' +
+      '<h2>4. Otomatik metinler</h2><p>Olay özeti, savcı talimatları, üst yazı konusu, muhatap ve metni girdiğiniz bilgilerden üretilir (<span class="tag auto">Otomatik</span>). Kutunun içine yazdığınız anda elle düzenlenmiş olur ve artık kendiliğinden değişmez; <b>Otomatiğe döndür</b> ile eski hâline gelir.</p>' +
+      '<h2>5. Kontroller</h2><ul><li>T.C. Kimlik No kontrol hanesi doğrulanır.</li><li>CMK 94/3 için: yakalamanın mesai dışı olması, yakalama emrinin ifade amaçlı olması ve aynı yakalama emri için daha önce taahhüt alınmamış olması denetlenir.</li><li>Gözaltı süresi 24 saati aşarsa uyarılır.</li><li>Aynı T.C. ile önceki kayıt varsa kimlik bilgileri tek tıkla getirilir.</li></ul>' +
+      '<h2>6. Taahhüt takibi</h2><p>Son müracaat günü; resmî tatiller ve hafta sonları atlanarak, serbest bırakıldığı günün ertesinden itibaren hesaplanır. <b>Taahhüt Takibi</b> ekranında süresi geçenler kırmızı görünür; durumu “Müracaat etti / etmedi” olarak işaretleyin. Taahhüdüne uymayanlar için ilgili Cumhuriyet Başsavcılığına bilgi verilmesi gerekir.</p>' +
+      '<h2>7. Aynı şahsın birden fazla yakalama emri</h2><p>Kayıtlar ekranında <b>Aynı şahıs, yeni evrak</b> düğmesi kimlik, personel ve savcı bilgilerini kopyalar; yalnız yeni emrin mahkeme/dosya/suç bilgisini girersiniz.</p>' +
+      '<h2>8. Aynı olayda birden fazla şahıs</h2><p>Kaydedilmiş bir evrakta üstteki <b>+ Bu olayda başka şahıs</b> düğmesi olay yeri/saati, savcı ve personel bilgilerini yeni kayda kopyalar; yalnız yeni şahsın kimliğini ve yakalama emrini girersiniz.</p>' +
+      '<h2>Asistan</h2><p>Menünün en üstündeki <b>Asistan</b> ne yapmak istediğinizi sorar ve sizi doğru ekrana götürür: olayda şüpheli yakaladıysanız savcının talimatına göre suçüstü evrakı, aranan şahıs yakalandıysa savcının talimatına göre taahhüt veya mevcutlu evrak, ifade alacaksanız sıfata göre ifade tutanağı, olay olduysa 5N1K soruları, gözaltı varsa takip ekranı. “Şu an dikkat” kutusu süresi dolmak üzere olan gözaltıları ve taahhütleri gösterir. İsterseniz uygulama bu ekranla açılır.</p>' +
       '<h2>İfade tutanakları</h2><p>Şüpheli, müşteki, mağdur, şüpheli/müşteki, müşteki/şüpheli ve bilgi sahibi tutanakları kendi matbu kalıplarınızla hazırlanır. Kimlik, yakalama kaydından veya UYAP/KPS metninden gelir. Suç tipi seçilirse ifadede sorulacaklar hazır gelir; soruya dokununca beyana “SORULDU: … CEVABEN:” olarak eklenir. Yazdırabilir, Word olarak alabilir veya elle doldurmak için boş matbu basabilirsiniz.</p>' +
-      '<h2>Gözaltı takibi</h2><p>Mevcutlu kayıtlar, çıkış saati girilene kadar takipte görünür. Süre yakalama anından başlar (24 saat); kalan süre renkle gösterilir. Toplu suçlarda savcının yazılı emriyle 1’er günlük uzatma eklenebilir (en çok 3 gün). Yapılacaklar listesi, takvime hatırlatma ekleme ve “Gözaltı bitti” ile çıkış saatini yazma buradadır.</p>' +
+      '<h2>Gözaltı takibi</h2><p>Gözaltı olan kayıtlar (aranan şahıs ya da suçüstü), çıkış saati girilene kadar takipte görünür. Süre yakalama anından başlar (24 saat); kalan süre renkle gösterilir. Toplu suçlarda savcının yazılı emriyle 1’er günlük uzatma eklenebilir (en çok 3 gün). Yapılacaklar listesi, takvime hatırlatma ekleme ve “Gözaltı bitti” ile çıkış saatini yazma buradadır.</p>' +
       '<h2>Suç tipi kontrol listesi</h2><p>Hakaret ve tehdit için yapılacak işlemler, bilinmesi gerekenler, ifadede sorulacaklar ve internetten işlenen suçlarda müzekkere örnekleri. İşaretlediğiniz işlemler dosya olarak saklanır. Adli Tahkikat Rehberi’nin diğer sayfaları geldikçe yeni suç tipleri eklenir.</p>' +
       '<h2>İnternetsiz kullanım ve ana ekran</h2><p>iPhone’da siteyi Safari ile açın, Paylaş → Ana Ekrana Ekle. Bir kez internetle açıldıktan sonra çekmeyen yerde de açılır. Ana ekrandaki uygulamanın kayıtları Safari’dekinden ayrıdır; kayıtlarınızı Yedek al / Yedekten yükle ile taşıyın.</p>' +
       '<h2>Yapay zekâ yardımı (isteğe bağlı)</h2><p>Yedek ve Gizlilik ekranından açılır. Açıkken ifade beyanında ve bilgi notunun “Nasıl?” cevabında “yapay zekâ ile düzelt” düğmesi çıkar. Uygulama bağlanmaz: ad, T.C., telefon ve plakalar gizlenmiş isteği kopyalayıp Claude’a yapıştırır, cevabı geri yapıştırırsınız; değişiklikler işaretli gösterilir.</p>' +
-      '<h2>8. Bilgi notu</h2><p>Kayıt ekranındaki veya Kayıtlar listesindeki <b>Bilgi notu</b> düğmesi, kayıttaki bilgilerden WhatsApp’a gönderilecek bilgi notunu hazırlar. <b>Kısa</b> ve <b>Detaylı</b> kalıp arasında geçiş yapabilir, yakalama emrinin amacını ve yakalayan birimi (ör. “Kalkan J.Krk.K.lığı ve 15/27 JASAT”) değiştirebilirsiniz. Eksik bilgiler uyarı olarak görünür ve metinde “…” olarak kalır. <b>Kopyala</b> ile kopyalayıp WhatsApp’a yapıştırın; telefonda <b>Paylaş</b> ile doğrudan gönderebilirsiniz.</p>' +
+      '<h2>9. Bilgi notu</h2><p>Kayıt ekranındaki veya Kayıtlar listesindeki <b>Bilgi notu</b> düğmesi, kayıttaki bilgilerden WhatsApp’a gönderilecek bilgi notunu hazırlar. <b>Kısa</b> ve <b>Detaylı</b> kalıp arasında geçiş yapabilir, yakalama emrinin amacını ve yakalayan birimi (ör. “Kalkan J.Krk.K.lığı ve 15/27 JASAT”) değiştirebilirsiniz. Eksik bilgiler uyarı olarak görünür ve metinde “…” olarak kalır. <b>Kopyala</b> ile kopyalayıp WhatsApp’a yapıştırın; telefonda <b>Paylaş</b> ile doğrudan gönderebilirsiniz.</p>' +
       '<p>Kaza, kavga, yangın gibi başka olaylar için menüdeki <b>Bilgi Notları</b> ekranından <b>+ Yeni olay bilgi notu</b>’na basın. Uygulama 5N1K kuralına göre sırayla sorar: <b>Ne</b> oldu, <b>Nerede</b>, <b>Ne zaman</b>, <b>Kim</b> (müdahale eden birim ve olaydaki kişiler, sıfatlarıyla), <b>Nasıl</b>, <b>Neden</b> ve hangi işlemlerin yapıldığı. Cevaplar yazdıkça alttaki önizlemede bilgi notu kalıbında görünür; <b>Bilgi notunu hazırla</b> ile not oluşur. Kişileri UYAP/KPS metninden doldurabilirsiniz. Hazırlanan metni elle düzeltebilir, <b>Cevapları düzenle</b> ile sorulara geri dönebilirsiniz. Notlar kaydedilir ve yedeğe dahildir.</p>' +
-      '<h2>9. Excel’e aktarma ve yedek</h2><p>Kayıtlar ekranındaki <b>Excel’e aktar</b> düğmesi listelenen kayıtları (arama ve tür filtresine göre) Excel’de açılan bir dosyaya yazar; aylık çizelge vb. için kullanabilirsiniz. Dosya kişisel veri içerir, işiniz bitince silin. 14 günden uzun süre yedek alınmazsa Kayıtlar ekranında hatırlatma çıkar.</p>' +
+      '<h2>10. Excel’e aktarma ve yedek</h2><p>Kayıtlar ekranındaki <b>Excel’e aktar</b> düğmesi listelenen kayıtları (arama ve tür filtresine göre) Excel’de açılan bir dosyaya yazar; aylık çizelge vb. için kullanabilirsiniz. Dosya kişisel veri içerir, işiniz bitince silin. 14 günden uzun süre yedek alınmazsa Kayıtlar ekranında hatırlatma çıkar.</p>' +
       '<h2>Yıllık kontroller</h2><ul><li>Yılbaşında güncel idari para cezası tutarını Ayarlar’a girin; girilmezse taahhüt evrakında uyarı görünür.</li><li>Yeni yılın dinî bayram tarihlerini Resmî Tatiller listesine ekleyin; eksikse uyarı görünür.</li></ul>' +
       '<h2>Kısayollar</h2><p><kbd>Ctrl</kbd>+<kbd>P</kbd> düzenleyicide tüm evrakı yazdırır. <kbd>Esc</kbd> açık pencereyi kapatır.</p>' +
       '<h2>Önemli</h2><p>Uygulama yardımcı araçtır; üretilen evrakın mevzuata ve birim talimatlarına uygunluğunu imzalamadan önce kontrol ediniz. Kanun metni, hak listesi ve idari para cezası tutarı Ayarlar ekranından güncellenebilir.</p></div>';

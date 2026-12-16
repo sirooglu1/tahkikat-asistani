@@ -17,16 +17,32 @@
     { id: 'ustarama', ad: 'Üst Arama Tutanağı', ek: 'Üst Arama Tutanağı', tur: ['taahhut', 'mevcutlu'] },
     { id: 'haber', ad: 'Yakınlarına Haber Verme Tutanağı', ek: 'Yakınlarına Haber Verme Tutanağı', tur: ['mevcutlu'] },
     { id: 'doktor', ad: 'Adli Doktor Raporu İstem Yazısı', ek: 'Adli Doktor Raporu', tur: ['mevcutlu', 'taahhut'] },
+    { id: 'mdoktor', ad: 'Mağdur Adli Muayene İstem Yazısı', ek: 'Mağdura Ait Adli Doktor Raporu', tur: ['mevcutlu'], sucustu: true },
     { id: 'sevk', ad: 'Sevk / Serbest Bırakma Tutanağı', ek: 'Sevk ve Serbest Bırakma Tutanağı', tur: ['mevcutlu'] },
     { id: 'ustyazi', ad: 'Üst Yazı', ek: null, tur: ['taahhut', 'mevcutlu'] }
   ];
   D.DEFAULT_SET = {
     taahhut: { savci: 1, taahhut: 1, teblig: 1, ustyazi: 1 },
-    mevcutlu: { savci: 1, yakalama: 1, haklar: 1, ustarama: 1, haber: 1, doktor: 1, sevk: 1, ustyazi: 1 }
+    mevcutlu: { savci: 1, yakalama: 1, haklar: 1, ustarama: 1, haber: 1, doktor: 1, sevk: 1, ustyazi: 1 },
+    /* Suçüstü yakalanıp gözaltına alınmadan ifadesi alınarak serbest bırakılan şüpheli */
+    gozaltisiz: { savci: 1, yakalama: 1, haklar: 1, ustarama: 1, doktor: 1, ustyazi: 1 }
+  };
+  /* Yakalama nedeni: 'emir' (aranan şahıs, yakalama emri) | 'sucustu' (olay yerinde, CMK 90/1) */
+  D.sucustu = function (c) { return c.neden === 'sucustu'; };
+  D.gozaltisiz = function (c) { return c.tur === 'mevcutlu' && D.sucustu(c) && !!(c.gozalti && c.gozalti.yok); };
+  /* Kayıt türüne uyan belgeler (mağdur istem yazısı yalnız suçüstünde) */
+  D.uygun = function (c) {
+    return D.LIST.filter(function (d) { return d.tur.indexOf(c.tur) >= 0 && (!d.sucustu || D.sucustu(c)); });
+  };
+  D.varsayilanSet = function (c) {
+    if (c.tur !== 'mevcutlu') return D.DEFAULT_SET[c.tur];
+    var set = U.clone(D.gozaltisiz(c) ? D.DEFAULT_SET.gozaltisiz : D.DEFAULT_SET.mevcutlu);
+    if (D.sucustu(c) && c.magdur && U.trim(c.magdur.ad)) set.mdoktor = 1;
+    return set;
   };
   D.selected = function (c) {
-    var set = c.belgeler || D.DEFAULT_SET[c.tur];
-    return D.LIST.filter(function (d) { return set[d.id]; });
+    var set = c.belgeler || D.varsayilanSet(c);
+    return D.uygun(c).filter(function (d) { return set[d.id]; });
   };
 
   D.FAALIYET = {
@@ -40,6 +56,19 @@
     devriye: 'Önleyici kolluk devriyesi', uygulama: 'Yol kontrol / uygulama noktası',
     konaklama: 'Konaklama yeri denetimi', otobus: 'Yolcu otobüsü denetimi', ihbar: 'İhbar üzerine çalışma'
   };
+  /* Suçüstü yakalamada faaliyet (kimlik kontrolü değil, olay) */
+  D.FAALIYET_S = {
+    ihbar: 'meydana gelen olaya ilişkin alınan ihbar üzerine olay yerine intikal edilerek yapılan çalışmada',
+    devriye: 'icra edilen önleyici kolluk devriyesi esnasında',
+    uygulama: 'icra edilen yol kontrol ve denetim uygulaması esnasında',
+    sikayet: 'Komutanlığımıza yapılan şikâyet üzerine yapılan çalışmada'
+  };
+  D.FAALIYET_S_AD = {
+    ihbar: 'İhbar üzerine olay yerine intikal', devriye: 'Devriye esnasında rastlandı',
+    uygulama: 'Yol kontrol / uygulama noktası', sikayet: 'Şikâyet üzerine çalışma'
+  };
+  /* Savcının talimatına göre sonuç: B sevk, A gözaltından serbest, C diğer, yok: gözaltısız serbest */
+  D.sonuc = function (c) { return D.gozaltisiz(c) ? 'yok' : (c.gozalti && c.gozalti.sekil) || 'B'; };
 
   D.DOKTOR = [
     ['1', '1-', 'Mağdurdaki yaralanmanın kişi üzerinde basit bir tıbbi müdahale ile giderilebilecek ölçüde hafif bir yaralanma olup olmadığı (TCK’nın 86/2 maddesi),'],
@@ -126,7 +155,11 @@
     x.yakalama = o.yakalama || '';
     x.yer = v(o.yer);
     x.yerLoc = o.yer ? U.locative(U.safe(o.yer)) : BOS;
-    x.faaliyet = D.FAALIYET[o.faaliyet] || D.FAALIYET.devriye;
+    x.sucustu = D.sucustu(c); x.gozaltisiz = D.gozaltisiz(c); x.sonuc = D.sonuc(c);
+    x.faaliyet = x.sucustu ? (D.FAALIYET_S[o.faaliyet] || D.FAALIYET_S.ihbar) : (D.FAALIYET[o.faaliyet] || D.FAALIYET.devriye);
+    x.anlatim = U.trim(U.safe(o.anlatim || '')).replace(/[.\s]+$/, '');
+    var md = c.magdur || {};
+    x.magdurAd = U.trim(md.ad) ? U.safe(U.formatName(md.ad)) : '';
     x.sekil = o.sekil || 'Mukavemetsiz';
     x.savci = v(U.formatName(s.ad));
     x.savciYer = v(s.yer);
@@ -164,26 +197,49 @@
   };
 
   D.autoOzet = function (x) {
-    var y = x.yakalama;
-    return (y ? U.d(y) : BOS) + ' günü saat:' + (y ? U.t(y, '.') : BOS) + ' sıralarında Komutanlığımız sorumluluk sahasında bulunan ' +
-      x.yerLoc + ' ' + x.faaliyet + ' ' + x.ad + ' isimli şahsın UYAP sisteminde ' + x.mahkeme + ' ' + x.dosya +
-      ' karar numaralı ' + x.suc + ' suçundan arandığı tespit edilerek ' + (x.sekil === 'Mukavemetsiz' ? 'mukavemet göstermeden ' : '') + 'yakalanmıştır.';
+    var y = x.yakalama, mk = x.sekil === 'Mukavemetsiz' ? 'mukavemet göstermeden ' : '';
+    var bas = (y ? U.d(y) : BOS) + ' günü saat:' + (y ? U.t(y, '.') : BOS) + ' sıralarında Komutanlığımız sorumluluk sahasında bulunan ' + x.yerLoc + ' ' + x.faaliyet;
+    if (x.sucustu) {
+      var yak = x.suc + ' suçundan şüpheli ' + x.ad + ' isimli şahıs suçüstü hâlinde ' + mk + 'yakalanmıştır.';
+      if (!x.anlatim) return bas + '; ' + yak;
+      /* "…yaralandığı" ile biterse cümlenin devamı, "…yaralanmıştır" gibi bitmiş bir cümleyse ayrı cümle */
+      return /[dt][ıiuü]ğ[ıiuü]$/.test(U.low(x.anlatim))
+        ? bas + '; ' + x.anlatim + ' tespit edilmiş, olayla ilgili ' + yak
+        : bas + '; ' + x.anlatim + '. Olayla ilgili ' + yak;
+    }
+    return bas + ' ' + x.ad + ' isimli şahsın UYAP sisteminde ' + x.mahkeme + ' ' + x.dosya +
+      ' karar numaralı ' + x.suc + ' suçundan arandığı tespit edilerek ' + mk + 'yakalanmıştır.';
   };
   D.autoTalimat = function (x) {
     if (x.c.tur === 'taahhut') {
       return x.ad + ' isimli şahsa CMK 94/3 maddesi uyarınca ' + x.gun + ' gün' + (x.isGunu ? ' (iş günü)' : '') + ' taahhüt verilip, serbest bırakılsın,\nTamamlanan evraklar ikmalen gönderilsin.';
     }
-    return x.ad + ' isimli şahıs gözaltına alınsın, adli muayenesi yaptırılsın,\nŞahıs hazırlanan tahkikat evrakları ile birlikte ' + x.savcilik + 'na mevcutlu olarak sevk edilsin.';
+    var sev = 'hazırlanan tahkikat evrakları ile birlikte ' + x.savcilik + 'na mevcutlu olarak sevk edilsin.';
+    if (!x.sucustu) {
+      if (x.sonuc === 'A') return x.ad + ' isimli şahıs gözaltına alınsın, adli muayenesi yaptırılsın,\nİşlemleri tamamlandıktan sonra şahıs serbest bırakılsın,\nTamamlanan evraklar ikmalen gönderilsin.';
+      return x.ad + ' isimli şahıs gözaltına alınsın, adli muayenesi yaptırılsın,\nŞahıs ' + sev;
+    }
+    var m = x.magdurAd ? '\nMağdur ' + x.magdurAd + ' isimli şahsın adli muayenesi yaptırılıp ifadesi alınsın,' : '';
+    if (x.sonuc === 'yok') return x.ad + ' isimli şüphelinin adli muayenesi yaptırılsın,' + m + '\nŞüphelinin ifadesi alınarak serbest bırakılsın,\nTahkikat evrakı ikmalen gönderilsin.';
+    if (x.sonuc === 'A') return x.ad + ' isimli şüpheli gözaltına alınsın, adli muayenesi yaptırılsın,' + m + '\nŞüphelinin ifadesi alındıktan sonra serbest bırakılsın,\nTahkikat evrakı ikmalen gönderilsin.';
+    return x.ad + ' isimli şüpheli gözaltına alınsın, adli muayenesi yaptırılsın,' + m + '\nŞüpheli ' + sev;
   };
   D.autoKonu = function (x) {
-    return x.c.tur === 'taahhut' ? x.ad + ' Hk.' : 'Yakalanan Şahıs ' + x.ad + ' MEVCUDEN Gönderildiği.';
+    if (x.c.tur === 'taahhut') return x.ad + ' Hk.';
+    var sevk = x.sonuc === 'B';
+    if (x.sucustu) return sevk ? 'Şüpheli ' + x.ad + ' MEVCUDEN Gönderildiği.' : (U.trim(x.c.emir.suc) ? U.safe(U.trim(x.c.emir.suc)) + ' Olayı Şüphelisi ' : 'Şüpheli ') + x.ad + ' Hk.';
+    return sevk ? 'Yakalanan Şahıs ' + x.ad + ' MEVCUDEN Gönderildiği.' : 'Yakalanan Şahıs ' + x.ad + ' Hk.';
   };
   D.autoMuhatap = function (x) {
     return x.c.savci.yer ? U.up(U.safe(x.c.savci.yer)) + ' CUMHURİYET BAŞSAVCILIĞINA' : BOS + ' CUMHURİYET BAŞSAVCILIĞINA';
   };
   D.autoUstMetin = function (x) {
     if (x.c.tur === 'taahhut') return x.ozet + ' Yakalanan şahsa ait taahhüt belgesinin ve diğer evrakların ekte gönderildiğini arz ederim.';
-    return x.ozet + ' ' + x.ad + ' isimli şahsın yakalama evrakı ile birlikte ' + x.savcilik + 'na MEVCUDEN gönderildiğini arz ederim.';
+    var kim = x.sucustu ? 'Şüphelinin' : x.ad + ' isimli şahsın';
+    if (x.sonuc === 'yok') return x.ozet + ' ' + kim + ' Cumhuriyet Savcısının talimatı doğrultusunda ifadesi alınarak serbest bırakıldığını, tahkikat evrakının ekte gönderildiğini arz ederim.';
+    if (x.sonuc === 'A') return x.ozet + ' ' + kim + ' Cumhuriyet Savcısının talimatı doğrultusunda işlemleri tamamlanarak gözaltından serbest bırakıldığını, tahkikat evrakının ekte gönderildiğini arz ederim.';
+    if (x.sonuc === 'C') return x.ozet + ' ' + kim + ' hakkında Cumhuriyet Savcısının talimatı doğrultusunda işlem yapıldığını, tahkikat evrakının ekte gönderildiğini arz ederim.';
+    return x.ozet + ' ' + kim + ' ' + (x.sucustu ? 'tahkikat' : 'yakalama') + ' evrakı ile birlikte ' + x.savcilik + 'na MEVCUDEN gönderildiğini arz ederim.';
   };
 
   /* ---------- Belge oluşturucular ---------- */
@@ -321,9 +377,22 @@
     return doc('ustyazi', b, { margins: m, resmi: true });
   };
 
+  /* Mağdurun adli muayene istem yazısı: aynı kalıp, mağdurun kimliği ve seçilen maddeler */
+  D.build.mdoktor = function (x) {
+    var md = x.c.magdur || {};
+    var bm = function (s) { return v(s); };
+    return doktorYazi(x, 'mdoktor', {
+      tc: bm(md.tc), ad: x.magdurAd || BOS, babaAnne: (md.baba || md.anne) ? U.safe(md.baba || BOS) + ' - ' + U.safe(md.anne || BOS) : BOS, tel: bm(md.telefon),
+      baslik: 'Mağdurun Açık Kimlik Bilgisi', kim: 'mağdurun'
+    }, md.doktor || [], md.doktorDiger || '');
+  };
   D.build.doktor = function (x) {
-    var m = { t: 1.0, r: 1.5, b: 1.0, l: 2.0 }, cw = W - 3.5, g = x.c.gozalti;
-    var sel = {}; (g.doktor || []).forEach(function (k) { sel[String(k)] = 1; });
+    var g = x.c.gozalti;
+    return doktorYazi(x, 'doktor', { tc: x.tc, ad: x.ad, babaAnne: x.babaAnne, tel: x.tel, baslik: 'Şahsın Açık Kimlik Bilgisi', kim: x.sucustu ? 'şüphelinin' : 'şahsın' }, g.doktor || [], g.doktorDiger || '');
+  };
+  function doktorYazi(x, id, kisi, secim, diger) {
+    var m = { t: 1.0, r: 1.5, b: 1.0, l: 2.0 }, cw = W - 3.5, g = { doktorDiger: diger };
+    var sel = {}; secim.forEach(function (k) { sel[String(k)] = 1; });
     var items = D.DOKTOR.filter(function (it) {
       if (sel[it[0]]) return true;
       /* Ana madde, alt maddelerinden biri seçiliyse gösterilir */
@@ -335,38 +404,45 @@
       var mark = (it[0] === '4' || it[0] === '5') ? '' : '( X ) ';
       return P(it[1] + '\t' + mark + it[2], { left: sub ? 1.8 : 0.9, hang: 0.8, after: 2, align: 'justify' });
     });
-    if (U.trim(g.doktorDiger)) lines.push(P((items.length + 1) + '-\t( X ) ' + U.safe(g.doktorDiger), { left: 0.9, hang: 0.8, after: 2 }));
+    /* Matbudaki numaralar korunduğu için diğer istem 11. madde olur */
+    if (U.trim(g.doktorDiger)) lines.push(P('11-\t( X ) ' + U.safe(g.doktorDiger), { left: 0.9, hang: 0.8, after: 2 }));
     if (!lines.length) lines.push(P('……………………………………………………………', { left: 0.9 }));
-    var b = [].concat([sayiSatiri(x, cw, x.c.tur === 'mevcutlu' ? (x.giris || x.yakalama) : x.yakalama), P('Konu\t: Adli Doktor Raporunun Verilmesi.')], SP(2), [
+    var tarih = x.c.tur === 'mevcutlu' && id === 'doktor' && !x.gozaltisiz ? (x.giris || x.yakalama) : x.yakalama;
+    var b = [].concat([sayiSatiri(x, cw, tarih), P('Konu\t: Adli Doktor Raporunun Verilmesi.')], SP(2), [
       P('**' + U.up(x.hastane) + ' BAŞTABİPLİĞİNE**', { align: 'center' })
     ], SP(1), [
-      P('Komutanlığımızın yukarıda belirtilen soruşturma evrakı gereğince; aşağıda açık kimlik bilgileri yazılı şahsın;', { align: 'justify', indent: 1.25, after: 4 })
+      P('Komutanlığımızın yukarıda belirtilen soruşturma evrakı gereğince; aşağıda açık kimlik bilgileri yazılı ' + kisi.kim + ';', { align: 'justify', indent: 1.25, after: 4 })
     ], lines, [
       P('Hususlarına ilişkin ayrıntılı doktor raporunun ivedi olarak Komutanlığımıza gönderilmesini arz/rica ederim.', { align: 'justify', indent: 1.25, before: 4 })
     ], SP(2), [
       TABLE([3.3, 0.4, cw - 10.2, 6.5], [
-        [cell('**Şahsın Açık Kimlik Bilgisi**', { span: 3 }), cell(x.komutan.ad, { align: 'center' })],
-        [cell('T.C. Kimlik No'), cell(':'), cell(x.tc), cell(x.komutan.rutbe, { align: 'center' })],
-        [cell('Adı Soyadı'), cell(':'), cell(x.ad), cell(x.karakolImza, { align: 'center' })],
-        [cell('Baba - Anne Adı'), cell(':'), cell(x.babaAnne), cell('')],
-        [cell('Telefon No'), cell(':'), cell(x.tel), cell('')]
+        [cell('**' + kisi.baslik + '**', { span: 3 }), cell(x.komutan.ad, { align: 'center' })],
+        [cell('T.C. Kimlik No'), cell(':'), cell(kisi.tc), cell(x.komutan.rutbe, { align: 'center' })],
+        [cell('Adı Soyadı'), cell(':'), cell(kisi.ad), cell(x.karakolImza, { align: 'center' })],
+        [cell('Baba - Anne Adı'), cell(':'), cell(kisi.babaAnne), cell('')],
+        [cell('Telefon No'), cell(':'), cell(kisi.tel), cell('')]
       ], { pad: 0.03 })
     ]);
-    return doc('doktor', b, { margins: m, resmi: true });
-  };
+    return doc(id, b, { margins: m, resmi: true });
+  }
 
   D.build.yakalama = function (x) {
     var m = { t: 2.0, r: 2.0, b: 2.0, l: 2.5 }, cw = W - 4.5, y = x.yakalama;
+    var metin = x.sucustu
+      ? x.ozet + ' Şahsa yakalama nedeni ve kanuni hakları bildirilmiş olup şahsın yakalandığına dair iş bu yakalama tutanağı tarafımızdan tanzimle müştereken imza altına alınmıştır.'
+      : 'Yukarıda açık kimlik bilgileri ve suç bilgileri yazılı şahsın arandığının yapılan kimlik kontrolünde tespit edilmesi üzerine şahıs tarafımızca ' +
+        (x.sekil === 'Mukavemetsiz' ? 'mukavemet göstermeden ' : '') + 'yakalanmış ve şahsın yakalandığına dair iş bu yakalama tutanağı tarafımızdan tanzimle müştereken imza altına alınmıştır.';
     var b = [].concat(SP(1), [P('**YAKALAMA TUTANAĞI**', { align: 'center' })], SP(1), [
       KV([
         ['T.C. Kimlik No', x.tc], ['Adı Soyadı', x.ad], ['Baba ve Anne Adı', x.babaAnne],
         ['Doğum Yeri ve Tarihi', x.dogum], ['Nüfusa Kayıtlı Olduğu Yer', x.nufus],
-        ['Şüphelenilen Suç ve Suçlar', x.suc], ['Yakalama Kararı', x.mahkeme + ' ' + x.dosya],
+        ['Şüphelenilen Suç ve Suçlar', x.suc],
+        x.sucustu ? ['Yakalama Sebebi', 'Suçüstü (5271 sayılı CMK m.90/1)'] : ['Yakalama Kararı', x.mahkeme + ' ' + x.dosya],
+        x.sucustu && U.trim(x.c.emir.dosya) ? ['Soruşturma No', x.dosya] : null,
         ['Yakalandığı Tarih ve Saat', y ? U.dt(y) : BOS], ['Yakalandığı Yer', x.yer]
       ], 5.5, cw)
     ], SP(1), [
-      P('Yukarıda açık kimlik bilgileri ve suç bilgileri yazılı şahsın arandığının yapılan kimlik kontrolünde tespit edilmesi üzerine şahıs tarafımızca ' +
-        (x.sekil === 'Mukavemetsiz' ? 'mukavemet göstermeden ' : '') + 'yakalanmış ve şahsın yakalandığına dair iş bu yakalama tutanağı tarafımızdan tanzimle müştereken imza altına alınmıştır.', { align: 'justify', indent: 1.25, line: 1.3 }),
+      P(metin, { align: 'justify', indent: 1.25, line: 1.3 }),
       P(y ? U.d(y) + ' Saat: ' + U.t(y) : BOS, { align: 'right', before: 6 })
     ], SP(3), [
       SIGN([[x.p1.ad, x.p1.rutbe], [x.p2.ad, x.p2.rutbe], [x.ad, 'Yakalanan Şahıs']], cw)
@@ -375,7 +451,11 @@
   };
 
   D.build.haklar = function (x) {
-    var m = { t: 1.0, r: 1.5, b: 1.0, l: 2.0 }, cw = W - 3.5, mev = x.c.tur === 'mevcutlu';
+    var m = { t: 1.0, r: 1.5, b: 1.0, l: 2.0 }, cw = W - 3.5, mev = x.c.tur === 'mevcutlu' && !x.gozaltisiz;
+    /* Suçüstünde yakalamayı kolluk yapar (CMK 90/1); gözaltı savcının emriyle olur */
+    var bildirim = x.sucustu
+      ? '**' + x.suc + '** suçu/şüphesi ile suçüstü yakalandınız' + (mev ? ' ve Cumhuriyet Savcısının emri ile gözaltına alındınız' : '') + '. Başka suçlara karışmış olma ihtimaliniz de aynı zamanda soruşturma kapsamındadır.'
+      : '**' + x.suc + '** suçu/şüphesi ile Cumhuriyet Savcısının talimatı ile yakalandınız' + (mev ? '/gözaltına alındınız' : '') + '. Başka suçlara karışmış olma ihtimaliniz de aynı zamanda soruşturma kapsamındadır.';
     var haklar = String(x.st.metinler.haklar || '').split(/\r?\n/).map(U.trim).filter(Boolean).map(U.safe);
     var gor = x.p1.ad + ' ' + x.p1.rutbe + (x.p2set ? ', ' + x.p2.ad + ' ' + x.p2.rutbe : '');
     var fs = 10;
@@ -388,14 +468,14 @@
       P('**ŞAHSIN YAKALANDIĞI**', { before: 6, after: 2 }),
       KV([
         ['Tarih - Saat', x.yakalama ? U.dt(x.yakalama) : BOS], ['Yer (Cadde ve Sokak)', x.yer],
-        ['Yakalamanın Hangi Koşulda Yapıldığı', x.sekil], ['Yakalamaya Neden Olan Suç', x.suc],
+        ['Yakalamanın Hangi Koşulda Yapıldığı', x.sucustu ? 'Suçüstü, ' + U.low(x.sekil) : x.sekil], ['Yakalamaya Neden Olan Suç', x.suc],
         ['Yakalamayı Yapan Görevliler', gor],
         ['Yakalamanın Haber Verildiği C. Savcısı', x.savci],
         ['Gözaltına Alma Emrini Veren C. Savcısı', mev ? x.savci : '---'],
         ['Gözaltına Alınma Tarih ve Saati', mev ? (x.giris ? U.dt(x.giris) : BOS) : '---']
       ], 6.5, cw, { size: fs })
     ], SP(1, fs), [
-      P('**' + x.suc + '** suçu/şüphesi ile Cumhuriyet Savcısının talimatı ile yakalandınız' + (mev ? '/gözaltına alındınız' : '') + '. Başka suçlara karışmış olma ihtimaliniz de aynı zamanda soruşturma kapsamındadır.', { align: 'justify', size: fs, after: 4 }),
+      P(bildirim, { align: 'justify', size: fs, after: 4 }),
       P('Yürürlükteki mevzuata göre, aşağıda belirtilen haklarınız bulunmaktadır.', { size: fs, after: 4 })
     ], LIST(haklar, 'roman', { size: fs }), [
       P('İsnat olunan suçla ilgili olarak tarafıma okunan ve form olarak bir nüshası verilen haklarımın neler olduğunu anladım.', { size: fs, before: 4 })
@@ -443,6 +523,10 @@
     var m = { t: 2.0, r: 2.0, b: 2.0, l: 2.5 }, cw = W - 4.5, g = x.c.gozalti;
     var yakin = g.yakinAd ? U.safe(U.formatName(g.yakinAd)) + (g.yakinlik ? ' (' + U.safe(g.yakinlik) + ')' : '') + (g.yakinTel ? ' – Tel: ' + U.safe(g.yakinTel) : '') : BOS;
     var hb = x.c.pers.p3 ? x.p3 : x.p2;
+    var neden = x.sucustu ? 'suçüstü yakalandığı' : 'arandığının tespit edilmesi üzerine yakalandığı';
+    var sonuc = x.sonuc === 'yok' ? 'ifadesinin alınarak serbest bırakılacağı'
+      : x.sonuc === 'A' ? 'şahsın gözaltına alındığı ve işlemlerinin tamamlanmasının ardından serbest bırakılacağı'
+      : 'şahsın gözaltına alındığı ve hazırlanan tahkikat evrakları ile birlikte ' + x.savcilik + 'nda hazır edileceği';
     var b = [].concat(SP(1), [P('**YAKINLARINA HABER VERME TUTANAĞI**', { align: 'center' })], SP(1), [
       KV([
         ['T.C. Kimlik No', x.tc], ['Adı Soyadı', x.ad], ['Baba ve Anne Adı', x.babaAnne],
@@ -450,9 +534,9 @@
         ['Şüphelenilen Suç ve Suçlar', x.suc], ['Haber Verilen Yakını', yakin]
       ], 5.5, cw)
     ], SP(1), [
-      P('Yukarıda açık kimlik bilgileri yazılı şahsın yukarıda belirtilen suç/suçlarla ilgili olarak arandığının tespit edilmesi üzerine yakalandığı, şahsın yakalanması ile ilgili olarak ' + x.savciYer +
-        ' Nöbetçi Cumhuriyet Savcısına bilgi verildiği, alınan talimat neticesinde şahsın gözaltına alındığı ve hazırlanan tahkikat evrakları ile birlikte ' + x.savcilik +
-        'nda hazır edileceği hususlarının, şahsın yakalandığının bildirilmesini istediği yukarıda açık kimliği yazılı yakınına ' + (x.haber ? U.d(x.haber) + ' günü saat ' + U.t(x.haber, '.') + ' sıralarında ' : '') +
+      P('Yukarıda açık kimlik bilgileri yazılı şahsın yukarıda belirtilen suç/suçlarla ilgili olarak ' + neden + ', şahsın yakalanması ile ilgili olarak ' + x.savciYer +
+        ' Nöbetçi Cumhuriyet Savcısına bilgi verildiği, alınan talimat neticesinde ' + sonuc +
+        ' hususlarının, şahsın yakalandığının bildirilmesini istediği yukarıda açık kimliği yazılı yakınına ' + (x.haber ? U.d(x.haber) + ' günü saat ' + U.t(x.haber, '.') + ' sıralarında ' : '') +
         'telefonla haber verildiğine dair iş bu yakınlarına haber verme tutanağı tarafımızdan tanzimle müştereken imza altına alınmıştır.', { align: 'justify', indent: 1.25, line: 1.3 }),
       P(x.haber ? U.dt(x.haber) : BOS, { align: 'right', before: 6 })
     ], SP(3), [

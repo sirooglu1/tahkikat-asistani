@@ -126,6 +126,7 @@
     obj = obj || {};
     S.data = veri(merge(S.defaultSettings(), obj.settings || {}), obj);
     migrate(S.data.settings);
+    S.data.cases.forEach(function (c) { S.tamamla(c); });
   }
 
   /* Şifresiz yükleme. Şifreliyse false döner (önce unlock gerekir). */
@@ -206,7 +207,7 @@
       if (!data || !data.settings || !Array.isArray(data.cases)) throw new Error('Geçerli bir yedek dosyası değil.');
       if (mode === 'merge') {
         var ids = {}; S.data.cases.forEach(function (c) { ids[c.id] = 1; });
-        data.cases.forEach(function (c) { if (!ids[c.id]) S.data.cases.push(c); });
+        data.cases.forEach(function (c) { if (!ids[c.id]) S.data.cases.push(S.tamamla(c)); });
         KOL.forEach(function (k) {
           var nids = {}; S.data[k].forEach(function (n) { nids[n.id] = 1; });
           (data[k] || []).forEach(function (n) { if (!nids[n.id]) S.data[k].push(n); });
@@ -214,6 +215,7 @@
       } else {
         S.data = veri(merge(S.defaultSettings(), data.settings), data);
         migrate(S.data.settings);
+        S.data.cases.forEach(function (c) { S.tamamla(c); });
       }
       return S.save();
     });
@@ -240,13 +242,17 @@
     var c = {
       id: U.uid(), olusturma: U.now(), guncelleme: U.now(),
       tur: tur || 'taahhut',
+      /* Yakalama nedeni: 'emir' aranan şahıs (yakalama emri), 'sucustu' olay yerinde suçüstü (CMK 90/1) */
+      neden: 'emir',
       kisi: { tc: '', ad: '', baba: '', anne: '', dogumYeri: '', dogumTarihi: '', nufus: '', adres: '', telefon: '' },
       emir: { mahkeme: '', dosya: '', suc: '', ifade: true },
-      olay: { yakalama: '', yer: '', ilceDahil: '', faaliyet: v.faaliyet || 'devriye', sekil: 'Mukavemetsiz', ozet: null },
+      olay: { yakalama: '', yer: '', ilceDahil: '', faaliyet: v.faaliyet || 'devriye', sekil: 'Mukavemetsiz', ozet: null, anlatim: '' },
+      /* Suçüstünde mağdur/müşteki: adli muayene istem yazısı ve ifadedeki kimlik için */
+      magdur: { ad: '', tc: '', baba: '', anne: '', telefon: '', doktor: ['1', '2', '4d'], doktorDiger: '' },
       savci: { ad: '', yer: v.savcilikYeri || st.birim.ilce || '', gorusme: '', talimat: null },
       pers: { p1: v.duzenleyen || '', p2: '', p3: '' },
       taahhut: { gun: v.taahhutGun, gunTuru: v.gunTuru, yer: '', serbest: '', takip: 'bekliyor', not: '' },
-      gozalti: { giris: '', cikis: '', sekil: 'B', sekilDiger: '', yakinAd: '', yakinlik: '', yakinTel: '', haber: '', esya: '', rapor: '', raporNo: '', doktor: ['6', '10'], doktorDiger: '' },
+      gozalti: { giris: '', cikis: '', sekil: 'B', yok: false, sekilDiger: '', yakinAd: '', yakinlik: '', yakinTel: '', haber: '', esya: '', rapor: '', raporNo: '', doktor: ['6', '10'], doktorDiger: '' },
       ust: { muhatap: null, alt: '', konu: null, metin: null, tarih: '', ekler: v.ekler || '' },
       belgeler: null, nusha: {}
     };
@@ -258,7 +264,16 @@
     }
     return c;
   };
-  S.getCase = function (id) { return S.data.cases.filter(function (c) { return c.id === id; })[0]; };
+  /* Eski kayıtlarda olmayan alanları tamamlar (suçüstü eklenmeden önceki kayıtlar) */
+  S.tamamla = function (c) {
+    if (!c) return c;
+    if (!c.neden) c.neden = 'emir';
+    if (c.olay && c.olay.anlatim == null) c.olay.anlatim = '';
+    if (!c.magdur) c.magdur = { ad: '', tc: '', baba: '', anne: '', telefon: '', doktor: ['1', '2', '4d'], doktorDiger: '' };
+    if (c.gozalti && c.gozalti.yok == null) c.gozalti.yok = false;
+    return c;
+  };
+  S.getCase = function (id) { return S.tamamla(S.data.cases.filter(function (c) { return c.id === id; })[0]); };
   S.upsertCase = function (c) {
     c.guncelleme = U.now();
     var i = S.data.cases.findIndex(function (x) { return x.id === c.id; });
