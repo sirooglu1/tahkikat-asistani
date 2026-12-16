@@ -15,7 +15,7 @@
     magdur: { ad: 'Mağdur', baslik: 'MAĞDUR İFADE TUTANAĞI', alt: '(5271 sayılı CMK m.234)', kimlik: 'MAĞDUR KİMLİĞİ', beyan: 'MAĞDUR BEYANINDA;', ye: 'Mağdura', nin: 'Mağdurun', den: 'mağdurdan', haklar: ['234'], av: 'vekil', son234: true },
     supmus: { ad: 'Şüpheli/Müşteki', baslik: 'ŞÜPHELİ/MÜŞTEKİ İFADE TUTANAĞI', alt: '(5271 sayılı CMK m.147-234)', kimlik: 'İFADEYİ VERENİN KİMLİĞİ', isyeri: 'İŞ VE YERLEŞİM YERİ', beyan: 'ŞÜPHELİ / MÜŞTEKİ SAVUNMA VE DELİLLERİNDE;', ye: 'Şüpheli/Müştekiye', kapYe: 'Müştekiye/Şüpheliye', nin: 'Şüpheli/Müştekinin', den: 'şüpheliden', haklar: ['147'], av: 'mudafi' },
     mussup: { ad: 'Müşteki/Şüpheli', dosya: 'MÜŞTEKİ-ŞÜPHELİ', baslik: 'MÜŞTEKİ/ŞÜPHELİ İFADE TUTANAĞI', alt: '(5271 sayılı CMK m.234-147)', kimlik: 'İFADEYİ VERENİN KİMLİĞİ', isyeri: 'İŞ VE YERLEŞİM YERİ', beyan: 'MÜŞTEKİ / ŞÜPHELİ BEYAN VE SAVUNMASINDA;', ye: 'Müşteki/Şüpheliye', nin: 'Müşteki/Şüphelinin', den: 'müşteki/şüpheliden', haklar: ['234', '147'], av: 'mudafi', avBas: 'MÜDAFİ/VEKİL AVUKATTAN SORULDU:' },
-    bilgi: { ad: 'Bilgi Sahibi', dosya: 'BİLGİ ALMA', baslik: 'BİLGİ ALMA İFADE TUTANAĞI', alt: '', kimlik: 'TANIK KİMLİĞİ', isyeri: 'İŞ VE YERLEŞİM YERİ', beyan: 'TANIK BEYANINDA;', ye: 'Tanığa', nin: 'Tanığın', den: 'tanıktan', haklar: [], av: null }
+    bilgi: { ad: 'Bilgi Sahibi', dosya: 'BİLGİ ALMA', baslik: 'BİLGİ ALMA İFADE TUTANAĞI', alt: '', kimlik: 'TANIK KİMLİĞİ', isyeri: 'İŞ VE YERLEŞİM YERİ', beyan: 'TANIK BEYANINDA;', ye: 'Tanığa', nin: 'Tanığın', den: 'tanıktan', haklar: [], av: 'avukat', avBas: 'AVUKATTAN SORULDU:' }
   };
   I.SIRA = ['supheli', 'musteki', 'magdur', 'supmus', 'mussup', 'bilgi'];
 
@@ -96,6 +96,7 @@
   }
   function avBeyanVars(t) {
     return t.av === 'mudafi' ? t.nin + ' ifadesi huzurumda alınmıştır. Beyanlarına katılıyoruz. Ekleyecek başka husus yoktur dedi.'
+      : t.av === 'avukat' ? t.nin + ' ifadesi huzurumda alınmıştır. Ekleyecek başka husus yoktur dedi.'
       : t.nin + ' ifadesine iştirak ediyoruz. Ekleyecek başka husus yoktur dedi.';
   }
   function kimlikRuns(f) {
@@ -304,6 +305,7 @@
       var yas = r[0] - (+dm[3]) - (r[1] < +dm[2] || (r[1] === +dm[2] && r[2] < +dm[1]) ? 1 : 0);
       if (yas >= 0 && yas < 18 && !f.av.var) out.push(['warn', '18 yaşından küçük (' + yas + '): ' + (TUR[f.tur].av === 'mudafi'
         ? 'müdafii yoksa istemi aranmaksızın müdafi görevlendirilir (CMK 150/2); çocuk hakkındaki soruşturma Cumhuriyet savcısınca bizzat yapılır (5395 s. ÇKK m.15/1).'
+        : TUR[f.tur].av === 'avukat' ? 'tahkikat akışına göre bilgi sahibinin ifadesi avukatlı matbu ile alınır.'
         : 'vekili yoksa istemi aranmaksızın vekil görevlendirilir (CMK 234/2).') + ' İfade avukatlı alınmalı.']);
     }
     return out;

@@ -45,8 +45,9 @@
   };
   /* 18 yaşından küçük mü: doğum tarihi yoksa kartta verilen cevap (k.resit), o da yoksa bilinmiyor (null) */
   function cocuk(d, k) { var y = DS.yas(d, k); return y != null ? y < 18 : k.resit === false ? true : k.resit === true ? false : null; }
-  /* Çocuk şüpheliye müdafi (CMK 150/2), çocuk mağdur/müşteki'ye vekil (CMK 234/2) istemi aranmaksızın görevlendirilir */
-  function avZorunlu(d, k) { return cocuk(d, k) === true && k.rol !== 'tanik'; }
+  /* Çocuk şüpheliye müdafi (CMK 150/2), çocuk mağdur/müşteki'ye vekil (CMK 234/2) istemi aranmaksızın görevlendirilir;
+     akış şemasına göre 18 yaşından küçük bilgi sahibinin (tanık) ifadesi de avukatlı matbu ile alınır */
+  function avZorunlu(d, k) { return cocuk(d, k) === true; }
   DS.cocuk = cocuk;
   function ad(k) { return U.formatName(k.ad) || '(adı yazılmadı)'; }
   function adli(d) { return d.kisiler.filter(function (k) { return U.trim(k.ad); }); }
@@ -280,6 +281,7 @@
       if (k.ifade && ck == null) u.push(['warn', ad(k) + ': 18 yaşından büyük mü? Doğum tarihini yazın ya da kişi kartında cevaplayın.']);
       if (ck === true && k.rol === 'supheli') u.push(['warn', ad(k) + ' 18 yaşından küçük: soruşturma Cumhuriyet savcısınca bizzat yapılır (5395 s. ÇKK m.15/1); müdafii yoksa istemi aranmaksızın müdafi görevlendirilir (CMK 150/2).']);
       else if (ck === true && (k.rol === 'magdur' || k.rol === 'musteki')) u.push(['info', ad(k) + ' 18 yaşından küçük: vekili yoksa istemi aranmaksızın vekil görevlendirilir (CMK 234/2). İfade avukatlı matbu ile alınır.']);
+      else if (ck === true && k.rol === 'tanik' && k.ifade) u.push(['info', ad(k) + ' 18 yaşından küçük: bilgi sahibi ifadesi avukatlı matbu ile alınır.']);
     });
     if (d.olayIs.elkoyma && U.trim(d.olayIs.esya)) u.push(['info', 'El koyma: hâkim kararı olmadan yapılan el koyma 24 saat içinde hâkim onayına sunulur (CMK 127/3).']);
     if (!u.length) u.push(['ok', 'Zorunlu bilgiler tamam.']);
@@ -411,13 +413,14 @@
         ? '<span class="tag ' + (y < 18 ? 'bad' : 'ok') + '">' + (y < 18 ? 'Hayır' : 'Evet') + ' · ' + y + ' yaşında</span><span class="hint">doğum tarihinden</span>'
         : '<div class="seg"><button type="button" data-dsk="resit" data-i="' + i + '" data-v="1"' + (k.resit === true ? ' class="on"' : '') + '>Evet</button><button type="button" data-dsk="resit" data-i="' + i + '" data-v="0"' + (k.resit === false ? ' class="on"' : '') + '>Hayır</button></div>' +
           (k.resit == null ? '<span class="hint">Doğum tarihi yazılınca kendiliğinden hesaplanır</span>' : '')) + '</div>';
-      if (k.rol !== 'tanik') h += '<div class="ds-soru"><span class="ds-sl">' + (k.rol === 'supheli' ? 'Müdafi' : 'Vekil') + '</span><div class="seg">' +
+      h += '<div class="ds-soru"><span class="ds-sl">' + (k.rol === 'supheli' ? 'Müdafi' : k.rol === 'tanik' ? 'Avukat' : 'Vekil') + '</span><div class="seg">' +
         '<button type="button" data-dsk="av" data-i="' + i + '" data-v="0"' + (!k.av ? ' class="on"' : '') + (zor ? ' disabled' : '') + '>Avukatsız</button>' +
         '<button type="button" data-dsk="av" data-i="' + i + '" data-v="1"' + (k.av ? ' class="on"' : '') + '>Avukatlı</button></div></div>';
       if (zor) h += '<div class="ds-not">' + (k.rol === 'supheli'
         ? '18 yaşından küçük: müdafii yoksa istemi aranmaksızın müdafi görevlendirilir (CMK 150/2). Çocuk hakkındaki soruşturma Cumhuriyet savcısınca bizzat yapılır (5395 s. ÇKK m.15/1); ifade için savcının talimatını alın.'
+        : k.rol === 'tanik' ? '18 yaşından küçük: akışa göre bilgi sahibinin ifadesi avukatlı matbu ile alınır.'
         : '18 yaşından küçük: vekili yoksa istemi aranmaksızın baro tarafından vekil görevlendirilir (CMK 234/2).') + '</div>';
-      h += '<div class="ds-matbu">Matbu: <b>' + esc(TU[ifTur(k)].ad + ' İfade Tutanağı' + (k.rol !== 'tanik' ? ' · ' + (k.av ? 'avukatlı' : 'avukatsız') : '')) + '</b></div>';
+      h += '<div class="ds-matbu">Matbu: <b>' + esc(TU[ifTur(k)].ad + ' İfade Tutanağı · ' + (k.av ? 'avukatlı' : 'avukatsız')) + '</b></div>';
       return h + '</div>';
     }
     /* Avukat seçimi dosyada ve bağlı ifadede aynı tutulur */
