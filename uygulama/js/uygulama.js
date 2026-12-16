@@ -29,6 +29,8 @@
     setTimeout(function () { t.remove(); }, kind === 'err' ? 6000 : 3000);
   };
   function modal(html, mount, noFocus) {
+    /* Her pencere yeni bir kartla açılır; önceki pencerelerin olay dinleyicileri taşınmaz */
+    var eski = $('#modal-card'); eski.replaceWith(eski.cloneNode(false));
     $('#modal-card').innerHTML = html;
     $('#modal').hidden = false;
     $('#modal-card').scrollTop = 0;
@@ -69,7 +71,7 @@
   function go(v, arg) {
     if (pendingCase) flushSave();
     flushNot();
-    view = v; setNav(v === 'bilgi-notu' ? 'bilgi-notlari' : v);
+    view = v; setNav(v === 'bilgi-notu' || v === 'bilgi-sihirbaz' ? 'bilgi-notlari' : v);
     if (v !== 'duzenle' && v !== 'yeni-taahhut' && v !== 'yeni-mevcutlu') cur = null;
     (VIEWS[v] || VIEWS.kayitlar)(arg);
     main.scrollTop = 0; window.scrollTo(0, 0);
@@ -808,7 +810,7 @@
       }).join('') + '</div>' : '<div class="empty bn-empty">Henüz yakalama kaydı yok.</div>') + '</div>';
     main.querySelector('.view').addEventListener('click', function (e) {
       var t;
-      if (e.target.closest('[data-bnyeni]')) { go('bilgi-notu'); return; }
+      if (e.target.closest('[data-bnyeni]')) { go('bilgi-sihirbaz'); return; }
       if ((t = e.target.closest('[data-ncopy]'))) { var n = S.getNot(t.dataset.ncopy); if (n) copyText(BN.serbest(n)); return; }
       if ((t = e.target.closest('[data-ndel]'))) {
         var nd = S.getNot(t.dataset.ndel); if (!nd) return;
@@ -829,6 +831,7 @@
     main.innerHTML = '<div class="view"><div class="bn-top"><button class="btn sm" data-nav="bilgi-notlari">← Bilgi Notları</button><span class="meta" id="bn-meta">' +
       (kayitli ? 'Kayıtlı · ' + U.dt(n.guncelleme) : 'Yazmaya başlayınca kendiliğinden kaydedilir') + '</span></div>' +
       '<h1>Olay Bilgi Notu</h1><p class="lead">Olayı yazın; bilgi notu başlıkları ve girintiler kendiliğinden eklenir.</p>' +
+      '<div class="banner sz-banner"><span>' + (n.cevap ? 'Bu not 5N1K sorularıyla hazırlandı.' : 'Sorulara cevap vererek hazırlamak ister misiniz? Ne, Nerede, Ne zaman, Kim, Nasıl, Neden.') + '</span><button type="button" class="btn sm blue" id="n-5n1k">' + (n.cevap ? 'Cevapları düzenle' : '5N1K sorularıyla hazırla') + '</button></div>' +
       '<div class="bn-grid"><div><div class="card"><div class="body">' +
       '<div class="f"><label>Konu</label><input id="n-konu" list="bn-konular" value="' + esc(n.konu) + '" placeholder="Ör. Yaralamalı Trafik Kazası"><datalist id="bn-konular">' +
       BN.KONULAR.map(function (k) { return '<option value="' + esc(k) + '">'; }).join('') + '</datalist></div>' +
@@ -863,6 +866,7 @@
       $$('#n-kalip button').forEach(function (x) { x.classList.toggle('on', x === b); }); degisti();
     });
     $('#n-copy').addEventListener('click', function () { flushNot(); copyText(BN.serbest(n)); });
+    $('#n-5n1k').addEventListener('click', function () { var kayitli2 = !!S.getNot(n.id) || !!pendingNot; flushNot(); go('bilgi-sihirbaz', kayitli2 ? n.id : null); });
     if (canShare) $('#n-share').addEventListener('click', function () { flushNot(); shareText(BN.serbest(n)); });
     $('#n-sil').addEventListener('click', function () {
       if (!S.getNot(n.id) && !pendingNot) { go('bilgi-notlari'); return; }
@@ -875,7 +879,164 @@
     root.addEventListener('click', function (e) { var nb = e.target.closest('[data-nav]'); if (nb) go(nb.dataset.nav); });
   }
 
+  /* ---------- 5N1K soru sihirbazı (olay bilgi notu) ---------- */
+  var ADIMLAR = [
+    { id: 'ne', kisa: 'Ne?', soru: 'Ne oldu?', aciklama: 'Olayın konusu bilgi notunun KONU satırına yazılır.' },
+    { id: 'nerede', kisa: 'Nerede?', soru: 'Olay nerede oldu?', aciklama: 'Mahalle, köy, mevki veya yol adını yazın. İl ve ilçe ayarlardan alınır, ek kendiliğinden eklenir.' },
+    { id: 'zaman', kisa: 'Ne zaman?', soru: 'Olay ne zaman oldu?', aciklama: 'Olayın meydana geldiği tarih ve saat.' },
+    { id: 'kim', kisa: 'Kim?', soru: 'Olaya kimler karıştı?', aciklama: 'Olaya müdahale eden birimi ve olaydaki kişileri sıfatlarıyla ekleyin. Bilmediğiniz bilgileri boş bırakın.' },
+    { id: 'nasil', kisa: 'Nasıl?', soru: 'Olay nasıl meydana geldi?', aciklama: 'Tarih, saat ve yer başa kendiliğinden yazılır; siz olayın nasıl gerçekleştiğini anlatın.' },
+    { id: 'neden', kisa: 'Neden?', soru: 'Olay neden meydana geldi?', aciklama: 'Cümle şöyle kurulur: “Olayın ___ nedeniyle meydana geldiği değerlendirilmektedir.”' },
+    { id: 'sonuc', kisa: 'Sonuç', soru: 'Hangi işlemler yapıldı?', aciklama: 'İşaretlediğiniz işlemler bilgi notunun son paragrafına yazılır.' }
+  ];
+  function viewSihirbaz(arg) {
+    var id = arg && typeof arg === 'object' ? arg.id : arg;
+    var n = (id && S.getNot(id)) || S.newNot();
+    if (!n.cevap) { n.cevap = BN.bosCevap(); n.cevap.konu = n.konu || ''; n.cevap.tarih = n.tarih || ''; n.cevap.yer = n.yer || ''; }
+    var cv = n.cevap;
+    if (!cv.islem) cv.islem = BN.bosCevap().islem;
+    if (!cv.kisiler) cv.kisiler = [];
+    var adim = (arg && arg.adim) || 0;
+    function dolu() { return !!(U.trim(cv.konu) || U.trim(cv.yer) || cv.tarih || U.trim(cv.nasil) || U.trim(cv.neden) || cv.kisiler.length); }
+    function degisti() { n.konu = cv.konu; n.tarih = cv.tarih; n.yer = cv.yer; if (dolu()) saveNot(n); onizle(); }
+    function onizle() {
+      var r = BN.besN(cv), el = $('#sz-wa'); if (!el) return;
+      el.innerHTML = BN.html(BN.serbest({ konu: cv.konu, kalip: n.kalip, metin: r.metin }));
+    }
+    function fld(label, inner, hint) { return '<div class="f"><label>' + label + '</label>' + inner + (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>'; }
+    function kisiKart(p, i) {
+      var tcTag = U.trim(p.tc) ? (U.tcValid(p.tc) ? ' <span class="tag ok">Geçerli</span>' : ' <span class="tag bad">Hatalı</span>') : '';
+      return '<div class="sz-kisi" data-i="' + i + '"><div class="sz-kisi-bas"><b>' + (i + 1) + '. kişi</b><span style="flex:1"></span>' +
+        '<button type="button" class="linkbtn" data-kps="' + i + '">UYAP / KPS metninden doldur</button><button type="button" class="btn sm danger" data-ksil="' + i + '">Kaldır</button></div>' +
+        '<div class="grid">' +
+        fld('Sıfatı', '<select data-k="rol">' + BN.ROLLER.map(function (r) { return '<option value="' + r.id + '"' + (p.rol === r.id ? ' selected' : '') + '>' + esc(r.ad) + '</option>'; }).join('') + '</select>') +
+        fld('Adı Soyadı', '<input data-k="ad" value="' + esc(p.ad) + '" autocomplete="off">') +
+        fld('T.C. Kimlik No<span data-tc>' + tcTag + '</span>', '<input data-k="tc" inputmode="numeric" maxlength="11" value="' + esc(p.tc) + '">') +
+        fld('Doğum tarihi veya yaşı', '<input data-k="yas" value="' + esc(p.yas) + '" placeholder="Ör. 15.03.1990 veya 36">') +
+        fld('Doğum yeri', '<input data-k="dyeri" value="' + esc(p.dyeri) + '">') +
+        fld('Ek bilgi', '<input data-k="ek" value="' + esc(p.ek) + '" placeholder="Ör. 07 ABC 123 plakalı otomobil sürücüsü">') +
+        '</div></div>';
+    }
+    function icerik() {
+      var a = ADIMLAR[adim].id, ip = BN.ipucu(cv.konu), is = cv.islem;
+      if (a === 'ne') return fld('Olayın konusu', '<input id="sz-konu" list="bn-konular" value="' + esc(cv.konu) + '" placeholder="Ör. Yaralamalı Trafik Kazası"><datalist id="bn-konular">' + BN.KONULAR.map(function (k) { return '<option value="' + esc(k) + '">'; }).join('') + '</datalist>') +
+        '<div class="sz-chips">' + BN.KONULAR.slice(0, 12).map(function (k) { return '<button type="button" class="chip' + (cv.konu === k ? ' on' : '') + '" data-konu="' + esc(k) + '">' + esc(k) + '</button>'; }).join('') + '</div>';
+      if (a === 'nerede') return fld('Olay yeri', '<input id="sz-yer" value="' + esc(cv.yer) + '" placeholder="Ör. Gelemiş Mahallesi">', 'Metinde: ' + esc(U.titleCase(st().birim.il || '…')) + ' İli, ' + esc(U.titleCase(st().birim.ilce || '…')) + ' İlçesi, <b id="sz-yer-ek">' + esc(U.trim(cv.yer) ? BN.bulunma(cv.yer) : '…') + '</b>');
+      if (a === 'zaman') return fld('Tarih ve saat', '<div class="row"><input type="datetime-local" id="sz-tarih" value="' + esc(cv.tarih) + '"><button type="button" class="btn sm" id="sz-simdi">Şimdi</button></div>');
+      if (a === 'kim') return fld('Olaya müdahale eden birim', '<input id="sz-birim" list="bn-birimler" value="' + esc(cv.birim) + '" placeholder="Ör. Kalkan J.Krk.K.lığı ve 15/27 JASAT"><datalist id="bn-birimler">' + birimOnerileri().map(function (b) { return '<option value="' + esc(b) + '">'; }).join('') + '</datalist>', 'Metinde: “Olay yerine … ekiplerince intikal edilmiştir.” Boş bırakırsanız bu cümle yazılmaz.') +
+        '<div class="sz-kisiler">' + (cv.kisiler.length ? cv.kisiler.map(kisiKart).join('') : '<div class="hint" style="margin:12px 0">Henüz kişi eklenmedi.</div>') + '</div>' +
+        '<button type="button" class="btn" id="sz-kekle">+ Kişi ekle</button>';
+      if (a === 'nasil') return '<div class="sz-onek">' + esc(BN.giris(cv.tarih, cv.yer).replace(/[,\s]+$/, '')) + ', …</div>' +
+        fld('Olay nasıl gerçekleşti?', '<textarea id="sz-nasil" rows="5" placeholder="Ör. ' + esc(ip.nasil) + '">' + esc(cv.nasil) + '</textarea>', 'Küçük harfle başlayabilirsiniz. Birden fazla cümle yazabilirsiniz.');
+      if (a === 'neden') return fld('Olayın nedeni', '<input id="sz-neden" value="' + esc(cv.neden) + '"' + (cv.nedenYok ? ' disabled' : '') + ' placeholder="' + esc(ip.neden ? 'Ör. ' + ip.neden : 'Ör. şahıslar arasındaki husumet') + '">') +
+        '<label class="chk"><input type="checkbox" id="sz-nyok"' + (cv.nedenYok ? ' checked' : '') + '> Nedeni henüz belli değil (“Olayın nedenine yönelik çalışmalar devam etmektedir.”)</label>';
+      return '<label class="chk"><input type="checkbox" data-is="saglik"' + (is.saglik ? ' checked' : '') + '> Yaralı/yaralılar 112 ekiplerince hastaneye kaldırıldı</label>' +
+        '<div class="sz-alt"' + (is.saglik ? '' : ' hidden') + ' data-alt="saglik">' + fld('Hastane', '<input data-isv="hastane" value="' + esc(is.hastane) + '" placeholder="Ör. Kaş Devlet Hastanesi">') + '</div>' +
+        '<label class="chk"><input type="checkbox" data-is="oyi"' + (is.oyi ? ' checked' : '') + '> Olay yeri inceleme yapıldı</label>' +
+        '<label class="chk"><input type="checkbox" data-is="gozalti"' + (is.gozalti ? ' checked' : '') + '> Şüpheli/şüpheliler yakalanıp gözaltına alındı</label>' +
+        '<label class="chk"><input type="checkbox" data-is="savci"' + (is.savci ? ' checked' : '') + '> Nöbetçi Cumhuriyet Savcısına bilgi verildi</label>' +
+        '<div class="sz-alt"' + (is.savci ? '' : ' hidden') + ' data-alt="savci">' + fld('Savcılık yeri', '<input data-isv="savciYer" value="' + esc(is.savciYer) + '" placeholder="Ör. Kaş">') + '</div>' +
+        '<label class="chk"><input type="checkbox" data-is="devam"' + (is.devam ? ' checked' : '') + '> Tahkikata devam ediliyor</label>' +
+        fld('Diğer işlemler', '<textarea id="sz-diger" rows="3" placeholder="Her satır ayrı cümle olarak eklenir. Ör. Araçlar çekici ile otoparka çekilmiştir.">' + esc(cv.diger) + '</textarea>');
+    }
+    function ciz() {
+      var son = adim === ADIMLAR.length - 1, A = ADIMLAR[adim];
+      main.innerHTML = '<div class="view sz"><div class="bn-top"><button class="btn sm" data-sz="liste">← Bilgi Notları</button><span class="meta" id="bn-meta">' + (S.getNot(n.id) ? 'Kayıtlı · cevaplar kendiliğinden kaydedilir' : 'Cevaplar kendiliğinden kaydedilir') + '</span></div>' +
+        '<h1>5N1K ile Bilgi Notu</h1>' +
+        '<div class="sz-adimlar">' + ADIMLAR.map(function (x, i) { return '<button type="button" class="sz-adim' + (i === adim ? ' on' : '') + (i < adim ? ' gecti' : '') + '" data-git="' + i + '"><span>' + (i + 1) + '</span>' + x.kisa + '</button>'; }).join('') + '</div>' +
+        '<div class="card sz-kart"><div class="body"><div class="sz-soru"><span class="sz-n">' + A.kisa.toLocaleUpperCase('tr-TR') + '</span><h2>' + A.soru + '</h2></div><p class="sz-acik">' + A.aciklama + '</p>' + icerik() +
+        '<div class="sz-nav"><button type="button" class="btn" data-sz="geri"' + (adim ? '' : ' disabled') + '>← Geri</button><span style="flex:1"></span>' +
+        (son ? '<button type="button" class="btn primary" data-sz="bitir">Bilgi notunu hazırla</button>' : '<button type="button" class="btn primary" data-sz="ileri">İleri →</button>') + '</div></div></div>' +
+        '<div class="sz-alt-link"><button type="button" class="linkbtn" data-sz="serbest">Soruları atla, açıklamayı kendim yazacağım</button></div>' +
+        '<div class="bn-wa-lbl">Şu ana kadar hazırlanan bilgi notu</div><div class="bn-wa-bg"><div class="bn-wa" id="sz-wa"></div></div></div>';
+      bagla(); onizle();
+      var bar = $('.sz-adimlar'), on = $('.sz-adim.on');   /* telefonda etkin adım görünür kalsın */
+      if (bar && on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+      var f = $('.sz-kart input:not([type=checkbox]), .sz-kart textarea');
+      if (f && !matchMedia('(pointer: coarse)').matches) f.focus();
+    }
+    function bitir() {
+      flushNot();
+      var r = BN.besN(cv);
+      function uygula() {
+        n.metin = r.metin; n.uretilen = r.metin; n.konu = cv.konu; n.tarih = cv.tarih; n.yer = cv.yer;
+        S.upsertNot(n).then(function () { go('bilgi-notu', n.id); App.toast(r.eksik.length ? 'Bilgi notu hazırlandı. Boş kalan sorular: ' + r.eksik.join(', ') : 'Bilgi notu hazırlandı. Kontrol edip kopyalayın.', r.eksik.length ? '' : 'ok'); });
+      }
+      if (U.trim(n.metin) && n.metin !== n.uretilen) {
+        confirmBox('Açıklama yeniden hazırlanacak', '<p>Açıklamada elle yaptığınız değişiklikler, cevaplardan yeniden hazırlanan metinle değiştirilecek.</p>', 'Yeniden hazırla').then(function (ok) { if (ok) uygula(); });
+      } else uygula();
+    }
+    function bagla() {
+      var root = main.querySelector('.view');
+      root.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-sz],[data-git],[data-konu],[data-ksil],[data-kps],#sz-kekle,#sz-simdi'); if (!b) return;
+        if (b.dataset.sz === 'liste') { go('bilgi-notlari'); return; }
+        if (b.dataset.sz === 'serbest') { if (dolu()) { flushNot(); go('bilgi-notu', n.id); } else go('bilgi-notu'); return; }
+        if (b.dataset.sz === 'geri') { adim = Math.max(0, adim - 1); ciz(); window.scrollTo(0, 0); main.scrollTop = 0; return; }
+        if (b.dataset.sz === 'ileri') { adim = Math.min(ADIMLAR.length - 1, adim + 1); ciz(); window.scrollTo(0, 0); main.scrollTop = 0; return; }
+        if (b.dataset.sz === 'bitir') { bitir(); return; }
+        if (b.dataset.git) { adim = +b.dataset.git; ciz(); return; }
+        if (b.dataset.konu) { cv.konu = b.dataset.konu; degisti(); adim = 1; ciz(); window.scrollTo(0, 0); main.scrollTop = 0; return; }
+        if (b.id === 'sz-simdi') { cv.tarih = U.toLocal(new Date()); $('#sz-tarih').value = cv.tarih; degisti(); return; }
+        if (b.id === 'sz-kekle') {
+          var ip = BN.ipucu(cv.konu);
+          cv.kisiler.push({ rol: ip.roller[cv.kisiler.length] || ip.roller[ip.roller.length - 1] || 'diger', ad: '', tc: '', yas: '', dyeri: '', ek: '' });
+          degisti(); ciz();
+          var kartlar = $$('.sz-kisi'); var son = kartlar[kartlar.length - 1];
+          if (son) { son.scrollIntoView({ block: 'center' }); var adI = $('[data-k=ad]', son); if (adI) adI.focus(); }
+          return;
+        }
+        if (b.dataset.ksil) { cv.kisiler.splice(+b.dataset.ksil, 1); degisti(); ciz(); return; }
+        if (b.dataset.kps) {
+          var i = +b.dataset.kps;
+          modal('<h2>UYAP / KPS metninden doldur</h2><div class="mbody"><p class="hint">KPS sorgusunu veya UYAP kaydını kopyalayıp yapıştırın. Adı, T.C., doğum tarihi ve doğum yeri alınır.</p><textarea class="inp" id="kps-t" rows="8"></textarea></div>' +
+            '<div class="mfoot"><button class="btn" data-x="0">Vazgeç</button><button class="btn primary" data-x="1">Doldur</button></div>', function (el) {
+            el.addEventListener('click', function (ev) {
+              var x = ev.target.closest('[data-x]'); if (!x) return;
+              if (x.dataset.x === '1') {
+                var f = T.Parse.parse($('#kps-t', el).value), p = cv.kisiler[i];
+                if (!f.ad && !f.tc) { App.toast('Metinde ad veya T.C. bulunamadı.', 'err'); return; }
+                if (f.ad) p.ad = U.formatName(f.ad); if (f.tc) p.tc = f.tc;
+                if (f.dogumTarihi) p.yas = U.normDate(f.dogumTarihi); if (f.dogumYeri) p.dyeri = U.titleCase(f.dogumYeri);
+                closeModal(); degisti(); ciz(); App.toast('Kişi bilgileri dolduruldu. Lütfen kontrol edin.', 'ok');
+              } else closeModal();
+            });
+          });
+        }
+      });
+      root.addEventListener('input', function (e) {
+        var t = e.target, kart = t.closest('.sz-kisi');
+        if (kart && t.dataset.k) {
+          var p = cv.kisiler[+kart.dataset.i]; p[t.dataset.k] = t.value;
+          if (t.dataset.k === 'tc') { var tg = $('[data-tc]', kart); tg.innerHTML = U.trim(t.value) ? (U.tcValid(t.value) ? ' <span class="tag ok">Geçerli</span>' : ' <span class="tag bad">Hatalı</span>') : ''; }
+        } else if (t.id === 'sz-konu') cv.konu = t.value;
+        else if (t.id === 'sz-yer') { cv.yer = t.value; $('#sz-yer-ek').textContent = U.trim(t.value) ? BN.bulunma(t.value) : '…'; }
+        else if (t.id === 'sz-tarih') cv.tarih = t.value;
+        else if (t.id === 'sz-birim') cv.birim = t.value;
+        else if (t.id === 'sz-nasil') cv.nasil = t.value;
+        else if (t.id === 'sz-neden') cv.neden = t.value;
+        else if (t.id === 'sz-diger') cv.diger = t.value;
+        else if (t.dataset.isv) cv.islem[t.dataset.isv] = t.value;
+        else return;
+        degisti();
+      });
+      root.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t.id === 'sz-nyok') { cv.nedenYok = t.checked; $('#sz-neden').disabled = t.checked; degisti(); }
+        else if (t.dataset.is) { cv.islem[t.dataset.is] = t.checked; var alt = $('[data-alt=' + t.dataset.is + ']'); if (alt) alt.hidden = !t.checked; degisti(); }
+        else if (t.dataset.k === 'rol') { cv.kisiler[+t.closest('.sz-kisi').dataset.i].rol = t.value; degisti(); }
+      });
+      root.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.target.closest('.sz-kisi') && e.target.type !== 'checkbox') {
+          e.preventDefault(); var nb = $('[data-sz=ileri]') || $('[data-sz=bitir]'); if (nb) nb.click();
+        }
+      });
+    }
+    ciz();
+  }
+
   var VIEWS = {
+    'bilgi-sihirbaz': viewSihirbaz,
     'yeni-taahhut': function () { openCase(S.newCase('taahhut')); },
     'yeni-mevcutlu': function () { openCase(S.newCase('mevcutlu')); },
     duzenle: function (id) { var c = S.getCase(id); if (c) openCase(c); else go('kayitlar'); },
@@ -1170,7 +1331,7 @@
       '<h2>6. Aynı şahsın birden fazla yakalama emri</h2><p>Kayıtlar ekranında <b>Aynı şahıs, yeni evrak</b> düğmesi kimlik, personel ve savcı bilgilerini kopyalar; yalnız yeni emrin mahkeme/dosya/suç bilgisini girersiniz.</p>' +
       '<h2>7. Aynı olayda birden fazla şahıs</h2><p>Kaydedilmiş bir evrakta üstteki <b>+ Bu olayda başka şahıs</b> düğmesi olay yeri/saati, savcı ve personel bilgilerini yeni kayda kopyalar; yalnız yeni şahsın kimliğini ve yakalama emrini girersiniz.</p>' +
       '<h2>8. Bilgi notu</h2><p>Kayıt ekranındaki veya Kayıtlar listesindeki <b>Bilgi notu</b> düğmesi, kayıttaki bilgilerden WhatsApp’a gönderilecek bilgi notunu hazırlar. <b>Kısa</b> ve <b>Detaylı</b> kalıp arasında geçiş yapabilir, yakalama emrinin amacını ve yakalayan birimi (ör. “Kalkan J.Krk.K.lığı ve 15/27 JASAT”) değiştirebilirsiniz. Eksik bilgiler uyarı olarak görünür ve metinde “…” olarak kalır. <b>Kopyala</b> ile kopyalayıp WhatsApp’a yapıştırın; telefonda <b>Paylaş</b> ile doğrudan gönderebilirsiniz.</p>' +
-      '<p>Kaza, kavga, yangın gibi başka olaylar için menüdeki <b>Bilgi Notları</b> ekranından <b>+ Yeni olay bilgi notu</b> ile not yazın. Başlıklar ve girintiler kendiliğinden eklenir; <b>Giriş cümlesini ekle</b> tarih, saat ve yeri yazar. Notlar kaydedilir ve yedeğe dahildir.</p>' +
+      '<p>Kaza, kavga, yangın gibi başka olaylar için menüdeki <b>Bilgi Notları</b> ekranından <b>+ Yeni olay bilgi notu</b>’na basın. Uygulama 5N1K kuralına göre sırayla sorar: <b>Ne</b> oldu, <b>Nerede</b>, <b>Ne zaman</b>, <b>Kim</b> (müdahale eden birim ve olaydaki kişiler, sıfatlarıyla), <b>Nasıl</b>, <b>Neden</b> ve hangi işlemlerin yapıldığı. Cevaplar yazdıkça alttaki önizlemede bilgi notu kalıbında görünür; <b>Bilgi notunu hazırla</b> ile not oluşur. Kişileri UYAP/KPS metninden doldurabilirsiniz. Hazırlanan metni elle düzeltebilir, <b>Cevapları düzenle</b> ile sorulara geri dönebilirsiniz. Notlar kaydedilir ve yedeğe dahildir.</p>' +
       '<h2>9. Excel’e aktarma ve yedek</h2><p>Kayıtlar ekranındaki <b>Excel’e aktar</b> düğmesi listelenen kayıtları (arama ve tür filtresine göre) Excel’de açılan bir dosyaya yazar; aylık çizelge vb. için kullanabilirsiniz. Dosya kişisel veri içerir, işiniz bitince silin. 14 günden uzun süre yedek alınmazsa Kayıtlar ekranında hatırlatma çıkar.</p>' +
       '<h2>Yıllık kontroller</h2><ul><li>Yılbaşında güncel idari para cezası tutarını Ayarlar’a girin; girilmezse taahhüt evrakında uyarı görünür.</li><li>Yeni yılın dinî bayram tarihlerini Resmî Tatiller listesine ekleyin; eksikse uyarı görünür.</li></ul>' +
       '<h2>Kısayollar</h2><p><kbd>Ctrl</kbd>+<kbd>P</kbd> düzenleyicide tüm evrakı yazdırır. <kbd>Esc</kbd> açık pencereyi kapatır.</p>' +

@@ -252,7 +252,7 @@
   };
   /* Olay bilgi notları */
   S.newNot = function () {
-    return { id: U.uid(), olusturma: U.now(), guncelleme: U.now(), konu: '', tarih: '', yer: '', metin: '', kalip: S.data.settings.varsayilan.bnKalip || 'kisa' };
+    return { id: U.uid(), olusturma: U.now(), guncelleme: U.now(), konu: '', tarih: '', yer: '', metin: '', kalip: S.data.settings.varsayilan.bnKalip || 'kisa', cevap: null, uretilen: null };
   };
   S.getNot = function (id) { return S.data.notlar.filter(function (n) { return n.id === id; })[0]; };
   S.upsertNot = function (n) {

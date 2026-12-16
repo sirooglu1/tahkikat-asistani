@@ -167,6 +167,127 @@
     return s;
   };
 
+  /* ---------- 5N1K ile olay bilgi notu ---------- */
+  BN.ROLLER = [
+    { id: 'supheli', ad: 'Şüpheli', metin: 'şüpheli' }, { id: 'magdur', ad: 'Mağdur', metin: 'mağdur' },
+    { id: 'musteki', ad: 'Müşteki', metin: 'müşteki' }, { id: 'yarali', ad: 'Yaralı', metin: 'yaralı' },
+    { id: 'olu', ad: 'Hayatını kaybeden', metin: 'hayatını kaybeden' }, { id: 'surucu', ad: 'Sürücü', metin: 'sürücü' },
+    { id: 'tanik', ad: 'Tanık', metin: 'tanık' }, { id: 'ihbar', ad: 'İhbar eden', metin: 'ihbar eden' }, { id: 'diger', ad: 'Diğer', metin: '' }
+  ];
+  function rolBul(id) { return BN.ROLLER.filter(function (r) { return r.id === id; })[0] || BN.ROLLER[BN.ROLLER.length - 1]; }
+  /* Konuya göre örnekler (yalnız yer tutucu olarak gösterilir) */
+  var IPUCU = {
+    trafik: { nasil: '07 ABC 123 plakalı otomobil ile 07 XYZ 456 plakalı motosikletin çarpışması sonucu yaralamalı trafik kazası meydana gelmiştir', neden: 'sürücünün takip mesafesine uymaması', roller: ['surucu', 'yarali'] },
+    kavga: { nasil: 'şahıslar arasında çıkan tartışmanın kavgaya dönüşmesi sonucu iki şahıs yaralanmıştır', neden: 'şahıslar arasındaki alacak-verecek meselesi', roller: ['supheli', 'magdur'] },
+    hirsizlik: { nasil: 'müştekiye ait iş yerinin kapısı zorlanarak içeriden nakit para çalındığı tespit edilmiştir', neden: '', roller: ['musteki', 'supheli'] },
+    yangin: { nasil: 'tek katlı müstakil evin çatı katında yangın çıkmış, itfaiye ekiplerince söndürülmüştür', neden: 'elektrik kontağı', roller: ['musteki'] },
+    genel: { nasil: 'olayın nasıl gerçekleştiğini kısaca yazın', neden: 'olayın sebebi', roller: ['supheli', 'magdur'] }
+  };
+  BN.ipucu = function (konu) {
+    var k = U.low(konu || '');
+    if (/kaza/.test(k)) return IPUCU.trafik;
+    if (/kavga|darp|yarala|şiddet|tehdit/.test(k)) return IPUCU.kavga;
+    if (/hırsız|dolandır|gasp|yağma/.test(k)) return IPUCU.hirsizlik;
+    if (/yangın/.test(k)) return IPUCU.yangin;
+    return IPUCU.genel;
+  };
+  BN.bosCevap = function () {
+    var st = T.Store.data.settings;
+    return {
+      konu: '', tarih: '', yer: '', birim: noktasiz(st.birim.karakolKisa || ''), kisiler: [], nasil: '', neden: '', nedenYok: false,
+      islem: { saglik: false, hastane: st.varsayilan.hastane || '', oyi: false, gozalti: false, savci: true, savciYer: st.varsayilan.savcilikYeri || st.birim.ilce || '', devam: true },
+      diger: ''
+    };
+  };
+  /* Yer adına bulunma eki: "Gelemiş Mahallesi" -> "Gelemiş Mahallesinde", "5. km" -> "5. km'de" */
+  BN.bulunma = function (yer) {
+    yer = U.trim(yer); var w = son(yer);
+    if (w && !/[0-9]/.test(w) && !/[aeıioöuüâîû]/.test(w)) return yer + '’de';
+    return U.locative(U.safe(yer));
+  };
+  /* Cümle başındaki ilk harfi küçültür (özel ad değilse) */
+  function kucukBasla(s) {
+    s = U.trim(s); if (!s) return s;
+    var ilk = s.split(/\s+/)[0];
+    if (/['’]/.test(ilk) || ilk === U.up(ilk)) return s;
+    return U.low(s.charAt(0)) + s.slice(1);
+  }
+  function noktala(s) { s = U.trim(s).replace(/[,;:]+$/, ''); return s && !/[.!?…]$/.test(s) ? s + '.' : s; }
+  function kisiYas(p, tarih) {
+    var y = U.trim(p.yas || '');
+    if (/^\d{1,3}$/.test(y) && +y < 120 && y.length < 4) return +y;
+    return BN.yas(y, tarih);
+  }
+  /* Kişiyi bilgi notu biçiminde yazar: *Ahmet YILMAZ (T.C.:…, 35 Yaş, Kaş, ek bilgi)* */
+  BN.kisiYaz = function (p, tarih) {
+    var parca = [];
+    if (U.trim(p.tc)) parca.push('T.C.:' + U.trim(p.tc));
+    var y = kisiYas(p, tarih); if (y != null) parca.push(y + ' Yaş');
+    if (U.trim(p.dyeri)) parca.push(U.titleCase(p.dyeri));
+    if (U.trim(p.ek)) parca.push(U.trim(p.ek));
+    return '*' + (U.formatName(p.ad) || EKSIK) + (parca.length ? ' (' + parca.join(', ') + ')' : '') + '*';
+  };
+  function liste(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' ve ' + a[a.length - 1]; }
+
+  /* 5N1K cevaplarından açıklama metni. Dönüş: { metin, eksik } */
+  BN.besN = function (cv) {
+    var eksik = [];
+    if (!U.trim(cv.konu)) eksik.push('Ne? (konu)');
+    if (!U.trim(cv.yer)) eksik.push('Nerede?');
+    if (!cv.tarih) eksik.push('Ne zaman?');
+    if (!U.trim(cv.nasil)) eksik.push('Nasıl?');
+    var st = T.Store.data.settings, satir = [];
+    /* 1. Ne zaman, nerede, nasıl + müdahale eden birim */
+    var s1 = '';
+    if (cv.tarih) s1 += U.d(cv.tarih) + ' günü saat ' + U.t(cv.tarih, '.') + ' sıralarında, ';
+    s1 += U.titleCase(ya(st.birim.il)) + ' İli, ' + U.titleCase(ya(st.birim.ilce)) + ' İlçesi, ';
+    s1 += U.trim(cv.yer) ? BN.bulunma(cv.yer) + ', ' : '';
+    if (U.trim(cv.nasil)) s1 += noktala(kucukBasla(cv.nasil));
+    else {
+      var konu = U.low(U.trim(cv.konu)) || 'olay';
+      if (!(/\s/.test(konu) && /[ıiuü]$/.test(konu)) && konu !== 'olay') konu += ' olayı';
+      s1 += konu + ' meydana gelmiştir.';
+    }
+    if (U.trim(cv.birim)) s1 += ' Olay yerine *' + U.trim(cv.birim) + '* ekiplerince intikal edilmiştir.';
+    satir.push(s1);
+    /* 2. Kim + neden */
+    var kisiler = (cv.kisiler || []).filter(function (p) { return U.trim(p.ad); });
+    var s2 = [];
+    if (kisiler.length) {
+      /* Aynı sıfattakiler birlikte yazılır: "şüpheli *A* ve *B* ile mağdur *C*" */
+      var gruplar = [], sira = {};
+      kisiler.forEach(function (p) {
+        var r = rolBul(p.rol).id;
+        if (!(r in sira)) { sira[r] = gruplar.length; gruplar.push({ rol: rolBul(p.rol).metin, adlar: [] }); }
+        gruplar[sira[r]].adlar.push(BN.kisiYaz(p, cv.tarih));
+      });
+      var parcalar = gruplar.map(function (g) { return (g.rol ? g.rol + ' ' : '') + liste(g.adlar); });
+      var hepsi = parcalar.length < 2 ? parcalar[0] : parcalar.slice(0, -1).join(', ') + ' ile ' + parcalar[parcalar.length - 1];
+      s2.push('Olayla ilgili ' + hepsi +
+        (kisiler.length > 1 ? ' isimli şahısların kimlikleri tespit edilmiştir.' : ' isimli şahsın kimliği tespit edilmiştir.'));
+    }
+    if (cv.nedenYok) s2.push('Olayın nedenine yönelik çalışmalar devam etmektedir.');
+    else if (U.trim(cv.neden)) {
+      var nd = kucukBasla(U.trim(cv.neden).replace(/[.!?…]+$/, '').replace(/\s+(nedeniyle|sebebiyle|yüzünden)$/i, ''));
+      s2.push('Olayın ' + nd + ' nedeniyle meydana geldiği değerlendirilmektedir.');
+    }
+    if (s2.length) satir.push(s2.join(' '));
+    /* 3. Yapılan işlemler */
+    var is = cv.islem || {}, s3 = [];
+    var say = function (rol) { return kisiler.filter(function (p) { return p.rol === rol; }).length; };
+    if (is.saglik) {
+      var ozne = say('yarali') > 1 ? 'Yaralılar' : 'Yaralı şahıs';
+      s3.push(ozne + ' 112 Acil Sağlık ekiplerince ' + (U.trim(is.hastane) ? BN.yonelme(U.trim(is.hastane)) : 'hastaneye') + ' kaldırılmıştır.');
+    }
+    if (is.oyi) s3.push('Olay yerinde olay yeri inceleme ekiplerince inceleme yapılmıştır.');
+    if (is.gozalti) s3.push((say('supheli') > 1 ? 'Şüpheliler' : 'Şüpheli şahıs') + ' yakalanarak gözaltına alınmıştır.');
+    if (is.savci) s3.push('Olay hakkında ' + BN.yonelme(ya(U.trim(is.savciYer)) + ' Nöb. C. Savcısı') + ' bilgi verilmiş olup alınan talimat doğrultusunda işlem yapılmaktadır.');
+    String(cv.diger || '').split(/\r?\n/).map(U.trim).filter(Boolean).forEach(function (d) { s3.push(noktala(d)); });
+    if (is.devam) s3.push('Olayla ilgili tahkikata devam edilmektedir.');
+    if (s3.length) satir.push(s3.join(' '));
+    return { metin: satir.join('\n'), eksik: eksik };
+  };
+
   /* WhatsApp görünümü: *kalın* -> <b>, satır sonları korunur */
   BN.html = function (metin) {
     return U.esc(metin).replace(/\*([^*\n]*[^*\s\n])\*/g, function (m, g) { return /^\s/.test(g) ? m : '<b>' + g + '</b>'; });
