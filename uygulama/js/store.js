@@ -249,6 +249,8 @@
       olay: { yakalama: '', yer: '', ilceDahil: '', faaliyet: v.faaliyet || 'devriye', sekil: 'Mukavemetsiz', ozet: null, anlatim: '', olayZamani: '' },
       /* Suçüstünde mağdur/müşteki: adli muayene istem yazısı ve ifadedeki kimlik için */
       magdur: S.bosMagdur(),
+      /* Suçüstünde olay yeri tespitleri ve el konulan eşya */
+      elkoyma: { tespit: '', esya: '', zaman: '', hazirAd: '', hazirSifat: '' },
       savci: { ad: '', yer: v.savcilikYeri || st.birim.ilce || '', gorusme: '', talimat: null },
       pers: { p1: v.duzenleyen || '', p2: '', p3: '' },
       taahhut: { gun: v.taahhutGun, gunTuru: v.gunTuru, yer: '', serbest: '', takip: 'bekliyor', not: '' },
@@ -273,6 +275,7 @@
     if (!c.neden) c.neden = 'emir';
     if (c.olay && c.olay.anlatim == null) c.olay.anlatim = '';
     if (c.olay && c.olay.olayZamani == null) c.olay.olayZamani = '';
+    if (!c.elkoyma) c.elkoyma = { tespit: '', esya: '', zaman: '', hazirAd: '', hazirSifat: '' };
     var bm = S.bosMagdur();
     if (!c.magdur) c.magdur = bm;
     else Object.keys(bm).forEach(function (k) { if (c.magdur[k] == null) c.magdur[k] = bm[k]; });

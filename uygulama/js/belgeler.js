@@ -10,6 +10,7 @@
   /* ---------- Belge listesi ---------- */
   D.LIST = [
     { id: 'savci', ad: 'Savcı Görüşme Tutanağı', ek: 'Savcı Görüşme Tutanağı', tur: ['taahhut', 'mevcutlu'] },
+    { id: 'elkoyma', ad: 'Olay Yeri Tespit ve El Koyma Tutanağı', ek: 'Olay Yeri Tespit ve El Koyma Tutanağı', tur: ['mevcutlu'], sucustu: true },
     { id: 'yakalama', ad: 'Yakalama Tutanağı', ek: 'Yakalama Tutanağı', tur: ['taahhut', 'mevcutlu'] },
     { id: 'haklar', ad: 'Şüpheli ve Sanık Hakları Formu', ek: 'Şüpheli ve Sanık Hakları Formu', tur: ['taahhut', 'mevcutlu'] },
     { id: 'taahhut', ad: 'Taahhüt Belgesi', ek: 'Taahhüt Belgesi', tur: ['taahhut'] },
@@ -31,6 +32,8 @@
   D.sucustu = function (c) { return c.neden === 'sucustu'; };
   D.gozaltisiz = function (c) { return c.tur === 'mevcutlu' && D.sucustu(c) && !!(c.gozalti && c.gozalti.yok); };
   /* Kayıt türüne uyan belgeler (mağdur istem yazısı yalnız suçüstünde) */
+  /* Olay yerinde tespit ya da el konulan eşya yazıldıysa olay yeri / el koyma tutanağı hazırlanır */
+  D.elkoymaVar = function (c) { return D.sucustu(c) && !!c.elkoyma && !!(U.trim(c.elkoyma.esya) || U.trim(c.elkoyma.tespit)); };
   D.uygun = function (c) {
     return D.LIST.filter(function (d) { return d.tur.indexOf(c.tur) >= 0 && (!d.sucustu || D.sucustu(c)); });
   };
@@ -38,6 +41,7 @@
     if (c.tur !== 'mevcutlu') return D.DEFAULT_SET[c.tur];
     var set = U.clone(D.gozaltisiz(c) ? D.DEFAULT_SET.gozaltisiz : D.DEFAULT_SET.mevcutlu);
     if (D.sucustu(c) && c.magdur && U.trim(c.magdur.ad)) set.mdoktor = 1;
+    if (D.elkoymaVar(c)) set.elkoyma = 1;
     return set;
   };
   /* Bu kayda bağlı, beyanı yazılmış ifade tutanakları (üst yazının ek listesine girer) */
@@ -181,6 +185,9 @@
     x.yakAyri = !!(x.sucustu && o.olayZamani && o.yakalama && o.olayZamani !== o.yakalama);
     var md = c.magdur || {};
     x.magdurAd = U.trim(md.ad) ? U.safe(U.formatName(md.ad)) : '';
+    var ek = c.elkoyma || {};
+    x.elEsya = String(ek.esya || '').split(/\r?\n/).map(U.trim).filter(Boolean).map(U.safe);
+    x.elTespit = U.trim(U.safe(ek.tespit || '')).replace(/[.\s]+$/, '');
     x.sekil = o.sekil || 'Mukavemetsiz';
     x.savci = v(U.formatName(s.ad));
     x.savciYer = v(s.yer);
@@ -200,6 +207,7 @@
     x.cikis = g.cikis || '';
     x.haber = g.haber || x.giris;
     x.gozaltiSaat = x.giris && x.cikis ? U.diffHours(x.giris, x.cikis) : null;
+    x.elZ = (c.elkoyma && c.elkoyma.zaman) || x.yakalama;
     /* Birim */
     var b = st.birim;
     x.il = v(b.il); x.ilce = v(b.ilce);
@@ -246,7 +254,8 @@
       if (x.sonuc === 'A') return x.ad + ' isimli şahıs gözaltına alınsın, adli muayenesi yaptırılsın,\nİşlemleri tamamlandıktan sonra şahıs serbest bırakılsın,\nTamamlanan evraklar ikmalen gönderilsin.';
       return x.ad + ' isimli şahıs gözaltına alınsın, adli muayenesi yaptırılsın,\nŞahıs ' + sev;
     }
-    var m = x.magdurAd ? '\nMağdur ' + x.magdurAd + ' isimli şahsın adli muayenesi yaptırılıp ifadesi alınsın,' : '';
+    var m = (x.elEsya.length ? '\nOlay yerinde ele geçirilen delillere el konularak muhafaza altına alınsın,' : '') +
+      (x.magdurAd ? '\nMağdur ' + x.magdurAd + ' isimli şahsın adli muayenesi yaptırılıp ifadesi alınsın,' : '');
     if (x.sonuc === 'yok') return x.ad + ' isimli şüphelinin adli muayenesi yaptırılsın,' + m + '\nŞüphelinin ifadesi alınarak serbest bırakılsın,\nTahkikat evrakı ikmalen gönderilsin.';
     if (x.sonuc === 'A') return x.ad + ' isimli şüpheli gözaltına alınsın, adli muayenesi yaptırılsın,' + m + '\nŞüphelinin ifadesi alındıktan sonra serbest bırakılsın,\nTahkikat evrakı ikmalen gönderilsin.';
     return x.ad + ' isimli şüpheli gözaltına alınsın, adli muayenesi yaptırılsın,' + m + '\nŞüpheli ' + sev;
@@ -405,6 +414,37 @@
     return doc('ustyazi', b, { margins: m, resmi: true });
   };
 
+  /* Olay yeri tespit ve el koyma tutanağı (genel kalıp). Kolluk görevlisinin açık kimliği tutanağa yazılır (CMK 127/2). */
+  D.build.elkoyma = function (x) {
+    var m = { t: 2.0, r: 2.0, b: 2.0, l: 2.5 }, cw = W - 4.5, c = x.c, ek = c.elkoyma || {}, z = x.olayZ, gz = c.savci.gorusme || x.gorusme;
+    var emir = U.trim(c.savci.ad) ? x.savciYer + ' Cumhuriyet Savcısı ' + x.savci + ' (sözlü emir' + (gz ? ', ' + U.dt(gz) : '') + ')' : BOS;
+    var esya = x.elEsya.length;
+    var b = [].concat(SP(1), [P('**OLAY YERİ TESPİT VE EL KOYMA TUTANAĞI**', { align: 'center' })], SP(1), [
+      KV([
+        ['Olay Tarihi ve Saati', z ? U.dt(z) : BOS], ['Olay Yeri', x.yer], ['Suç', x.sucAd],
+        U.trim(c.emir.dosya) ? ['Soruşturma No', x.dosya] : null,
+        ['Şüpheli', x.ad + (U.trim(c.kisi.tc) ? ' (T.C.: ' + x.tc + ')' : '')],
+        x.magdurAd ? ['Mağdur', x.magdurAd] : null,
+        esya ? ['El Koyma Emri', emir] : null
+      ], 4.5, cw)
+    ], SP(1), [
+      P(x.ozet + (x.elTespit ? ' Olay yerinde yapılan incelemede; ' + x.elTespit + '.' : ''), { align: 'justify', indent: 1.25, line: 1.3, after: 4 })
+    ], esya ? [].concat([
+      P('Olay yerinde bulunan ve suçta kullanıldığı değerlendirilen aşağıda cinsi ve miktarı yazılı eşya, ' + x.savciYer + ' Cumhuriyet Savcısı ' + x.savci +
+        ' tarafından verilen sözlü emir üzerine 5271 sayılı CMK’nın 123 ve 127. maddeleri uyarınca delil olarak el konularak muhafaza altına alınmıştır:', { align: 'justify', indent: 1.25, line: 1.3, after: 4 })
+    ], LIST(x.elEsya, 'dash', { left: 1.6, align: 'left' }), [
+      P('El konulan eşya ambalajlanıp etiketlenerek muhafaza altına alınmış olup Cumhuriyet Başsavcılığına teslim edilmek üzere iş bu tutanak olay yerinde tarafımızdan tanzim edilerek' +
+        (U.trim(ek.hazirAd) ? ' hazır bulunanla birlikte' : '') + ' müştereken imza altına alınmıştır.', { align: 'justify', indent: 1.25, line: 1.3, before: 4 })
+    ]) : [
+      P('Olay yerinde el konulacak eşyaya rastlanmamış olup iş bu tutanak olay yerinde tarafımızdan tanzim edilerek' + (U.trim(ek.hazirAd) ? ' hazır bulunanla birlikte' : '') +
+        ' müştereken imza altına alınmıştır.', { align: 'justify', indent: 1.25, line: 1.3 })
+    ], [
+      P(x.elZ ? U.d(x.elZ) + ' Saat: ' + U.t(x.elZ) : BOS, { align: 'right', before: 6 })
+    ], SP(3), [
+      SIGN([[x.p1.ad, x.p1.rutbe, x.p1.sicil], [x.p2.ad, x.p2.rutbe, x.p2.sicil]].concat(U.trim(ek.hazirAd) ? [[U.safe(U.formatName(ek.hazirAd)), U.safe(ek.hazirSifat || 'Hazır Bulunan')]] : []), cw)
+    ]);
+    return doc('elkoyma', b, { margins: m });
+  };
   /* Mağdurun adli muayene istem yazısı: aynı kalıp, mağdurun kimliği ve seçilen maddeler */
   D.build.mdoktor = function (x) {
     var md = x.c.magdur || {};

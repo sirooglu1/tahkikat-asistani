@@ -288,6 +288,15 @@
       fsel('Hazır Bulunan (isteğe bağlı)', 'pers.p3', persOpts('— 2. imza ile aynı —')) +
       '</div><div style="margin-top:8px"><button class="linkbtn" data-act="addpers">+ Listeye yeni personel ekle</button></div>');
 
+    if (suc) {
+      html += card(++n, 'Olay Yeri ve El Koyma', '<div class="grid">' +
+        fta('Olay yerinde yapılan tespitler', 'elkoyma.tespit', { rows: 3, ph: 'Ör. kafenin önündeki kaldırımda kan lekeleri ve kırık cam parçaları bulunduğu, olay yerinin herkese açık olduğu, kafenin girişinde olay yerini gören güvenlik kamerası bulunduğu görülmüştür' }) +
+        fta('El konulan eşya / deliller (her satıra bir kalem)', 'elkoyma.esya', { rows: 3, ph: '1 Adet kırık bira şişesi (kan izli, naylon poşete konuldu)\n1 Adet kanlı peçete',
+          hint: 'Yazılınca “Olay Yeri Tespit ve El Koyma Tutanağı” hazırlanır ve savcı talimatına el koyma maddesi eklenir. Hâkim kararı olmadan yapılan el koyma 24 saat içinde hâkim onayına sunulur (CMK 127/3).' }) +
+        fdt('El koyma tarih ve saati', 'elkoyma.zaman', 'elz') + '<div></div>' +
+        fi('Hazır bulunan (isteğe bağlı)', 'elkoyma.hazirAd', { fmt: 'name', ph: 'Ör. işyeri sahibi Ahmet ÇELİK' }) + fi('Sıfatı', 'elkoyma.hazirSifat', { ph: 'İşyeri Sahibi' }) +
+        '</div>');
+    }
     if (tah) {
       html += card(++n, 'Taahhüt', '<div class="grid g3">' +
         fi('Taahhüt Süresi (gün)', 'taahhut.gun', { type: 'number', attrs: ' min="1" max="30"' }) +
@@ -351,6 +360,7 @@
     hint('gorusme', c.savci.gorusme ? '' : x.gorusme ? 'Boş bırakılırsa: <b>' + U.dt(x.gorusme, ' ') + '</b> (yakalama + 15 dk)' : 'Boş bırakılırsa yakalama + 15 dk');
     hint('serbest', c.taahhut.serbest ? '' : x.serbest ? 'Boş bırakılırsa: <b>' + U.dt(x.serbest, ' ') + '</b> (görüşme + 20 dk)' : 'Boş bırakılırsa görüşme + 20 dk');
     hint('giris', c.gozalti.giris ? '' : x.giris ? 'Boş bırakılırsa: <b>' + U.dt(x.giris, ' ') + '</b> (görüşme saati)' : '');
+    hint('elz', c.elkoyma && c.elkoyma.zaman ? '' : x.yakalama ? 'Boş bırakılırsa: <b>' + U.dt(x.yakalama, ' ') + '</b> (yakalama saati)' : '');
     hint('olayz', c.olay.olayZamani ? (x.yakAyri ? 'Metinlerde olay bu saatle, yakalama ayrıca kendi saatiyle yazılır.' : '') : 'Boş bırakılırsa yakalama saati kullanılır. İhbar/olay yakalamadan önceyse girin.');
     hint('cikis', x.gozaltiSaat != null ? 'Gözaltı süresi: <b>' + x.gozaltiSaat.toFixed(1).replace('.', ',') + ' saat</b>' : '');
     hint('haber', c.gozalti.haber ? '' : x.haber ? 'Boş bırakılırsa: <b>' + U.dt(x.haber, ' ') + '</b>' : '');
@@ -411,6 +421,10 @@
       if (!x.anlatim && c.olay.ozet == null) add('info', 'Olayın kısa anlatımını yazarsanız özet, yakalama tutanağı ve üst yazı olayı da anlatır.');
       if (U.trim(c.magdur.tc) && !U.tcValid(c.magdur.tc)) add('warn', 'Mağdurun T.C. Kimlik No’su geçersiz görünüyor.');
       if (c.olay.olayZamani && c.olay.yakalama && c.olay.olayZamani > c.olay.yakalama) add('warn', 'Olay / ihbar saati yakalama saatinden sonra görünüyor.');
+      var elSecili = D.selected(c).some(function (d) { return d.id === 'elkoyma'; });
+      if (elSecili && !U.trim(c.elkoyma.esya) && !U.trim(c.elkoyma.tespit)) add('warn', 'Olay Yeri Tespit ve El Koyma Tutanağı seçili ama tespit ya da el konulan eşya yazılmadı.');
+      if (elSecili && U.trim(c.elkoyma.esya) && x.elZ && x.gorusme && x.elZ < x.gorusme) add('warn', 'El koyma saati savcıyla görüşmeden önce görünüyor. Tutanak el koymanın savcının sözlü emri üzerine yapıldığını yazar; saatleri kontrol edin.');
+      if (elSecili && U.trim(c.elkoyma.esya)) add('info', 'El koyma: hâkim kararı olmadan yapılan el koyma 24 saat içinde hâkim onayına sunulur (CMK 127/3). Savcı görüşme tutanağındaki talimatta el koyma maddesi bulunsun; otomatik metinde kendiliğinden eklenir.');
       if (U.trim(c.magdur.ad) && !(c.magdur.doktor || []).length && !U.trim(c.magdur.doktorDiger)) add('warn', 'Mağdur istem yazısında muayene maddesi seçilmedi.');
     } else {
       if (!U.trim(c.emir.mahkeme) || !U.trim(c.emir.dosya)) add('warn', 'Yakalama emrini veren mahkeme / dosya no eksik.');
@@ -544,6 +558,7 @@
     saveCase(); refreshDerived(); refreshPreview();
     /* Mağdur adı ilk girildiğinde/silindiğinde mağdur istem yazısı listeye girer/çıkar */
     if (p === 'magdur.ad' && mOnce !== !!U.trim(v) && !cur.belgeler) { var dl = $('#doclist'); if (dl) dl.innerHTML = docListHtml(cur); }
+    if ((p === 'elkoyma.esya' || p === 'elkoyma.tespit') && !cur.belgeler) { var dl2 = $('#doclist'); if (dl2) dl2.innerHTML = docListHtml(cur); }
   }
   /* Aranan şahıs ↔ suçüstü geçişi: olaya bağlı otomatik metinler sıfırlanır, faaliyet uyumlu hale getirilir */
   function nedenAyarla(c, neden) {
@@ -1549,6 +1564,7 @@
       '<h2>2. Olayda şüpheli yakaladıysanız (suçüstü)</h2><ol><li>Soldan <b>Suçüstü Yakalama</b>’yı ya da Asistan’da <b>Olayda şüpheli yakaladım</b>’ı seçin. Asistan önce savcının talimatını sorar.</li>' +
       '<li>Şüphelinin kimliğini KPS metniyle doldurun. Suçu, olay yerini ve olayın kısa anlatımını yazın; birden fazla suçu virgülle ayırın (“Kasten Yaralama, Tehdit” → “Kasten Yaralama ve Tehdit suçlarından”). İhbar ya da olay yakalamadan önceyse <b>Olay / ihbar saati</b>ni girin: metinler olayı bu saatle, yakalamayı kendi saatiyle yazar.</li>' +
       '<li>Mağdurun kimliğini adıyla ya da <b>KPS metninden doldur</b> ile girin. Mağdur için adli muayene istem yazısı hazırlanır; mağdur ifadesinde doğum, nüfus ve adres bilgisi dahil kimlik bu kayıttan gelir.</li>' +
+      '<li><b>Olay Yeri ve El Koyma</b> bölümüne olay yerindeki tespitleri ve el konulan eşyayı (ör. kırık şişe) yazın: Olay Yeri Tespit ve El Koyma Tutanağı hazırlanır, savcı talimatına el koyma maddesi eklenir. Tutanakta görevlilerin sicili yazılır (CMK 127/2). Hâkim kararı olmadan yapılan el koyma 24 saat içinde hâkim onayına sunulur (CMK 127/3).</li>' +
       '<li>Önce 5N1K ile ilk bilgi notunu yazdıysanız notun sayfasındaki <b>… için suçüstü evrakı</b> düğmesine basın: olay saati, yer, suç, anlatım, şüpheli ve mağdur evraka aktarılır, yeniden yazılmaz.</li>' +
       '<li><b>Savcının talimatı</b> bölümünden sonucu seçin: savcılığa mevcutlu sevk, gözaltından serbest ya da gözaltına alınmadan serbest. Talimat, haber verme tutanağı, üst yazı ve bilgi notu buna göre yazılır. Gözaltı yoksa kayıt gözaltı takibine girmez, sevk tutanağı çıkmaz.</li>' +
       '<li>Metinler olay üzerinden yazılır: yakalama tutanağında “Yakalama Sebebi: Suçüstü (CMK m.90/1)”, haklar formunda “suçüstü yakalandınız” yazar; yakalama emri sorulmaz.</li></ol>' +
