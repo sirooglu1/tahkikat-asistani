@@ -296,6 +296,21 @@ body.printdoc .page { margin: 10px auto; }
 .sz-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--accent-2-soft); border-color: #c9d7e6; }
 .sz-banner span { flex: 1; min-width: 200px; }
 
+/* ===== Sabit Bilgiler ===== */
+.nav-btn.sabit { flex-direction: column; align-items: flex-start; gap: 0; font-weight: 600; }
+.nav-btn.sabit small { font-weight: 400; color: var(--muted); font-size: 11.5px; }
+.nav-btn.sabit.active small { color: inherit; opacity: .85; }
+/* Menü uzayınca düğmeler ezilmesin, menü kaysın; başlık + alt satır alt alta kalsın */
+.sidenav > * { flex-shrink: 0; }
+.nav-btn.primary, .nav-btn.asistan, .nav-btn.sabit { flex-wrap: nowrap; }
+.sb-kas { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.sabit .card > h3 { display: flex; align-items: center; gap: 8px; }
+.sb-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px 10px 16px; margin-top: 8px; box-shadow: 0 -4px 14px rgba(0, 0, 0, .07); }
+#sb-durum { color: var(--ok); font-weight: 600; font-size: 14px; }
+#sb-durum .sb-yaz { color: var(--muted); font-weight: 500; }
+#sb-durum .sb-saat { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.sb-bar .btn { min-width: 120px; }
+
 /* ===== Asistan ===== */
 .nav-btn.asistan { background: linear-gradient(135deg, #f3e9ff, #e6f0ff); color: #3b2a6b; font-weight: 600; flex-direction: column; align-items: flex-start; gap: 0; padding: 10px 12px; margin-bottom: 4px; border: 1px solid #d9cff3; }
 .nav-btn.asistan b { color: #6b4fd8; }
@@ -499,6 +514,9 @@ a.btn { text-decoration: none; color: inherit; display: inline-flex; align-items
   .modal-card .mbody { padding: 14px; }
   .modal-card .mfoot { flex-wrap: wrap; padding: 12px 14px; position: sticky; bottom: 0; background: #fff; }
   .modal-card .mfoot .btn { flex: 1 1 auto; }
+  /* Sabit Bilgiler */
+  .sb-bar { margin-left: -4px; margin-right: -4px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); border-radius: 12px 12px 0 0; }
+  .sb-kas .btn { width: 100%; }
   /* Asistan */
   .as-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
   .as-tile { padding: 12px; }

@@ -146,6 +146,13 @@
   function card(n, title, body, right) {
     return '<section class="card"><h3><span class="num" data-sec="' + n + '">' + n + '</span>' + title + (right ? '<span class="right">' + right + '</span>' : '') + '</h3><div class="body">' + body + '</div></section>';
   }
+  /* Kayıttaki imzalar sabit timden farklıysa "Timimi yaz", tim kayıtlı değilse Sabit Bilgiler’e yönlendirir */
+  function timDugmesi(pers, attr) {
+    if (!S.timVar()) return '<button class="linkbtn" ' + attr + '="sabit">Timimi bir kez kaydet (Sabit Bilgiler)</button>';
+    var t = S.timPers(), ayni = ['p1', 'p2', 'p3'].every(function (k) { return (pers[k] || '') === t[k]; });
+    return ayni ? '<span class="tag ok">Timiniz</span>' : '<button class="linkbtn" ' + attr + '="timyaz">Timimi yaz</button>';
+  }
+  App.timDugmesi = timDugmesi;
   function persOpts(empty) {
     return [['', empty || '— Seçiniz —']].concat(st().personel.map(function (p) { return [p.id, U.trim(p.ad + ' — ' + p.rutbe)]; }));
   }
@@ -286,7 +293,7 @@
       fsel('Düzenleyen (1. imza)', 'pers.p1', persOpts()) +
       fsel('2. İmza', 'pers.p2', persOpts()) +
       fsel('Hazır Bulunan (isteğe bağlı)', 'pers.p3', persOpts('— 2. imza ile aynı —')) +
-      '</div><div style="margin-top:8px"><button class="linkbtn" data-act="addpers">+ Listeye yeni personel ekle</button></div>');
+      '</div><div class="row" style="margin-top:8px;gap:6px 14px;flex-wrap:wrap"><span id="tim-dg">' + timDugmesi(c.pers, 'data-act') + '</span><button class="linkbtn" data-act="addpers">+ Listeye yeni personel ekle</button></div>');
 
     if (suc) {
       html += card(++n, 'Olay Yeri ve El Koyma', '<div class="grid">' +
@@ -411,7 +418,7 @@
   function validate(x) {
     var c = cur, out = [], b = st().birim;
     function add(l, m) { out.push([l, m]); }
-    if (!b.karakolUzun || !b.kaymakamlik || !st().komutan.ad) add('warn', 'Birim/komutan bilgileri eksik. “Birim ve Personel Ayarları” ekranından bir kez doldurun.');
+    if (!b.karakolUzun || !b.kaymakamlik || !st().komutan.ad) add('warn', 'Birim/komutan bilgileri eksik. “Sabit Bilgiler” sayfasından bir kez doldurun.');
     if (!c.kisi.tc) add('err', 'T.C. Kimlik No girilmedi.');
     else if (!U.tcValid(c.kisi.tc)) add('err', 'T.C. Kimlik No geçersiz görünüyor (kontrol hanesi tutmuyor).');
     if (!U.trim(c.kisi.ad)) add('err', 'Şahsın adı soyadı girilmedi.');
@@ -442,7 +449,7 @@
       if (dup.length) add('err', 'Bu yakalama emri (' + c.emir.dosya + ') için ' + U.d(dup[0].olay.yakalama) + ' tarihinde zaten taahhüt alınmış. CMK 94/3 her yakalama emri için yalnız bir kez uygulanabilir.');
       if (x.serbest && x.yakalama && x.serbest < x.yakalama) add('warn', 'Serbest bırakılma saati yakalama saatinden önce.');
       if (!U.trim(c.kisi.adres)) add('warn', 'Şahsın adresi girilmedi; taahhüt ve tebliğ belgelerinde adres zorunlu bilgidir.');
-      if (st().varsayilan.ipcYil !== yilNow()) add('warn', 'Taahhüt belgesindeki idari para cezası tutarı (' + (st().varsayilan.ipc || '-') + ') ' + yilNow() + ' yılı için doğrulanmadı. Ayarlar > Varsayılanlar bölümünden güncel tutarı girin ve “Bu yıl için doğruladım” düğmesine basın.');
+      if (st().varsayilan.ipcYil !== yilNow()) add('warn', 'Taahhüt belgesindeki idari para cezası tutarı (' + (st().varsayilan.ipc || '-') + ') ' + yilNow() + ' yılı için doğrulanmadı. Evrak Ayarları > Varsayılanlar bölümünden güncel tutarı girin ve “Bu yıl için doğruladım” düğmesine basın.');
     } else if (!x.gozaltisiz) {
       if (x.gozaltiSaat != null && x.gozaltiSaat > 24) add('warn', 'Gözaltı süresi 24 saati aşıyor (' + x.gozaltiSaat.toFixed(1).replace('.', ',') + ' sa). Uzatma emri/kararı gereklidir; Sevk tutanağında a/b satırlarını doldurun.');
       if (x.gozaltiSaat != null && x.gozaltiSaat < 0) add('warn', 'Gözaltından çıkış saati gözaltına alınmadan önce.');
@@ -559,6 +566,7 @@
     /* Mağdur adı ilk girildiğinde/silindiğinde mağdur istem yazısı listeye girer/çıkar */
     if (p === 'magdur.ad' && mOnce !== !!U.trim(v) && !cur.belgeler) { var dl = $('#doclist'); if (dl) dl.innerHTML = docListHtml(cur); }
     if ((p === 'elkoyma.esya' || p === 'elkoyma.tespit') && !cur.belgeler) { var dl2 = $('#doclist'); if (dl2) dl2.innerHTML = docListHtml(cur); }
+    if (/^pers\./.test(p)) { var tg = $('#tim-dg'); if (tg) tg.innerHTML = timDugmesi(cur.pers, 'data-act'); }
   }
   /* Aranan şahıs ↔ suçüstü geçişi: olaya bağlı otomatik metinler sıfırlanır, faaliyet uyumlu hale getirilir */
   function nedenAyarla(c, neden) {
@@ -662,6 +670,8 @@
       else if (a === 'ayniolay') newFromOlay(cur);
       else if (a === 'bilgi') openRecordBN(cur);
       else if (a === 'addpers') addPersonModal();
+      else if (a === 'timyaz') { cur.pers = S.timPers(); saveCase(); renderEditor(); App.toast('Timiniz yazıldı.', 'ok'); }
+      else if (a === 'sabit') go('sabit');
       else if (a === 'alldoktor') { showAllDoktor = !showAllDoktor; renderEditor(); }
       else if (a === 'copykisi') {
         var o = S.getCase(b.dataset.id); if (!o) return;
@@ -1070,7 +1080,7 @@
   /* ---------- 5N1K soru sihirbazı (olay bilgi notu) ---------- */
   var ADIMLAR = [
     { id: 'ne', kisa: 'Ne?', soru: 'Ne oldu?', aciklama: 'Olayın konusu bilgi notunun KONU satırına yazılır.' },
-    { id: 'nerede', kisa: 'Nerede?', soru: 'Olay nerede oldu?', aciklama: 'Mahalle, köy, mevki veya yol adını yazın. İl ve ilçe ayarlardan alınır, ek kendiliğinden eklenir.' },
+    { id: 'nerede', kisa: 'Nerede?', soru: 'Olay nerede oldu?', aciklama: 'Mahalle, köy, mevki veya yol adını yazın. İl ve ilçe Sabit Bilgiler’den alınır, ek kendiliğinden eklenir.' },
     { id: 'zaman', kisa: 'Ne zaman?', soru: 'Olay ne zaman oldu?', aciklama: 'Olayın meydana geldiği tarih ve saat.' },
     { id: 'kim', kisa: 'Kim?', soru: 'Olaya kimler karıştı, kim müdahale etti?', aciklama: 'Olaya müdahale eden birimi ve olaydaki kişileri sıfatlarıyla ekleyin. Bilmediğiniz bilgileri boş bırakın; adı yazılmayan kişi nota eklenmez.' },
     { id: 'nasil', kisa: 'Nasıl?', soru: 'Olay nasıl meydana geldi?', aciklama: 'Tarih, saat ve yer başa kendiliğinden yazılır; siz olayın nasıl gerçekleştiğini anlatın.' },
@@ -1291,7 +1301,7 @@
       main.innerHTML = '<div class="view"><h1>Kayıtlar</h1><p class="lead">Hazırlanan tüm evrak dosyaları. Satıra tıklayarak açın; evraklar her açılışta güncel bilgilerle yeniden üretilir.</p>' +
         '<div class="m-only m-new"><button class="btn primary" data-nav="yeni-taahhut">+ Taahhütle Serbest</button><button class="btn blue" data-nav="yeni-mevcutlu">+ Mevcutlu Sevk</button><button class="btn suc" data-nav="yeni-sucustu">+ Suçüstü</button></div>' +
         (anaEkrandanMi() && !S.data.cases.length && !S.data.notlar.length && !S.data.ifadeler.length ? '<div class="banner">Uygulamayı ana ekrandan açtınız. iPhone’da ana ekrandaki uygulamanın kayıtları Safari’dekinden ayrı tutulur. Safari’de kayıtlarınız varsa orada <b>Yedek ve Gizlilik → Yedek al</b>, sonra burada <button class="linkbtn" data-nav="guvenlik">Yedekten yükle</button>.</div>' : '') +
-        (!st().kurulumTamam ? '<div class="banner warn">İlk kullanım: önce <button class="linkbtn" data-nav="ayarlar">Birim ve Personel Ayarları</button> ekranını doldurun. Bu bilgiler bir kez girilir ve tüm evraklara kendiliğinden yazılır.</div>' : '') +
+        (!st().kurulumTamam ? '<div class="banner warn">İlk kullanım: önce <button class="linkbtn" data-nav="sabit">Sabit Bilgiler</button> sayfasını doldurun. Birim, komutan ve timiniz bir kez yazılır, tüm evraklara kendiliğinden gelir.</div>' : '') +
         backupBanner() +
         '<div class="stats"><div class="stat"><b>' + S.data.cases.length + '</b><span>Toplam kayıt</span></div><div class="stat"><b>' + bek + '</b><span>Müracaatı beklenen taahhüt</span></div><div class="stat"' + (gec ? ' style="border-color:#f3b8b3"' : '') + '><b style="color:' + (gec ? 'var(--err)' : 'inherit') + '">' + gec + '</b><span>Süresi geçen taahhüt</span></div></div>' +
         '<div class="toolbar"><input class="inp" id="q" placeholder="Ad, T.C., dosya no, suç ara…" value="' + esc(listFilter.q) + '"><div class="seg" id="turf"><button data-v="" class="' + (!listFilter.tur ? 'on' : '') + '">Tümü</button><button data-v="taahhut" class="' + (listFilter.tur === 'taahhut' ? 'on' : '') + '">Taahhüt</button><button data-v="mevcutlu" class="' + (listFilter.tur === 'mevcutlu' ? 'on' : '') + '">Mevcutlu</button><button data-v="sucustu" class="' + (listFilter.tur === 'sucustu' ? 'on' : '') + '">Suçüstü</button></div><span style="flex:1"></span><button class="btn" id="csv" title="Listelenen kayıtları Excel’de açılabilen dosya olarak bu bilgisayara kaydeder">Excel’e aktar</button></div>' +
@@ -1346,6 +1356,7 @@
     },
 
     ayarlar: function () { renderSettings(); },
+    sabit: function () { renderSabit(); },
     guvenlik: function () { renderSecurity(); },
     yardim: function () { renderHelp(); }
   };
@@ -1365,32 +1376,118 @@
   }
   function scard(title, body) { return '<section class="card"><h3>' + title + '</h3><div class="body">' + body + '</div></section>'; }
 
-  function renderSettings() {
-    var s = st();
-    var html = '<div class="view"><h1>Birim ve Personel Ayarları</h1><p class="lead">Bu bilgiler bir kez girilir; tüm tutanak ve yazılara kendiliğinden yazılır. Değişiklikler anında kaydedilir.</p>' +
-      (!s.kurulumTamam ? '<div class="banner"><b>Hoş geldiniz.</b> Başlamadan önce birim, komutan ve personel bilgilerini girin. Örnek değerler kutuların içinde soluk olarak görünür. Bitirince sayfanın altındaki <b>Kurulumu tamamla</b> düğmesine basın.</div>' : '');
-    html += scard('Birim Bilgileri', '<div class="grid">' +
-      sfi('İl', 'birim.il', { ph: 'ANTALYA' }) + sfi('İlçe', 'birim.ilce', { ph: 'Kemer', fmt: 'title' }) +
-      sfi('Kaymakamlık (başlık)', 'birim.kaymakamlik', { ph: 'KEMER KAYMAKAMLIĞI' }) + sfi('Birim Tam Adı (başlık)', 'birim.karakolUzun', { ph: 'Yeşilköy Jandarma Karakol Komutanlığı' }) +
-      sfi('Birim Kısa Adı (sayı satırı)', 'birim.karakolKisa', { ph: 'Yeşilköy J.Krk.K.lığı.' }) + sfi('Birim İmza Satırı', 'birim.karakolImza', { ph: 'Yeşilköy J.Krk.K.' }) +
+  /* ---------- Sabit Bilgiler: birim, komutan, tim, ifade (bir kez yazılır) ---------- */
+  var KAS_MERKEZ = {
+    'birim.il': 'ANTALYA', 'birim.ilce': 'Kaş', 'birim.kaymakamlik': 'KAŞ KAYMAKAMLIĞI',
+    'birim.karakolUzun': 'Kaş Merkez Jandarma Karakol Komutanlığı', 'birim.karakolKisa': 'Kaş Merkez J.Krk.K.lığı.', 'birim.karakolImza': 'Kaş Merkez J.Krk.K.',
+    'varsayilan.savcilikYeri': 'Kaş', 'varsayilan.hastane': 'Kaş Devlet Hastanesi'
+  };
+  function kasMerkezMi() { return /kaş merkez/i.test(U.low(st().birim.karakolUzun || '')); }
+  function persSecenek(bos) { return [['', bos || '— Seçilmedi —']].concat(st().personel.map(function (p) { return [p.id, U.trim(p.ad + (p.rutbe ? ' — ' + p.rutbe : ''))]; })); }
+  function sabitDurum(yaz) {
+    var el = $('#sb-durum'); if (!el) return;
+    el.innerHTML = yaz ? '<span class="sb-yaz">Kaydediliyor…</span>' : '✓ Kaydedildi <span class="sb-saat">' + U.t(U.toLocal(new Date())) + '</span>';
+  }
+  function renderSabit() {
+    var s = st(), tm = S.timPers();
+    var html = '<div class="view sabit"><h1>Sabit Bilgiler</h1><p class="lead">Birim, komutan, timiniz ve ifade bilgileri burada bir kez yazılır. Yeni yakalama evrakına, tahkikat dosyasına, ifade tutanağına ve bilgi notuna kendiliğinden gelir; her seferinde seçmeniz gerekmez.</p>' +
+      (!s.kurulumTamam ? '<div class="banner"><b>Hoş geldiniz.</b> Başlamadan önce birim, komutan ve tim bilgilerini girin. Örnek değerler kutuların içinde soluk olarak görünür. Bitirince en alttaki <b>Kaydet ve başla</b> düğmesine basın.</div>' : '') +
+      (!kasMerkezMi() ? '<div class="banner sb-kas"><div><b>Kaş Merkez Jandarma Karakol Komutanlığı</b><br><span class="hint">İl, ilçe, kaymakamlık, birim adları, savcılık yeri ve hastane tek dokunuşla yazılır.</span></div><button class="btn primary" id="sb-kas">Kaş Merkez bilgilerini yaz</button></div>' : '');
+    html += scard('<span class="num">1</span> Birimim', '<div class="grid">' +
+      sfi('İl', 'birim.il', { ph: 'ANTALYA' }) + sfi('İlçe', 'birim.ilce', { ph: 'Kaş', fmt: 'title' }) +
+      sfi('Kaymakamlık (başlık)', 'birim.kaymakamlik', { ph: 'KAŞ KAYMAKAMLIĞI' }) + sfi('Birim Tam Adı (başlık)', 'birim.karakolUzun', { ph: 'Kaş Merkez Jandarma Karakol Komutanlığı' }) +
+      sfi('Birim Kısa Adı (sayı satırı)', 'birim.karakolKisa', { ph: 'Kaş Merkez J.Krk.K.lığı.' }) + sfi('Birim İmza Satırı', 'birim.karakolImza', { ph: 'Kaş Merkez J.Krk.K.' }) +
       sfi('Sayı (EBYS kodu)', 'birim.sayi', { ph: '12345678-270.99-', hint: 'Sayının sonundaki evrak numarası EBYS’de verileceği için boş bırakılır.' }) + ssel('Gizlilik Derecesi', 'birim.gizlilik', [['HİZMETE ÖZEL', 'HİZMETE ÖZEL'], ['', '(Yok)'], ['GİZLİ', 'GİZLİ']]) +
-      sfi('Adres (alt bilgi)', 'birim.adres', { ph: 'Yeşilköy Mahallesi … No:7', cls: 'full' }) + sfi('Telefon', 'birim.telefon', { ph: '0242 000 00 00' }) + sfi('E-Posta / İnternet Adresi', 'birim.eposta') +
+      sfi('Adres (alt bilgi)', 'birim.adres', { ph: 'Mahalle, cadde, No', cls: 'full' }) + sfi('Telefon', 'birim.telefon', { ph: '0242 000 00 00' }) + sfi('E-Posta / İnternet Adresi', 'birim.eposta') +
+      sfi('Savcılık Yeri (ilçe)', 'varsayilan.savcilikYeri', { ph: 'Kaş', fmt: 'title', hint: 'Muhatap “KAŞ CUMHURİYET BAŞSAVCILIĞINA” ve müracaat yeri buradan üretilir.' }) +
+      sfi('Adli Muayene Yapılan Hastane', 'varsayilan.hastane', { ph: 'Kaş Devlet Hastanesi' }) +
       '</div>');
-    html += scard('Komutan ve Yazıyı Hazırlayan', '<div class="grid">' +
+    html += scard('<span class="num">2</span> Komutan ve Yazıyı Hazırlayan', '<div class="grid">' +
       sfi('Karakol Komutanı Adı Soyadı', 'komutan.ad', { ph: 'Hasan ÇELİK', fmt: 'name' }) + sfi('Komutan Rütbesi', 'komutan.rutbe', { ph: 'J.Asb.Kd.Üçvş.' }) +
       sfi('Hazırlayan Adı Soyadı (alt bilgi)', 'hazirlayan.ad', { ph: 'Murat ŞAHİN', fmt: 'name' }) + sfi('Hazırlayan Unvanı', 'hazirlayan.unvan', { ph: 'J.Asb.Kd.Çvş.' }) +
       sfi('Hazırlayan Telefonu', 'hazirlayan.telefon') + '</div>');
-    html += scard('Personel Listesi', '<p class="hint" style="margin-top:0">Tutanaklarda imza bloğuna yazılacak personel. Rütbeyi evraklarda görünmesini istediğiniz biçimde yazın (ör. J.Asb.Kd.Çvş.).</p>' +
+    html += scard('<span class="num">3</span> Timim', '<p class="hint" style="margin-top:0">Önce timdeki personeli listeye ekleyin, sonra kimin hangi imzayı atacağını seçin. Rütbeyi evrakta görünmesini istediğiniz biçimde yazın.</p>' +
       '<table class="ptable"><thead><tr><th>Adı Soyadı</th><th>Rütbesi</th><th>Sicili</th><th></th></tr></thead><tbody id="pt">' +
       s.personel.map(function (p, i) { return '<tr><td data-l="Adı Soyadı"><input data-pp="' + i + '.ad" data-fmt="name" value="' + esc(p.ad) + '"></td><td data-l="Rütbesi"><input data-pp="' + i + '.rutbe" value="' + esc(p.rutbe) + '"></td><td data-l="Sicili"><input data-pp="' + i + '.sicil" value="' + esc(p.sicil) + '"></td><td class="c-del"><button class="btn sm danger" data-pdel="' + i + '">Sil</button></td></tr>'; }).join('') +
-      '</tbody></table><div style="margin-top:8px"><button class="btn sm" id="padd">+ Personel ekle</button></div>' +
-      '<div class="grid" style="margin-top:12px">' + ssel('Varsayılan düzenleyen (yeni kayıtlarda 1. imza)', 'varsayilan.duzenleyen', [['', '— Yok —']].concat(s.personel.map(function (p) { return [p.id, p.ad]; }))) + '</div>');
-    html += scard('Cumhuriyet Savcıları', '<p class="hint" style="margin-top:0">Görüştüğünüz savcılar kendiliğinden listeye eklenir; buradan düzeltebilir veya silebilirsiniz.</p><table class="ptable"><thead><tr><th>Adı Soyadı</th><th>Savcılık Yeri</th><th></th></tr></thead><tbody>' +
+      '</tbody></table>' + (!s.personel.length ? '<p class="hint">Henüz personel yok.</p>' : '') + '<div style="margin-top:8px"><button class="btn sm" id="padd">+ Personel ekle</button></div>' +
+      '<div class="grid g3 sb-tim" style="margin-top:14px">' +
+      ssel('1. imza (düzenleyen)', 'tim.p1', persSecenek()) + ssel('2. imza', 'tim.p2', persSecenek()) + ssel('Hazır bulunan', 'tim.p3', persSecenek('— 2. imza ile aynı —')) + '</div>' +
+      '<p class="hint">Yeni kayıtlarda imzalar buradan gelir. Bir kayıtta değiştirirseniz yalnız o kayıt değişir; eski bir kayda timi yazmak için kayıttaki <b>Timimi yaz</b> düğmesini kullanın.</p>');
+    html += scard('<span class="num">4</span> İfade Tutanakları', '<div class="grid">' +
+      ssel('İfadeyi alan', 'ifade.alan', persSecenek('— 1. imza (timden) —')) + sfi('Görevi', 'ifade.gorev', { ph: 'Karakol Komutan Yrd.' }) +
+      ssel('Hazır bulunan', 'ifade.hazir', persSecenek('— 2. imza (timden) —')) + sfi('Görevi', 'ifade.hgorev', { ph: 'Devriye Personeli' }) +
+      sfi('İfadenin alındığı yer', 'ifade.yer', { ph: s.birim.karakolUzun || 'Kaş Merkez Jandarma Karakol Komutanlığı', cls: 'full', hint: 'Boş bırakılırsa birim tam adı yazılır.' }) + '</div>');
+    html += scard('<span class="num">5</span> Cumhuriyet Savcıları', '<p class="hint" style="margin-top:0">Görüştüğünüz savcılar kendiliğinden listeye eklenir; buradan düzeltebilir veya silebilirsiniz.</p><table class="ptable"><thead><tr><th>Adı Soyadı</th><th>Savcılık Yeri</th><th></th></tr></thead><tbody>' +
       s.savcilar.map(function (p, i) { return '<tr><td data-l="Adı Soyadı"><input data-sv="' + i + '.ad" data-fmt="name" value="' + esc(p.ad) + '"></td><td data-l="Savcılık Yeri"><input data-sv="' + i + '.yer" value="' + esc(p.yer) + '"></td><td class="c-del"><button class="btn sm danger" data-sdel="' + i + '">Sil</button></td></tr>'; }).join('') +
       '</tbody></table><div style="margin-top:8px"><button class="btn sm" id="sadd">+ Savcı ekle</button></div>');
+    html += scard('Başka cihaza taşı', '<p class="hint" style="margin-top:0">Safari, ana ekrandaki uygulama ve bilgisayar bilgileri ayrı ayrı saklar. Burada bir kez dışa aktarıp diğerinde içe aktarın; oradaki kayıtlarınıza dokunulmaz.</p>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="sb-disa">Sabit bilgileri dışa aktar</button><label class="btn"><input type="file" id="sb-ice" accept=".json,application/json" hidden>İçe aktar</label></div>');
+    html += '<div class="sb-bar"><span id="sb-durum">✓ Kaydedildi</span><button class="btn primary" id="sb-kaydet">' + (!s.kurulumTamam ? 'Kaydet ve başla' : 'Kaydet') + '</button></div></div>';
+    main.innerHTML = html;
+    var v = main.querySelector('.view');
+    ayarOlaylari(v, renderSabit);
+    v.addEventListener('change', function (e) {
+      var t = e.target;
+      /* 1. imza ile eski "varsayılan düzenleyen" aynı tutulur */
+      if (t.dataset.s === 'tim.p1') { s.varsayilan.duzenleyen = t.value; saveSettings(); }
+      if (t.id === 'sb-ice') ayarDosyasi(t.files[0]);
+      if (t.dataset.pp) $$('.sabit select[data-s^="tim."], .sabit select[data-s^="ifade."]').forEach(function (se) {
+        Array.prototype.forEach.call(se.options, function (o) { var p = o.value && S.person(o.value); if (p) o.textContent = U.trim(p.ad + (p.rutbe ? ' — ' + p.rutbe : '')); });
+      });
+    });
+    v.addEventListener('click', function (e) {
+      var t = e.target.closest('button'); if (!t) return;
+      if (t.id === 'sb-kas') {
+        var degis = Object.keys(KAS_MERKEZ).filter(function (k) { var o = U.trim(String(U.get(s, k) || '')); return o && o !== KAS_MERKEZ[k]; });
+        var yaz = function () {
+          Object.keys(KAS_MERKEZ).forEach(function (k) { U.set(s, k, KAS_MERKEZ[k]); });
+          S.save(); renderSabit(); App.toast('Kaş Merkez bilgileri yazıldı. Sayı (EBYS kodu), adres, telefon ve komutanı siz ekleyin.', 'ok');
+        };
+        if (!degis.length) yaz();
+        else confirmBox('Kaş Merkez bilgileri', '<p>Şu alanlar değişecek:</p><ul>' + degis.map(function (k) { return '<li>' + esc(U.get(s, k)) + ' → <b>' + esc(KAS_MERKEZ[k]) + '</b></li>'; }).join('') + '</ul>', 'Yaz').then(function (ok) { if (ok) yaz(); });
+      } else if (t.id === 'sb-kaydet') {
+        Promise.resolve(S.save()).then(function () {
+          sabitDurum();
+          if (!s.kurulumTamam) { kurulumBitir(); return; }
+          App.toast('Sabit bilgiler kaydedildi. Yeni evraklara kendiliğinden gelecek.', 'ok');
+        });
+      } else if (t.id === 'sb-disa') {
+        download(JSON.stringify({ yedek: 1, yalnizAyar: 1, tarih: U.now(), settings: st(), cases: [] }), 'tahkikat-sabit-bilgiler-' + U.toDateStr(new Date()) + '.json', 'application/json');
+        App.toast('Sabit bilgiler dışa aktarıldı (kişisel kayıt içermez).', 'ok');
+      }
+    });
+  }
+  function kurulumBitir() {
+    var s = st(), miss = [];
+    if (!s.birim.karakolUzun) miss.push('Birim tam adı');
+    if (!s.birim.kaymakamlik) miss.push('Kaymakamlık');
+    if (!s.komutan.ad) miss.push('Komutan');
+    if (!s.personel.length) miss.push('En az bir personel');
+    var finish = function () { s.kurulumTamam = true; S.save(); App.toast('Kaydedildi. Bilgiler artık her evraka kendiliğinden yazılır.', 'ok'); go('kayitlar'); };
+    if (miss.length) confirmBox('Eksik bilgiler', '<p>Şu bilgiler boş: <b>' + esc(miss.join(', ')) + '</b>. Evraklarda noktalı boşluk olarak görünecek. Yine de devam edilsin mi?</p>', 'Devam et').then(function (ok) { if (ok) finish(); });
+    else finish();
+  }
+  /* Yalnız ayar içeren dosya: kayıtlara dokunmadan sabit bilgileri ve ayarları yükler */
+  function ayarDosyasi(file) {
+    if (!file) return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var obj; try { obj = JSON.parse(fr.result); } catch (e) { App.toast('Dosya okunamadı.', 'err'); return; }
+      if (obj.enc || !obj.settings) { App.toast('Bu dosya bir sabit bilgiler dosyası değil. Tam yedek için Yedek ve Gizlilik ekranını kullanın.', 'err'); return; }
+      var ys = obj.settings, b = ys.birim || {};
+      confirmBox('Sabit bilgileri içe aktar', '<p><b>' + esc(b.karakolUzun || 'Birim adı yok') + '</b>, ' + (ys.personel || []).length + ' personel.</p><p class="hint">Bu cihazdaki sabit bilgiler ve ayarlar dosyadakiyle değişir. Kayıtlarınız, ifadeler ve bilgi notları olduğu gibi kalır.</p>', 'İçe aktar').then(function (ok) {
+        if (!ok) return;
+        S.ayarYukle(ys).then(function () { App.toast('Sabit bilgiler yüklendi.', 'ok'); go('sabit'); }).catch(function (err) { App.toast(err.message, 'err'); });
+      });
+    };
+    fr.readAsText(file);
+  }
+
+  /* ---------- Evrak Ayarları ---------- */
+  function renderSettings() {
+    var s = st();
+    var html = '<div class="view"><h1>Evrak Ayarları</h1><p class="lead">Taahhüt süresi, mesai, idari para cezası, yazı boyutu, logolar, tatiller ve kanun metinleri. Değişiklikler anında kaydedilir. Birim, komutan, tim ve ifade bilgileri <button class="linkbtn" data-nav="sabit">Sabit Bilgiler</button> sayfasındadır.</p>';
     html += scard('Varsayılanlar', '<div class="grid">' +
-      sfi('Savcılık Yeri (ilçe)', 'varsayilan.savcilikYeri', { ph: 'Kemer', fmt: 'title', hint: 'Muhatap “KEMER CUMHURİYET BAŞSAVCILIĞINA” ve müracaat yeri buradan üretilir.' }) +
-      sfi('Adli Muayene Yapılan Hastane', 'varsayilan.hastane', { ph: 'Kemer Devlet Hastanesi' }) +
       sfi('Taahhüt Süresi (gün)', 'varsayilan.taahhutGun', { type: 'number' }) + ssel('Gün Türü', 'varsayilan.gunTuru', [['is', 'İş günü'], ['takvim', 'Takvim günü']]) +
       sfi('Mesai Başlangıcı', 'varsayilan.mesaiBas', { type: 'time' }) + sfi('Mesai Bitişi', 'varsayilan.mesaiBit', { type: 'time' }) +
       sfi('Güncel İdari Para Cezası Tutarı', 'varsayilan.ipc', { ph: '3.035,00 TL', hint: 'CMK 94/3’teki tutar her yıl yeniden değerleme oranında güncellenir. Taahhüt belgesindeki ihtar satırına yazılır; yılbaşında kontrol edin.' }) +
@@ -1413,9 +1510,21 @@
       sfi('Şüpheli ve Sanık Hakları (her satır bir madde)', 'metinler.haklar', { ta: 1, rows: 8, cls: 'full' }) +
       sfi('Taahhüt Belgesi Alt Notu', 'metinler.taahhutNot', { ta: 1, rows: 2, cls: 'full' }) +
       '</div><button class="btn sm" id="txtreset">Metinleri varsayılana döndür</button>');
-    html += '<div class="row" style="gap:8px">' + (!s.kurulumTamam ? '<button class="btn primary" id="kurulum">Kurulumu tamamla ve ilk evrakı hazırla</button>' : '') + '</div></div>';
+    html += '</div>';
     main.innerHTML = html;
-    var v = main.querySelector('.view');
+    ayarOlaylari(main.querySelector('.view'), renderSettings);
+  }
+
+  /* Ayar sayfalarının ortak alan olayları (anında kaydeder) */
+  function ayarOlaylari(v, yeniden) {
+    var s = st(), dz = null;
+    /* Sabit Bilgiler’deki durum satırı: yazarken "Kaydediliyor…", kayıt bitince saatiyle "Kaydedildi" */
+    function durum(e) {
+      var t = e.target; if (!t.dataset || !(t.dataset.s || t.dataset.pp || t.dataset.sv)) return;
+      sabitDurum(true); clearTimeout(dz);
+      dz = setTimeout(function () { Promise.resolve(S.save()).then(function () { sabitDurum(); }); }, 700);
+    }
+    v.addEventListener('input', durum); v.addEventListener('change', durum);
     v.addEventListener('input', function (e) {
       var t = e.target;
       if (t.dataset.s) {
@@ -1441,7 +1550,7 @@
         var fr = new FileReader();
         fr.onload = function () {
           var img = new Image();
-          img.onload = function () { s.logolar[t.dataset.logo] = { data: fr.result, w: img.naturalWidth, h: img.naturalHeight }; S.save(); renderSettings(); App.toast('Logo güncellendi.', 'ok'); };
+          img.onload = function () { s.logolar[t.dataset.logo] = { data: fr.result, w: img.naturalWidth, h: img.naturalHeight }; S.save(); yeniden(); App.toast('Logo güncellendi.', 'ok'); };
           img.src = fr.result;
         };
         fr.readAsDataURL(f);
@@ -1454,27 +1563,19 @@
     });
     v.addEventListener('click', function (e) {
       var t = e.target;
-      if (t.id === 'padd') { addPersonModal(renderSettings); }
-      else if (t.dataset.pdel != null) { s.personel.splice(+t.dataset.pdel, 1); S.save(); renderSettings(); }
-      else if (t.id === 'ipcok') { s.varsayilan.ipcYil = yilNow(); S.save(); renderSettings(); App.toast('İdari para cezası tutarı ' + yilNow() + ' yılı için doğrulandı olarak işaretlendi.', 'ok'); }
-      else if (t.id === 'sadd') { s.savcilar.push({ id: U.uid(), ad: '', yer: s.varsayilan.savcilikYeri || '' }); S.save(); renderSettings(); }
-      else if (t.dataset.sdel != null) { s.savcilar.splice(+t.dataset.sdel, 1); S.save(); renderSettings(); }
-      else if (t.dataset.logoreset) { s.logolar[t.dataset.logoreset] = null; S.save(); renderSettings(); }
+      if (t.id === 'padd') { addPersonModal(yeniden); }
+      else if (t.dataset.pdel != null) { s.personel.splice(+t.dataset.pdel, 1); S.save(); yeniden(); }
+      else if (t.id === 'ipcok') { s.varsayilan.ipcYil = yilNow(); S.save(); yeniden(); App.toast('İdari para cezası tutarı ' + yilNow() + ' yılı için doğrulandı olarak işaretlendi.', 'ok'); }
+      else if (t.id === 'sadd') { s.savcilar.push({ id: U.uid(), ad: '', yer: s.varsayilan.savcilikYeri || '' }); S.save(); yeniden(); }
+      else if (t.dataset.sdel != null) { s.savcilar.splice(+t.dataset.sdel, 1); S.save(); yeniden(); }
+      else if (t.dataset.logoreset) { s.logolar[t.dataset.logoreset] = null; S.save(); yeniden(); }
       else if (t.id === 'txtreset') {
-        confirmBox('Metinleri sıfırla', '<p>Kanun metni, hak listesi ve alt not varsayılan hâline döndürülecek.</p>', 'Sıfırla').then(function (ok) { if (ok) { s.metinler = U.clone(S.DEFAULT_TEXTS); S.save(); renderSettings(); } });
+        confirmBox('Metinleri sıfırla', '<p>Kanun metni, hak listesi ve alt not varsayılan hâline döndürülecek.</p>', 'Sıfırla').then(function (ok) { if (ok) { s.metinler = U.clone(S.DEFAULT_TEXTS); S.save(); yeniden(); } });
       }
-      else if (t.id === 'kurulum') {
-        var miss = [];
-        if (!s.birim.karakolUzun) miss.push('Birim tam adı');
-        if (!s.birim.kaymakamlik) miss.push('Kaymakamlık');
-        if (!s.komutan.ad) miss.push('Komutan');
-        if (!s.personel.length) miss.push('En az bir personel');
-        var finish = function () { s.kurulumTamam = true; S.save(); go('yeni-taahhut'); };
-        if (miss.length) confirmBox('Eksik bilgiler', '<p>Şu bilgiler boş: <b>' + esc(miss.join(', ')) + '</b>. Evraklarda noktalı boşluk olarak görünecek. Yine de devam edilsin mi?</p>', 'Devam et').then(function (ok) { if (ok) finish(); });
-        else finish();
-      }
+      else if (t.id === 'kurulum') kurulumBitir();
     });
   }
+
 
   /* ---------- Yedek ve gizlilik ---------- */
   function renderSecurity() {
@@ -1499,7 +1600,7 @@
       ssel('Şu süreden eski kayıtları otomatik sil', 'guvenlik.otoSilGun', [[0, 'Kapalı'], [30, '30 gün'], [60, '60 gün'], [90, '90 gün'], [180, '180 gün'], [365, '1 yıl']], { num: 1, hint: 'Son güncellemesi bu süreden eski kayıtlar uygulama her açıldığında silinir. Ayarlar ve personel listesi silinmez.' }) +
       '<div class="f"><label>&nbsp;</label><button class="btn" id="purge">Şimdi uygula</button></div></div>');
     html += scard('Yedekleme', '<p style="margin-top:0" class="hint">Bilgisayar değişikliği veya tarayıcı temizliğinde veri kaybını önlemek için yedek alın. Yedeği yalnızca kurumun izin verdiği bir ortamda (ör. şifreli taşınabilir bellek) saklayın.</p>' +
-      '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="bk">Yedek al (' + (enc ? 'şifreli' : 'şifresiz') + ')</button><label class="btn"><input type="file" id="rs" accept=".json,application/json" hidden>Yedekten yükle</label><button class="btn" id="bkset">Yalnız ayarları dışa aktar</button></div>');
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="bk">Yedek al (' + (enc ? 'şifreli' : 'şifresiz') + ')</button><label class="btn"><input type="file" id="rs" accept=".json,application/json" hidden>Yedekten yükle</label><button class="btn" id="bkset">Yalnız sabit bilgileri ve ayarları dışa aktar</button></div>');
     html += scard('Tüm verileri sil', '<p style="margin-top:0">Bu bilgisayardaki tüm kayıtlar ve ayarlar kalıcı olarak silinir.</p><button class="btn danger" id="wipe">Tüm verileri sil…</button>');
     html += '</div>';
     main.innerHTML = html;
@@ -1534,7 +1635,7 @@
             var b = ev.target.closest('[data-x]'); if (!b) return;
             if (b.dataset.x === '1') {
               if (U.up($('#wtxt', el).value.trim()) !== 'SİL') { App.toast('Onay metni hatalı.', 'err'); return; }
-              S.wipe(); closeModal(); App.toast('Tüm veriler silindi.'); go('ayarlar');
+              S.wipe(); closeModal(); App.toast('Tüm veriler silindi.'); go('sabit');
             } else closeModal();
           });
         });
@@ -1546,6 +1647,8 @@
     var fr = new FileReader();
     fr.onload = function () {
       var obj; try { obj = JSON.parse(fr.result); } catch (e) { App.toast('Dosya okunamadı.', 'err'); return; }
+      /* Yalnız ayar dosyası kayıt içermez: "Değiştir" ile yüklenirse kayıtlar silinirdi; kayıtlara dokunmadan yüklenir */
+      if (obj.yalnizAyar && !obj.enc) { ayarDosyasi(file); return; }
       modal('<h2>Yedekten yükle</h2><div class="mbody">' + (obj.enc ? '<div class="f"><label>Yedeğin PIN’i</label><input type="password" id="rpin"></div>' : '<p>' + (obj.yalnizAyar ? 'Bu dosya yalnız ayarları içeriyor.' : (obj.cases || []).length + ' kayıt' + ((obj.notlar || []).length ? ' ve ' + obj.notlar.length + ' bilgi notu' : '') + ' içeren yedek.') + '</p>') +
         '<p class="hint">“Birleştir”: mevcut kayıtlar korunur, yedekteki yeni kayıtlar eklenir. “Değiştir”: mevcut tüm veri yedektekiyle değiştirilir.</p></div>' +
         '<div class="mfoot"><button class="btn" data-x="0">Vazgeç</button><button class="btn" data-x="merge">Birleştir</button><button class="btn danger" data-x="replace">Değiştir</button></div>', function (el) {
@@ -1564,7 +1667,7 @@
 
   function renderHelp() {
     main.innerHTML = '<div class="view help"><h1>Kullanım Kılavuzu</h1><p class="lead">Bir olayda ya da yakalamada yapılacaklar, en az adımla.</p>' +
-      '<h2>1. İlk kurulum (bir kez)</h2><p><b>Birim ve Personel Ayarları</b> ekranında karakol, kaymakamlık, komutan, sayı kodu ve personel listesini girin. Bu bilgiler her evraka kendiliğinden yazılır.</p>' +
+      '<h2>1. İlk kurulum (bir kez)</h2><p><b>Sabit Bilgiler</b> sayfasında birim (Kaş Merkez için tek düğme var), komutan, sayı kodu, personel listesi ve <b>timinizi</b> (1. imza, 2. imza, hazır bulunan) girip <b>Kaydet</b>’e basın. Yeni yakalama evrakı, tahkikat dosyası, ifade ve bilgi notu bu bilgilerle açılır; bir kayıtta imzayı değiştirirseniz yalnız o kayıt değişir. Bilgileri ana ekrandaki uygulamaya veya bilgisayara taşımak için aynı sayfadaki <b>dışa aktar / içe aktar</b> düğmelerini kullanın.</p>' +
       '<h2>2. Olayda şüpheli yakaladıysanız (suçüstü)</h2><ol><li>Soldan <b>Suçüstü Yakalama</b>’yı ya da Asistan’da <b>Olayda şüpheli yakaladım</b>’ı seçin. Asistan önce savcının talimatını sorar.</li>' +
       '<li>Şüphelinin kimliğini KPS metniyle doldurun. Suçu, olay yerini ve olayın kısa anlatımını yazın; birden fazla suçu virgülle ayırın (“Kasten Yaralama, Tehdit” → “Kasten Yaralama ve Tehdit suçlarından”). İhbar ya da olay yakalamadan önceyse <b>Olay / ihbar saati</b>ni girin: metinler olayı bu saatle, yakalamayı kendi saatiyle yazar.</li>' +
       '<li>Mağdurun kimliğini adıyla ya da <b>KPS metninden doldur</b> ile girin. Mağdur için adli muayene istem yazısı hazırlanır; mağdur ifadesinde doğum, nüfus ve adres bilgisi dahil kimlik bu kayıttan gelir.</li>' +
@@ -1591,9 +1694,9 @@
       '<h2>9. Bilgi notu</h2><p>Kayıt ekranındaki veya Kayıtlar listesindeki <b>Bilgi notu</b> düğmesi, kayıttaki bilgilerden WhatsApp’a gönderilecek bilgi notunu hazırlar. <b>Kısa</b> ve <b>Detaylı</b> kalıp arasında geçiş yapabilir, yakalama emrinin amacını ve yakalayan birimi (ör. “Kalkan J.Krk.K.lığı ve 15/27 JASAT”) değiştirebilirsiniz. Eksik bilgiler uyarı olarak görünür ve metinde “…” olarak kalır. <b>Kopyala</b> ile kopyalayıp WhatsApp’a yapıştırın; telefonda <b>Paylaş</b> ile doğrudan gönderebilirsiniz.</p>' +
       '<p>Kaza, kavga, yangın gibi başka olaylar için menüdeki <b>Bilgi Notları</b> ekranından <b>+ Yeni olay bilgi notu</b>’na basın. Uygulama 5N1K kuralına göre sırayla sorar: <b>Ne</b> oldu, <b>Nerede</b>, <b>Ne zaman</b>, <b>Kim</b> (müdahale eden birim ve olaydaki kişiler, sıfatlarıyla), <b>Nasıl</b>, <b>Neden</b> ve hangi işlemlerin yapıldığı. Cevaplar yazdıkça alttaki önizlemede bilgi notu kalıbında görünür; <b>Bilgi notunu hazırla</b> ile not oluşur. Kişileri UYAP/KPS metninden doldurabilirsiniz. Hazırlanan metni elle düzeltebilir, <b>Cevapları düzenle</b> ile sorulara geri dönebilirsiniz. Notlar kaydedilir ve yedeğe dahildir.</p>' +
       '<h2>10. Excel’e aktarma ve yedek</h2><p>Kayıtlar ekranındaki <b>Excel’e aktar</b> düğmesi listelenen kayıtları (arama ve tür filtresine göre) Excel’de açılan bir dosyaya yazar; aylık çizelge vb. için kullanabilirsiniz. Dosya kişisel veri içerir, işiniz bitince silin. 14 günden uzun süre yedek alınmazsa Kayıtlar ekranında hatırlatma çıkar.</p>' +
-      '<h2>Yıllık kontroller</h2><ul><li>Yılbaşında güncel idari para cezası tutarını Ayarlar’a girin; girilmezse taahhüt evrakında uyarı görünür.</li><li>Yeni yılın dinî bayram tarihlerini Resmî Tatiller listesine ekleyin; eksikse uyarı görünür.</li></ul>' +
+      '<h2>Yıllık kontroller</h2><ul><li>Yılbaşında güncel idari para cezası tutarını Evrak Ayarları’na girin; girilmezse taahhüt evrakında uyarı görünür.</li><li>Yeni yılın dinî bayram tarihlerini Resmî Tatiller listesine ekleyin; eksikse uyarı görünür.</li></ul>' +
       '<h2>Kısayollar</h2><p><kbd>Ctrl</kbd>+<kbd>P</kbd> düzenleyicide tüm evrakı yazdırır. <kbd>Esc</kbd> açık pencereyi kapatır.</p>' +
-      '<h2>Önemli</h2><p>Uygulama yardımcı araçtır; üretilen evrakın mevzuata ve birim talimatlarına uygunluğunu imzalamadan önce kontrol ediniz. Kanun metni, hak listesi ve idari para cezası tutarı Ayarlar ekranından güncellenebilir.</p></div>';
+      '<h2>Önemli</h2><p>Uygulama yardımcı araçtır; üretilen evrakın mevzuata ve birim talimatlarına uygunluğunu imzalamadan önce kontrol ediniz. Kanun metni, hak listesi ve idari para cezası tutarı Evrak Ayarları ekranından güncellenebilir.</p></div>';
   }
 
   /* ---------- Kilit ve başlatma ---------- */
@@ -1614,7 +1717,7 @@
     var n = S.purgeOld();
     if (n) App.toast(n + ' eski kayıt otomatik silme ayarı gereği silindi.');
     setupIdle();
-    go(!st().kurulumTamam ? 'ayarlar' : st().varsayilan.acilis === 'asistan' ? 'asistan' : 'kayitlar');
+    go(!st().kurulumTamam ? 'sabit' : st().varsayilan.acilis === 'asistan' ? 'asistan' : 'kayitlar');
     var tl = takipList().filter(function (r) { return r.c.taahhut.takip === 'bekliyor' && r.kalan != null && r.kalan <= 0; });
     var gecen = tl.filter(function (r) { return r.kalan < 0; }).length, bugun = tl.length - gecen;
     if (tl.length) App.toast((gecen ? gecen + ' taahhüdün süresi geçti' : '') + (gecen && bugun ? ', ' : '') + (bugun ? bugun + ' taahhüdün son günü bugün' : '') + '. Taahhüt Takibi ekranından kontrol edin.', 'err');

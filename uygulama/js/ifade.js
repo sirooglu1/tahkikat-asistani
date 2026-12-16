@@ -55,7 +55,7 @@
       yer: v.yer || st.birim.karakolUzun || '',
       kisi: I.bosKisi(), av: { var: false, ad: '', baro: 'Antalya', sicil: '', beyan: '' }, beyan: { giris: true, dedi: true, metin: '' }
     };
-    var pa = v.alan && S.person(v.alan), ph = v.hazir && S.person(v.hazir);
+    var tm = S.timPers(), pa = S.person(v.alan || tm.p1), ph = S.person(v.hazir || tm.p2);
     if (pa) { f.alan.ad = pa.ad; f.alan.rutbe = pa.rutbe; }
     if (ph) { f.hazir.ad = ph.ad; f.hazir.rutbe = ph.rutbe; }
     return f;
@@ -475,10 +475,14 @@
       $('#if-avk').hidden = !t.av;
       degisti(true);
     }
+    /* Sabit Bilgiler’de yazılı olanı değiştirmez; bu ifade açıldığında boş olan alanları öğrenir (ilk kullanım) */
+    var ogren = {};
+    ['alan', 'gorev', 'yer', 'hazir', 'hgorev'].forEach(function (k) { if (!U.trim((st.ifade || {})[k] || '')) ogren[k] = 1; });
     function hatirla() {
       var v = st.ifade, p = function (ad) { var x = st.personel.filter(function (q) { return U.low(q.ad) === U.low(ad); })[0]; return x ? x.id : ''; };
-      v.alan = p(f.alan.ad); v.gorev = f.alan.gorev; v.yer = f.yer; v.hazir = p(f.hazir.ad); v.hgorev = f.hazir.gorev;
-      A.saveSettings();
+      var yeni = { alan: p(f.alan.ad), gorev: f.alan.gorev, yer: f.yer, hazir: p(f.hazir.ad), hgorev: f.hazir.gorev }, dg = false;
+      Object.keys(ogren).forEach(function (k) { if (v[k] !== yeni[k]) { v[k] = yeni[k]; dg = true; } });
+      if (dg) A.saveSettings();
     }
     onizle(); sorular();
 

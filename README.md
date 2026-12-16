@@ -15,7 +15,7 @@ Yakalanan şahıslar için evrak hazırlama uygulaması. Tek veri girişiyle ü�
 **Bilgisayardan açmak için:** `uygulama\index.html` dosyasına çift tıklayın. Microsoft Edge veya Google Chrome ile açılması önerilir.
 
 - Kurulum, internet bağlantısı ya da sunucu gerekmez.
-- İlk açılışta **Birim ve Personel Ayarları** ekranını bir kez doldurun.
+- İlk açılışta **Sabit Bilgiler** sayfasını bir kez doldurun (birim, komutan, personel, tim, ifade bilgileri) ve **Kaydet**’e basın; yeni evraklar bu bilgilerle açılır. Taahhüt süresi, tatiller, logolar ve kanun metinleri **Evrak Ayarları**’ndadır.
 - Kayıtlar, açıldığı tarayıcının yerel deposunda tutulur. Edge ile girilen kayıtlar Chrome'da görünmez; hep aynı tarayıcıyı kullanın.
 - Kullanım adımları uygulamanın içindeki **Kullanım Kılavuzu** ekranındadır.
 

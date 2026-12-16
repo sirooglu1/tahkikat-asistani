@@ -390,6 +390,7 @@
         '<section class="card"><h3><span class="num">6</span>Yapılacaklar</h3><div class="body" id="ds-isler">' + isHtml() + '</div></section>' +
         '<section class="card"><h3><span class="num">7</span>Personel ve ekler</h3><div class="body"><div class="grid g3">' +
         sel('Düzenleyen (1. imza)', 'pers.p1', persOpt()) + sel('2. imza', 'pers.p2', persOpt()) + sel('Hazır bulunan', 'pers.p3', persOpt('— 2. imza ile aynı —')) + '</div>' +
+        '<div class="row" style="margin:4px 0 10px" id="ds-tim">' + A.timDugmesi(d.pers, 'data-dsk') + '</div>' +
         f('Dışarıdan eklenecekler (“Belge adı|sayfa”)', 'ekler', { ta: 1, rows: 2, hint: 'Evrak, ifadeler ve kişilerin delilleri ek listesine kendiliğinden girer.' }) + '</div></section>' +
         '<section class="card"><h3><span class="num">8</span>Çıktı</h3><div class="body"><p id="ds-evrak" class="hint" style="margin-top:0">' + evrakOzet() + '</p>' +
         '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-dsk="yazdir">Tümünü yazdır</button><button type="button" class="btn" data-dsk="word">Evrakı Word indir</button><button type="button" class="btn" data-dsk="onizle">Önizle</button></div>' +
@@ -475,6 +476,7 @@
       var is = $('#ds-isler'); if (is) is.innerHTML = isHtml();
       var ta = $('#ds-talimat'); if (ta && d.talimat == null && document.activeElement !== ta) ta.value = talimat(d);
       var ev = $('#ds-evrak'); if (ev) ev.innerHTML = evrakOzet();
+      var tm = $('#ds-tim'); if (tm) tm.innerHTML = A.timDugmesi(d.pers, 'data-dsk');
       $$('.ds-kisi').forEach(function (s) { var k = d.kisiler[+s.dataset.ki]; if (k) s.querySelector('.ds-ad').textContent = U.formatName(k.ad) || 'Yeni ' + U.low(ROL[k.rol].ad); });
       $$('.ds-tl-m').forEach(function (m, i) { var t = liste_t(d)[i]; if (t) m.textContent = DS.talimatYaz(d, t); });
     }
@@ -532,6 +534,8 @@
         else if (a === 'ifade') ifadeAc(k);
         else if (a === 'toto') { d.talimat = null; degisti(true); }
         else if (a === 'havuz') havuzAc();
+        else if (a === 'timyaz') { d.pers = S.timPers(); degisti(true); A.toast('Timiniz yazıldı.', 'ok'); }
+        else if (a === 'sabit') { DS.flush(); App().go('sabit'); }
         else if (a === 'tsil') { var ts = liste_t(d)[i], hs = havuzBul(ts.h); liste_t(d).splice(i, 1); if (hs && hs.olay && !liste_t(d).some(function (t) { return t.h === hs.id; })) d.olayIs[hs.olay] = false; degisti(true); if (ts.k) A.toast('Talimat silindi. Kişinin kartındaki evrak seçimleri değişmedi; gerekirse kartta kaldırın.'); }
         else if (a === 'tyuk') { var L2 = liste_t(d), t2 = L2.splice(i, 1)[0]; L2.splice(i - 1, 0, t2); degisti(true); }
         else if (a === 'yazdir') { DS.flush(); A.printHtml(DS.evrak(d).map(function (x) { return T.Html.pages([x.doc], st()); }).join('') + DS.ifadeler(d).map(function (fx) { return T.Ifade.sayfa(fx, false); }).join('')); }

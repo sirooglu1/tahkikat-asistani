@@ -56,6 +56,8 @@
       komutan: { ad: '', rutbe: '' },
       hazirlayan: { ad: '', unvan: '', telefon: '' },
       personel: [],                 /* {id, ad, rutbe, sicil} */
+      /* Sabit tim: yeni kayıt ve dosyalarda imzalar buradan gelir (personel id) */
+      tim: { p1: '', p2: '', p3: '' },
       savcilar: [],                 /* {id, ad, yer} */
       varsayilan: {
         taahhutGun: 5, gunTuru: 'is',
@@ -95,6 +97,8 @@
 
   /* Eski sürüm ayarlarını günceller: 2027 bayram tarihleri Diyanet takvimiyle doğrulandı */
   function migrate(st) {
+    /* Tim eklenmeden önceki sürüm: varsayılan düzenleyen 1. imza olur */
+    if (st.tim && !st.tim.p1 && !st.tim.p2 && st.varsayilan && st.varsayilan.duzenleyen) st.tim.p1 = st.varsayilan.duzenleyen;
     if (typeof st.tatiller === 'string' && st.tatiller.indexOf('(tahmini)') >= 0) {
       st.tatiller = st.tatiller.replace('# 2027 tarihleri tahminîdir, resmî takvim yayımlanınca düzeltiniz:', '# 2027 (Diyanet takvimi)')
         .replace(/^(2027-0[35]-\d\d [^\n]*?) \(tahmini\)$/gm, '$1');
@@ -252,16 +256,16 @@
       /* Suçüstünde olay yeri tespitleri ve el konulan eşya */
       elkoyma: { tespit: '', esya: '', zaman: '', hazirAd: '', hazirSifat: '' },
       savci: { ad: '', yer: v.savcilikYeri || st.birim.ilce || '', gorusme: '', talimat: null },
-      pers: { p1: v.duzenleyen || '', p2: '', p3: '' },
+      pers: S.timPers(),
       taahhut: { gun: v.taahhutGun, gunTuru: v.gunTuru, yer: '', serbest: '', takip: 'bekliyor', not: '' },
       gozalti: { giris: '', cikis: '', sekil: 'B', yok: false, sekilDiger: '', yakinAd: '', yakinlik: '', yakinTel: '', haber: '', esya: '', rapor: '', raporNo: '', doktor: ['6', '10'], doktorDiger: '' },
       ust: { muhatap: null, alt: '', konu: null, metin: null, tarih: '', ekler: v.ekler || '' },
       belgeler: null, nusha: {}
     };
-    /* Son 18 saat içindeki son kayıttan personel ve savcıyı devral (aynı nöbet) */
+    /* Son 18 saat içindeki son kayıttan savcıyı (aynı nöbet) devral; tim kayıtlı değilse personeli de */
     var last = S.data.cases.slice().sort(function (a, b) { return (b.olusturma || '').localeCompare(a.olusturma || ''); })[0];
     if (last && U.diffHours(last.olusturma, U.now()) < 18) {
-      c.pers = U.clone(last.pers);
+      if (!S.timVar()) c.pers = U.clone(last.pers);
       c.savci.ad = last.savci.ad; c.savci.yer = last.savci.yer;
     }
     return c;
@@ -303,11 +307,11 @@
       kisiler: [],
       olayIs: { gorgu: false, kamera: false, arastirma: false, elkoyma: false, tespit: '', esya: '', zaman: '', hazirAd: '', hazirSifat: '', yapildi: {} },
       talimat: null, talimatlar: [], yapildi: {},
-      pers: { p1: v.duzenleyen || '', p2: '', p3: '' },
+      pers: S.timPers(),
       ekler: v.ekler ? String(v.ekler).split(/\r?\n/).filter(function (l) { return !/^\s*uyap/i.test(l); }).join('\n') : ''
     };
     var last = S.data.cases.concat(S.data.dosyalar || []).sort(function (a, b) { return (b.olusturma || '').localeCompare(a.olusturma || ''); })[0];
-    if (last && U.diffHours(last.olusturma, U.now()) < 18) { d.pers = U.clone(last.pers); if (last.savci) { d.savci.ad = last.savci.ad; d.savci.yer = last.savci.yer || d.savci.yer; } }
+    if (last && U.diffHours(last.olusturma, U.now()) < 18) { if (!S.timVar()) d.pers = U.clone(last.pers); if (last.savci) { d.savci.ad = last.savci.ad; d.savci.yer = last.savci.yer || d.savci.yer; } }
     return d;
   };
   S.yeniKisi = function (rol) {
@@ -345,6 +349,19 @@
     return S.save();
   };
   S.sil = function (k, id) { S.data[k] = S.data[k].filter(function (n) { return n.id !== id; }); return S.save(); };
+  /* Sabit tim: listede olmayan (silinmiş) personel boş sayılır */
+  S.timPers = function () {
+    var st = S.data.settings, t = st.tim || {}, var_ = function (id) { return id && S.person(id) ? id : ''; };
+    return { p1: var_(t.p1) || var_(st.varsayilan.duzenleyen), p2: var_(t.p2), p3: var_(t.p3) };
+  };
+  S.timVar = function () { var t = S.timPers(); return !!(t.p1 || t.p2); };
+  /* Yalnız ayarları (sabit bilgiler dahil) değiştirir; kayıtlara dokunmaz */
+  S.ayarYukle = function (settings) {
+    if (!settings || typeof settings !== 'object' || !settings.birim) return Promise.reject(new Error('Bu dosyada ayar yok.'));
+    S.data.settings = merge(S.defaultSettings(), settings);
+    migrate(S.data.settings);
+    return S.save();
+  };
   S.person = function (id) {
     return S.data.settings.personel.filter(function (p) { return p.id === id; })[0] || null;
   };

@@ -106,8 +106,8 @@
     var eksik = [];
     function gerek(deger, ad) { if (!dolu(deger)) eksik.push(ad); return ya(deger); }
 
-    var il = baslik(gerek(st.birim.il, 'il (Ayarlar)'));
-    var ilce = baslik(gerek(st.birim.ilce, 'ilçe (Ayarlar)'));
+    var il = baslik(gerek(st.birim.il, 'il (Sabit Bilgiler)'));
+    var ilce = baslik(gerek(st.birim.ilce, 'ilçe (Sabit Bilgiler)'));
     var yer = dolu(o.yer) ? BN.bulunma(temiz(o.yer)) : (eksik.push('yakalama yeri'), EKSIK);
     var birim = gerek(noktasiz(temiz(ayar.birim)), 'yakalayan birim');
     var tarih = o.yakalama ? U.d(o.yakalama) : (eksik.push('yakalama tarihi'), EKSIK);
@@ -325,7 +325,7 @@
     if (!temiz(cv.yer)) eksik.push('Nerede?');
     if (!cv.tarih) eksik.push('Ne zaman?');
     if (!U.trim(cv.nasil)) eksik.push('Nasıl?');
-    if (!dolu(st.birim.il) || !dolu(st.birim.ilce)) eksik.push('il/ilçe (Birim Ayarları)');
+    if (!dolu(st.birim.il) || !dolu(st.birim.ilce)) eksik.push('il/ilçe (Sabit Bilgiler)');
     (cv.kisiler || []).forEach(function (p, i) {
       var bos = !temiz(p.ad);
       if (bos && (temiz(p.tc) || temiz(p.yas) || temiz(p.dyeri) || temiz(p.ek))) eksik.push('Kim? (' + (i + 1) + '. kişinin adı yazılmamış, nota eklenmedi)');
