@@ -788,6 +788,12 @@
   function saveNot(n) { pendingNot = n; clearTimeout(notTimer); notTimer = setTimeout(flushNot, 500); }
   window.addEventListener('pagehide', flushNot);
 
+  /* Sorulara başlanmış ama "Bilgi notunu hazırla" denmemiş not */
+  function yarimNot(n) { return !!n.cevap && n.uretilen == null && !U.trim(n.metin); }
+  /* Notun açıklaması: yarım notta cevaplardan anlık üretilir */
+  function notMetni(n) { return yarimNot(n) ? BN.besN(n.cevap).metin : n.metin; }
+  function notTam(n) { return BN.serbest({ konu: n.konu, kalip: n.kalip, metin: notMetni(n) }); }
+
   function viewBilgiNotlari() {
     var notlar = S.data.notlar.slice().sort(function (a, b) { return (b.tarih || b.olusturma || '').localeCompare(a.tarih || a.olusturma || ''); });
     var kayitlar = S.data.cases.slice().sort(function (a, b) { return (b.olay.yakalama || b.olusturma || '').localeCompare(a.olay.yakalama || a.olusturma || ''); }).slice(0, 30);
@@ -795,8 +801,8 @@
       '<div class="row" style="gap:8px;margin-bottom:20px"><button class="btn primary" data-bnyeni>+ Yeni olay bilgi notu</button></div>' +
       '<h2 class="bn-h">Olay bilgi notları</h2>' +
       (notlar.length ? '<div class="bn-list">' + notlar.map(function (n) {
-        var ilk = U.trim(String(n.metin || '').split(/\r?\n/).filter(function (s) { return U.trim(s); })[0] || '');
-        return '<div class="bn-item" data-not="' + n.id + '"><div class="bn-main"><b>' + esc(n.konu || '(Konusuz not)') + '</b>' +
+        var ilk = U.trim(String(notMetni(n) || '').split(/\r?\n/).filter(function (s) { return U.trim(s); })[0] || '').replace(/\*/g, '');
+        return '<div class="bn-item" data-not="' + n.id + '"><div class="bn-main"><b>' + esc(n.konu || '(Konusuz not)') + '</b>' + (yarimNot(n) ? ' <span class="tag edit">Sorular yarım</span>' : '') +
           '<div class="hint">' + esc([n.tarih ? U.dt(n.tarih, ' ') : U.d(n.olusturma), n.yer].filter(Boolean).join(' · ')) + '</div>' +
           (ilk ? '<div class="bn-snip">' + esc(ilk) + '</div>' : '') + '</div>' +
           '<div class="acts"><button class="btn sm" data-ncopy="' + n.id + '">Kopyala</button><button class="btn sm danger" data-ndel="' + n.id + '">Sil</button></div></div>';
@@ -811,7 +817,7 @@
     main.querySelector('.view').addEventListener('click', function (e) {
       var t;
       if (e.target.closest('[data-bnyeni]')) { go('bilgi-sihirbaz'); return; }
-      if ((t = e.target.closest('[data-ncopy]'))) { var n = S.getNot(t.dataset.ncopy); if (n) copyText(BN.serbest(n)); return; }
+      if ((t = e.target.closest('[data-ncopy]'))) { var n = S.getNot(t.dataset.ncopy); if (n) copyText(notTam(n)); return; }
       if ((t = e.target.closest('[data-ndel]'))) {
         var nd = S.getNot(t.dataset.ndel); if (!nd) return;
         confirmBox('Bilgi notunu sil', '<p><b>' + esc(nd.konu || 'Bu not') + '</b> kalıcı olarak silinecek. Bu işlem geri alınamaz.</p>', 'Sil', true).then(function (ok) {
@@ -821,7 +827,7 @@
       }
       if ((t = e.target.closest('[data-bncopy]'))) { var cc = S.getCase(t.dataset.bncopy); if (cc) copyText(BN.kayit(cc).metin); return; }
       if ((t = e.target.closest('[data-bnc]'))) { openRecordBN(S.getCase(t.dataset.bnc)); return; }
-      if ((t = e.target.closest('[data-not]'))) go('bilgi-notu', t.dataset.not);
+      if ((t = e.target.closest('[data-not]'))) { var nn = S.getNot(t.dataset.not); go(nn && yarimNot(nn) ? 'bilgi-sihirbaz' : 'bilgi-notu', t.dataset.not); }
     });
   }
 
@@ -831,7 +837,8 @@
     main.innerHTML = '<div class="view"><div class="bn-top"><button class="btn sm" data-nav="bilgi-notlari">← Bilgi Notları</button><span class="meta" id="bn-meta">' +
       (kayitli ? 'Kayıtlı · ' + U.dt(n.guncelleme) : 'Yazmaya başlayınca kendiliğinden kaydedilir') + '</span></div>' +
       '<h1>Olay Bilgi Notu</h1><p class="lead">Olayı yazın; bilgi notu başlıkları ve girintiler kendiliğinden eklenir.</p>' +
-      '<div class="banner sz-banner"><span>' + (n.cevap ? 'Bu not 5N1K sorularıyla hazırlandı.' : 'Sorulara cevap vererek hazırlamak ister misiniz? Ne, Nerede, Ne zaman, Kim, Nasıl, Neden.') + '</span><button type="button" class="btn sm blue" id="n-5n1k">' + (n.cevap ? 'Cevapları düzenle' : '5N1K sorularıyla hazırla') + '</button></div>' +
+      '<div class="banner sz-banner"><span>' + (!n.cevap ? 'Sorulara cevap vererek hazırlamak ister misiniz? Ne, Nerede, Ne zaman, Kim, Nasıl, Neden.' : n.uretilen == null ? 'Bu notun 5N1K soruları yarım kaldı.' : n.metin !== n.uretilen ? 'Bu not 5N1K sorularıyla hazırlandı, sonra elle düzeltildi.' : 'Bu not 5N1K sorularıyla hazırlandı.') +
+      '</span><button type="button" class="btn sm blue" id="n-5n1k">' + (!n.cevap ? '5N1K sorularıyla hazırla' : n.uretilen == null ? 'Sorulara devam et' : 'Cevapları düzenle') + '</button></div>' +
       '<div class="bn-grid"><div><div class="card"><div class="body">' +
       '<div class="f"><label>Konu</label><input id="n-konu" list="bn-konular" value="' + esc(n.konu) + '" placeholder="Ör. Yaralamalı Trafik Kazası"><datalist id="bn-konular">' +
       BN.KONULAR.map(function (k) { return '<option value="' + esc(k) + '">'; }).join('') + '</datalist></div>' +
@@ -846,14 +853,16 @@
       '<div class="row" style="gap:8px;margin-top:18px"><button class="btn danger" id="n-sil">' + (kayitli ? 'Notu sil' : 'Vazgeç') + '</button></div></div>';
     var root = main.querySelector('.view');
     function dolu() { return !!(U.trim(n.konu) || U.trim(n.metin) || n.tarih || U.trim(n.yer)); }
-    function ciz() { $('#n-wa').innerHTML = BN.html(BN.serbest(n)); }
+    function ciz() { $('#n-wa').innerHTML = BN.html(notTam(n)); }
     function degisti() { ciz(); if (dolu()) { saveNot(n); $('#n-sil').textContent = 'Notu sil'; } }
     ciz();
-    $('#n-konu').addEventListener('input', function (e) { n.konu = e.target.value; degisti(); });
-    $('#n-tarih').addEventListener('input', function (e) { n.tarih = e.target.value; degisti(); });
-    $('#n-yer').addEventListener('input', function (e) { n.yer = e.target.value; degisti(); });
+    /* Konu, tarih ve yer 5N1K cevaplarıyla eşit tutulur; "Cevapları düzenle" eski değeri getirmesin */
+    function esle(k, v) { n[k] = v; if (n.cevap) n.cevap[k] = v; degisti(); }
+    $('#n-konu').addEventListener('input', function (e) { esle('konu', e.target.value); });
+    $('#n-tarih').addEventListener('input', function (e) { esle('tarih', e.target.value); });
+    $('#n-yer').addEventListener('input', function (e) { esle('yer', e.target.value); });
     $('#n-metin').addEventListener('input', function (e) { n.metin = e.target.value; degisti(); });
-    $('#n-simdi').addEventListener('click', function () { n.tarih = U.toLocal(new Date()); $('#n-tarih').value = n.tarih; degisti(); });
+    $('#n-simdi').addEventListener('click', function () { var t = U.toLocal(new Date()); $('#n-tarih').value = t; esle('tarih', t); });
     $('#n-giris').addEventListener('click', function () {
       var g = BN.giris(n.tarih, n.yer), ta = $('#n-metin');
       if (U.trim(ta.value).indexOf(U.trim(g)) === 0) { ta.focus(); return; }
@@ -865,9 +874,9 @@
       n.kalip = b.dataset.v; st().varsayilan.bnKalip = n.kalip; S.save();
       $$('#n-kalip button').forEach(function (x) { x.classList.toggle('on', x === b); }); degisti();
     });
-    $('#n-copy').addEventListener('click', function () { flushNot(); copyText(BN.serbest(n)); });
+    $('#n-copy').addEventListener('click', function () { flushNot(); copyText(notTam(n)); });
     $('#n-5n1k').addEventListener('click', function () { var kayitli2 = !!S.getNot(n.id) || !!pendingNot; flushNot(); go('bilgi-sihirbaz', kayitli2 ? n.id : null); });
-    if (canShare) $('#n-share').addEventListener('click', function () { flushNot(); shareText(BN.serbest(n)); });
+    if (canShare) $('#n-share').addEventListener('click', function () { flushNot(); shareText(notTam(n)); });
     $('#n-sil').addEventListener('click', function () {
       if (!S.getNot(n.id) && !pendingNot) { go('bilgi-notlari'); return; }
       confirmBox('Bilgi notunu sil', '<p><b>' + esc(n.konu || 'Bu not') + '</b> kalıcı olarak silinecek. Bu işlem geri alınamaz.</p>', 'Sil', true).then(function (ok) {
@@ -884,9 +893,9 @@
     { id: 'ne', kisa: 'Ne?', soru: 'Ne oldu?', aciklama: 'Olayın konusu bilgi notunun KONU satırına yazılır.' },
     { id: 'nerede', kisa: 'Nerede?', soru: 'Olay nerede oldu?', aciklama: 'Mahalle, köy, mevki veya yol adını yazın. İl ve ilçe ayarlardan alınır, ek kendiliğinden eklenir.' },
     { id: 'zaman', kisa: 'Ne zaman?', soru: 'Olay ne zaman oldu?', aciklama: 'Olayın meydana geldiği tarih ve saat.' },
-    { id: 'kim', kisa: 'Kim?', soru: 'Olaya kimler karıştı?', aciklama: 'Olaya müdahale eden birimi ve olaydaki kişileri sıfatlarıyla ekleyin. Bilmediğiniz bilgileri boş bırakın.' },
+    { id: 'kim', kisa: 'Kim?', soru: 'Olaya kimler karıştı, kim müdahale etti?', aciklama: 'Olaya müdahale eden birimi ve olaydaki kişileri sıfatlarıyla ekleyin. Bilmediğiniz bilgileri boş bırakın; adı yazılmayan kişi nota eklenmez.' },
     { id: 'nasil', kisa: 'Nasıl?', soru: 'Olay nasıl meydana geldi?', aciklama: 'Tarih, saat ve yer başa kendiliğinden yazılır; siz olayın nasıl gerçekleştiğini anlatın.' },
-    { id: 'neden', kisa: 'Neden?', soru: 'Olay neden meydana geldi?', aciklama: 'Cümle şöyle kurulur: “Olayın ___ nedeniyle meydana geldiği değerlendirilmektedir.”' },
+    { id: 'neden', kisa: 'Neden?', soru: 'Olay neden meydana geldi?', aciklama: 'Kısaca nedeni yazın; cümle şöyle kurulur: “Olayın ___ nedeniyle meydana geldiği değerlendirilmektedir.” Tam bir cümle yazarsanız olduğu gibi eklenir.' },
     { id: 'sonuc', kisa: 'Sonuç', soru: 'Hangi işlemler yapıldı?', aciklama: 'İşaretlediğiniz işlemler bilgi notunun son paragrafına yazılır.' }
   ];
   function viewSihirbaz(arg) {
@@ -902,12 +911,37 @@
     function onizle() {
       var r = BN.besN(cv), el = $('#sz-wa'); if (!el) return;
       el.innerHTML = BN.html(BN.serbest({ konu: cv.konu, kalip: n.kalip, metin: r.metin }));
+      adimlariGuncelle();
+      var ek = $('#sz-eksik'); if (ek) ek.innerHTML = eksikBandi();
+      var il = $('#sz-ileri'); if (il) il.hidden = !ileriTarih();
     }
     function fld(label, inner, hint) { return '<div class="f"><label>' + label + '</label>' + inner + (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>'; }
+    /* Adım cevaplandı mı (adım çubuğunda yeşil görünür) */
+    function cevapli(i) {
+      var a = ADIMLAR[i].id, is = cv.islem;
+      if (a === 'ne') return !!U.trim(cv.konu);
+      if (a === 'nerede') return !!U.trim(cv.yer);
+      if (a === 'zaman') return !!cv.tarih;
+      if (a === 'kim') return cv.kisiler.some(function (p) { return U.trim(p.ad); });
+      if (a === 'nasil') return !!U.trim(cv.nasil);
+      if (a === 'neden') return !!(U.trim(cv.neden) || cv.nedenYok);
+      return !!(is.saglik || is.oyi || is.gozalti || is.savci || is.devam || U.trim(cv.diger));
+    }
+    function adimlariGuncelle() { $$('.sz-adim').forEach(function (b, i) { b.classList.toggle('tamam', cevapli(i)); }); }
+    function ileriTarih() { var d = U.parse(cv.tarih); return !!(d && d.getTime() > Date.now() + 10 * 60000); }
+    /* Son adımda boş kalan sorular, tıklanınca o soruya gidilir */
+    function eksikBandi() {
+      var r = BN.besN(cv); if (!r.eksik.length) return '';
+      return '<div class="banner warn sz-eksik"><b>Kontrol edin:</b> ' + r.eksik.map(function (e) {
+        var i = -1; ADIMLAR.forEach(function (x, j) { if (e.indexOf(x.kisa) === 0) i = j; });
+        return i >= 0 ? '<button type="button" class="linkbtn" data-git="' + i + '">' + esc(e) + '</button>' : esc(e);
+      }).join(', ') + '<div class="hint" style="margin-top:4px">Boş bırakılan bilgiler notta yer almaz veya “…” olarak kalır.</div></div>';
+    }
     function kisiKart(p, i) {
       var tcTag = U.trim(p.tc) ? (U.tcValid(p.tc) ? ' <span class="tag ok">Geçerli</span>' : ' <span class="tag bad">Hatalı</span>') : '';
       return '<div class="sz-kisi" data-i="' + i + '"><div class="sz-kisi-bas"><b>' + (i + 1) + '. kişi</b><span style="flex:1"></span>' +
-        '<button type="button" class="linkbtn" data-kps="' + i + '">UYAP / KPS metninden doldur</button><button type="button" class="btn sm danger" data-ksil="' + i + '">Kaldır</button></div>' +
+        '<button type="button" class="btn sm danger" data-ksil="' + i + '">Kaldır</button></div>' +
+        '<button type="button" class="linkbtn sz-kps" data-kps="' + i + '">UYAP / KPS metninden doldur</button>' +
         '<div class="grid">' +
         fld('Sıfatı', '<select data-k="rol">' + BN.ROLLER.map(function (r) { return '<option value="' + r.id + '"' + (p.rol === r.id ? ' selected' : '') + '>' + esc(r.ad) + '</option>'; }).join('') + '</select>') +
         fld('Adı Soyadı', '<input data-k="ad" value="' + esc(p.ad) + '" autocomplete="off">') +
@@ -921,14 +955,15 @@
       var a = ADIMLAR[adim].id, ip = BN.ipucu(cv.konu), is = cv.islem;
       if (a === 'ne') return fld('Olayın konusu', '<input id="sz-konu" list="bn-konular" value="' + esc(cv.konu) + '" placeholder="Ör. Yaralamalı Trafik Kazası"><datalist id="bn-konular">' + BN.KONULAR.map(function (k) { return '<option value="' + esc(k) + '">'; }).join('') + '</datalist>') +
         '<div class="sz-chips">' + BN.KONULAR.slice(0, 12).map(function (k) { return '<button type="button" class="chip' + (cv.konu === k ? ' on' : '') + '" data-konu="' + esc(k) + '">' + esc(k) + '</button>'; }).join('') + '</div>';
-      if (a === 'nerede') return fld('Olay yeri', '<input id="sz-yer" value="' + esc(cv.yer) + '" placeholder="Ör. Gelemiş Mahallesi">', 'Metinde: ' + esc(U.titleCase(st().birim.il || '…')) + ' İli, ' + esc(U.titleCase(st().birim.ilce || '…')) + ' İlçesi, <b id="sz-yer-ek">' + esc(U.trim(cv.yer) ? BN.bulunma(cv.yer) : '…') + '</b>');
-      if (a === 'zaman') return fld('Tarih ve saat', '<div class="row"><input type="datetime-local" id="sz-tarih" value="' + esc(cv.tarih) + '"><button type="button" class="btn sm" id="sz-simdi">Şimdi</button></div>');
+      if (a === 'nerede') return fld('Olay yeri', '<input id="sz-yer" value="' + esc(cv.yer) + '" placeholder="Ör. Gelemiş Mahallesi">', 'Metinde: ' + esc(BN.baslik(st().birim.il || '…')) + ' İli, ' + esc(BN.baslik(st().birim.ilce || '…')) + ' İlçesi, <b id="sz-yer-ek">' + esc(U.trim(cv.yer) ? BN.bulunma(cv.yer) : '…') + '</b>');
+      if (a === 'zaman') return fld('Tarih ve saat', '<div class="row"><input type="datetime-local" id="sz-tarih" value="' + esc(cv.tarih) + '"><button type="button" class="btn sm" id="sz-simdi">Şimdi</button></div>') +
+        '<div class="banner warn" id="sz-ileri" style="margin:12px 0 0"' + (ileriTarih() ? '' : ' hidden') + '>Girilen tarih ileri bir zaman. Lütfen kontrol edin.</div>';
       if (a === 'kim') return fld('Olaya müdahale eden birim', '<input id="sz-birim" list="bn-birimler" value="' + esc(cv.birim) + '" placeholder="Ör. Kalkan J.Krk.K.lığı ve 15/27 JASAT"><datalist id="bn-birimler">' + birimOnerileri().map(function (b) { return '<option value="' + esc(b) + '">'; }).join('') + '</datalist>', 'Metinde: “Olay yerine … ekiplerince intikal edilmiştir.” Boş bırakırsanız bu cümle yazılmaz.') +
         '<div class="sz-kisiler">' + (cv.kisiler.length ? cv.kisiler.map(kisiKart).join('') : '<div class="hint" style="margin:12px 0">Henüz kişi eklenmedi.</div>') + '</div>' +
         '<button type="button" class="btn" id="sz-kekle">+ Kişi ekle</button>';
       if (a === 'nasil') return '<div class="sz-onek">' + esc(BN.giris(cv.tarih, cv.yer).replace(/[,\s]+$/, '')) + ', …</div>' +
-        fld('Olay nasıl gerçekleşti?', '<textarea id="sz-nasil" rows="5" placeholder="Ör. ' + esc(ip.nasil) + '">' + esc(cv.nasil) + '</textarea>', 'Küçük harfle başlayabilirsiniz. Birden fazla cümle yazabilirsiniz.');
-      if (a === 'neden') return fld('Olayın nedeni', '<input id="sz-neden" value="' + esc(cv.neden) + '"' + (cv.nedenYok ? ' disabled' : '') + ' placeholder="' + esc(ip.neden ? 'Ör. ' + ip.neden : 'Ör. şahıslar arasındaki husumet') + '">') +
+        fld('Olay nasıl gerçekleşti?', '<textarea id="sz-nasil" rows="5" placeholder="Ör. ' + esc(ip.nasil) + '">' + esc(cv.nasil) + '</textarea>', 'Büyük harfle başlasanız da cümlenin devamı olarak küçültülür; kişi ve yer adları korunur. Her satır ayrı cümle olur.');
+      if (a === 'neden') return fld('Olayın nedeni', '<input id="sz-neden" autocapitalize="none" value="' + esc(cv.neden) + '"' + (cv.nedenYok ? ' disabled' : '') + ' placeholder="' + esc(ip.neden ? 'Ör. ' + ip.neden : 'Ör. şahıslar arasındaki husumet') + '">') +
         '<label class="chk"><input type="checkbox" id="sz-nyok"' + (cv.nedenYok ? ' checked' : '') + '> Nedeni henüz belli değil (“Olayın nedenine yönelik çalışmalar devam etmektedir.”)</label>';
       return '<label class="chk"><input type="checkbox" data-is="saglik"' + (is.saglik ? ' checked' : '') + '> Yaralı/yaralılar 112 ekiplerince hastaneye kaldırıldı</label>' +
         '<div class="sz-alt"' + (is.saglik ? '' : ' hidden') + ' data-alt="saglik">' + fld('Hastane', '<input data-isv="hastane" value="' + esc(is.hastane) + '" placeholder="Ör. Kaş Devlet Hastanesi">') + '</div>' +
@@ -937,13 +972,14 @@
         '<label class="chk"><input type="checkbox" data-is="savci"' + (is.savci ? ' checked' : '') + '> Nöbetçi Cumhuriyet Savcısına bilgi verildi</label>' +
         '<div class="sz-alt"' + (is.savci ? '' : ' hidden') + ' data-alt="savci">' + fld('Savcılık yeri', '<input data-isv="savciYer" value="' + esc(is.savciYer) + '" placeholder="Ör. Kaş">') + '</div>' +
         '<label class="chk"><input type="checkbox" data-is="devam"' + (is.devam ? ' checked' : '') + '> Tahkikata devam ediliyor</label>' +
-        fld('Diğer işlemler', '<textarea id="sz-diger" rows="3" placeholder="Her satır ayrı cümle olarak eklenir. Ör. Araçlar çekici ile otoparka çekilmiştir.">' + esc(cv.diger) + '</textarea>');
+        fld('Diğer işlemler', '<textarea id="sz-diger" rows="3" placeholder="Her satır ayrı cümle olarak eklenir. Ör. Araçlar çekici ile otoparka çekilmiştir.">' + esc(cv.diger) + '</textarea>') +
+        '<div id="sz-eksik">' + eksikBandi() + '</div>';
     }
     function ciz() {
       var son = adim === ADIMLAR.length - 1, A = ADIMLAR[adim];
       main.innerHTML = '<div class="view sz"><div class="bn-top"><button class="btn sm" data-sz="liste">← Bilgi Notları</button><span class="meta" id="bn-meta">' + (S.getNot(n.id) ? 'Kayıtlı · cevaplar kendiliğinden kaydedilir' : 'Cevaplar kendiliğinden kaydedilir') + '</span></div>' +
         '<h1>5N1K ile Bilgi Notu</h1>' +
-        '<div class="sz-adimlar">' + ADIMLAR.map(function (x, i) { return '<button type="button" class="sz-adim' + (i === adim ? ' on' : '') + (i < adim ? ' gecti' : '') + '" data-git="' + i + '"><span>' + (i + 1) + '</span>' + x.kisa + '</button>'; }).join('') + '</div>' +
+        '<div class="sz-adimlar">' + ADIMLAR.map(function (x, i) { return '<button type="button" class="sz-adim' + (i === adim ? ' on' : '') + (cevapli(i) ? ' tamam' : '') + '" data-git="' + i + '"><span>' + (i + 1) + '</span>' + x.kisa + '</button>'; }).join('') + '</div>' +
         '<div class="card sz-kart"><div class="body"><div class="sz-soru"><span class="sz-n">' + A.kisa.toLocaleUpperCase('tr-TR') + '</span><h2>' + A.soru + '</h2></div><p class="sz-acik">' + A.aciklama + '</p>' + icerik() +
         '<div class="sz-nav"><button type="button" class="btn" data-sz="geri"' + (adim ? '' : ' disabled') + '>← Geri</button><span style="flex:1"></span>' +
         (son ? '<button type="button" class="btn primary" data-sz="bitir">Bilgi notunu hazırla</button>' : '<button type="button" class="btn primary" data-sz="ileri">İleri →</button>') + '</div></div></div>' +

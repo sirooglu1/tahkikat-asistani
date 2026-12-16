@@ -233,8 +233,14 @@ body.printdoc .page { margin: 10px auto; }
 .sz-adimlar::-webkit-scrollbar { display: none; }
 .sz-adim { flex: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 5px 12px 5px 5px; cursor: pointer; font-size: 13px; color: var(--muted); }
 .sz-adim span { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--panel2); font-size: 12px; font-weight: 700; }
-.sz-adim.gecti { color: var(--accent); border-color: #b7d3c6; }
-.sz-adim.gecti span { background: var(--accent-soft); color: var(--accent); }
+.sz-adim.tamam { color: var(--accent); border-color: #b7d3c6; }
+.sz-adim.tamam span { background: var(--accent-soft); color: var(--accent); }
+.sz-adim.tamam span::before { content: "✓"; }
+.sz-adim.tamam span { font-size: 0; }
+.sz-adim.tamam span::before { font-size: 12px; }
+.sz-kps { display: inline-block; margin-bottom: 4px; }
+.sz-eksik { margin: 16px 0 0; }
+.sz-eksik .linkbtn { font-weight: 600; }
 .sz-adim.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .sz-adim.on span { background: rgba(255, 255, 255, .2); color: #fff; }
 .sz-soru { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
