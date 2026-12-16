@@ -106,6 +106,20 @@ details.mdk[open] > summary { margin-bottom: 6px; }
 .ds-evr > b { display: block; margin-bottom: 4px; }
 .ds-satir { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .ds-alt { margin: 4px 0 8px 26px; padding-left: 10px; border-left: 2px solid var(--line2); }
+.ds-akis { margin: 6px 0 10px 26px; padding: 8px 12px; border-left: 2px solid var(--accent-2); background: var(--accent-2-soft); border-radius: 0 8px 8px 0; display: flex; flex-direction: column; gap: 8px; }
+.ds-akis > .f { margin: 0; max-width: 320px; }
+.ds-soru { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.ds-sl { font-weight: 600; min-width: 150px; }
+.ds-soru .seg button { background: #fff; }
+.ds-soru .seg button.on { background: var(--accent); color: #fff; }
+.ds-soru .seg button:disabled { opacity: .45; cursor: not-allowed; }
+.ds-not { font-size: 13px; background: var(--warn-bg); border: 1px solid #f0d79a; border-radius: 6px; padding: 6px 10px; color: #6b4a00; }
+.ds-matbu { font-size: 13px; color: var(--muted); }
+.ds-matbu b { color: var(--ink); }
+.ds-tamam { padding: 8px 12px; border-radius: 8px; background: var(--warn-bg); border: 1px solid #f0d79a; margin-bottom: 6px; }
+.ds-tamam.ok { background: var(--ok-bg); border-color: #b7e0c8; color: var(--ok); font-weight: 600; }
+.ds-acik { margin: 6px 0; padding-left: 20px; }
+.ds-acik li { margin: 2px 0; }
 .ds-is { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 0; border-bottom: 1px solid var(--line2); }
 .ds-is:last-child { border-bottom: 0; }
 .ds-is-ad { flex: 1; min-width: 160px; }
@@ -527,6 +541,9 @@ a.btn { text-decoration: none; color: inherit; display: inline-flex; align-items
   .modal-card .mfoot .btn { flex: 1 1 auto; }
   details.card > summary { padding: 12px 14px; font-size: 15.5px; flex-wrap: wrap; row-gap: 4px; }
   .pk-ozet { order: 3; flex-basis: 100%; white-space: normal; padding-left: 32px; }
+  .ds-akis { margin-left: 0; }
+  .ds-sl { min-width: 0; width: 100%; }
+  .ds-akis > .f { max-width: none; }
   /* Sabit Bilgiler */
   .sb-bar { margin-left: -4px; margin-right: -4px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); border-radius: 12px 12px 0 0; }
   .sb-kas .btn { width: 100%; }

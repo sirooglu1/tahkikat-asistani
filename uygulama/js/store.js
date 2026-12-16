@@ -305,7 +305,7 @@
       olay: { zaman: '', yer: '', faaliyet: 'ihbar', suc: '', sorusturma: '', anlatim: '' },
       savci: { ad: '', yer: v.savcilikYeri || st.birim.ilce || '', gorusme: '' },
       kisiler: [],
-      olayIs: { gorgu: false, kamera: false, arastirma: false, elkoyma: false, tespit: '', esya: '', zaman: '', hazirAd: '', hazirSifat: '', yapildi: {} },
+      olayIs: { gorgu: false, kamera: false, arastirma: false, kroki: false, zarar: false, elkoyma: false, tespit: '', esya: '', zararTespit: '', krokiAciklama: '', zaman: '', hazirAd: '', hazirSifat: '', yapildi: {} },
       talimat: null, talimatlar: [], yapildi: {},
       pers: S.timPers(),
       ekler: v.ekler ? String(v.ekler).split(/\r?\n/).filter(function (l) { return !/^\s*uyap/i.test(l); }).join('\n') : ''

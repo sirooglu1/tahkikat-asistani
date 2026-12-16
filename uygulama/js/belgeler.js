@@ -20,6 +20,7 @@
     { id: 'doktor', ad: 'Adli Doktor Raporu İstem Yazısı', ek: 'Adli Doktor Raporu', tur: ['mevcutlu', 'taahhut'] },
     { id: 'mdoktor', ad: 'Mağdur Adli Muayene İstem Yazısı', ek: 'Mağdura Ait Adli Doktor Raporu', tur: ['mevcutlu'], sucustu: true },
     { id: 'cdoktor', ad: 'Çıkış Adli Muayene İstem Yazısı', ek: 'Çıkış Adli Doktor Raporu', tur: ['mevcutlu'], dosya: true },
+    { id: 'kroki', ad: 'Olay Yeri Krokisi', ek: 'Olay Yeri Krokisi', tur: ['mevcutlu'], dosya: true },
     { id: 'sevk', ad: 'Sevk / Serbest Bırakma Tutanağı', ek: 'Sevk ve Serbest Bırakma Tutanağı', tur: ['mevcutlu'] },
     { id: 'ustyazi', ad: 'Üst Yazı', ek: null, tur: ['taahhut', 'mevcutlu'] }
   ];
@@ -120,7 +121,7 @@
   function P(text, o) { o = o || {}; return { t: 'p', runs: U.runs(text, o.base), align: o.align || 'left', indent: o.indent || 0, before: o.before || 0, after: o.after == null ? 0 : o.after, line: o.line || 1.0, size: o.size || 0, hang: o.hang || 0, left: o.left || 0 }; }
   function SP(n, size) { var a = []; for (var i = 0; i < (n || 1); i++) a.push({ t: 'p', runs: [], align: 'left', size: size || 0 }); return a; }
   function cell(text, o) { o = o || {}; return { text: text == null ? '' : String(text), span: o.span || 1, align: o.align || 'left', valign: o.valign || 'top' }; }
-  function TABLE(widths, rows, o) { o = o || {}; return { t: 'table', widths: widths, rows: rows, border: !!o.border, pad: o.pad == null ? 0.05 : o.pad, size: o.size || 0, line: o.line || 1.0 }; }
+  function TABLE(widths, rows, o) { o = o || {}; return { t: 'table', widths: widths, rows: rows, border: !!o.border, pad: o.pad == null ? 0.05 : o.pad, size: o.size || 0, line: o.line || 1.0, minH: o.minH || 0 }; }
   /* Etiket : değer satırları */
   function KV(rows, labelW, totalW, o) {
     o = o || {};
@@ -446,6 +447,23 @@
       SIGN([[x.p1.ad, x.p1.rutbe, x.p1.sicil], [x.p2.ad, x.p2.rutbe, x.p2.sicil]].concat(U.trim(ek.hazirAd) ? [[U.safe(U.formatName(ek.hazirAd)), U.safe(ek.hazirSifat || 'Hazır Bulunan')]] : []), cw)
     ]);
     return doc('elkoyma', b, { margins: m });
+  };
+  /* Olay yeri krokisi (tahkikat dosyası): boş çizim alanı olay yerinde elle doldurulur; açıklamalar dosyadan ya da noktalı satır */
+  D.build.kroki = function (x) {
+    var m = { t: 1.8, r: 2.0, b: 1.8, l: 2.5 }, cw = W - 4.5, c = x.c, k = c._kroki || {}, z = x.olayZ, kz = k.zaman || x.elZ;
+    var ack = (k.aciklama || []).map(U.safe);
+    while (ack.length < 4) ack.push('……………………………………………………………………………………………………');
+    var b = [].concat([P('**OLAY YERİ KROKİSİ**', { align: 'center' }), P('(Ölçeksizdir)', { align: 'center' })], SP(1), [
+      KV([['Olay Tarihi ve Saati', z ? U.dt(z) : BOS], ['Olay Yeri', x.yer], ['Suç', x.sucAd], U.trim(c.emir.dosya) ? ['Soruşturma No', x.dosya] : null], 4.5, cw)
+    ], SP(1), [
+      TABLE([cw], [[cell('**K** ↑', { align: 'right' })]], { border: true, pad: 0.15, minH: 13.5 })
+    ], SP(1), [P('**Açıklamalar:**', { after: 2 })], LIST(ack, 'dot', { left: 0.9, align: 'left', after: 3 }), [
+      P('İş bu kroki olay yerinde tarafımızdan çizilerek müştereken imza altına alınmıştır.', { align: 'justify', indent: 1.25, line: 1.3, before: 4 }),
+      P(kz ? U.d(kz) + ' Saat: ' + U.t(kz) : BOS, { align: 'right', before: 4 })
+    ], SP(2), [
+      SIGN([[x.p1.ad, x.p1.rutbe, x.p1.sicil], [x.p2.ad, x.p2.rutbe, x.p2.sicil]], cw)
+    ]);
+    return doc('kroki', b, { margins: m });
   };
   /* Mağdurun adli muayene istem yazısı: aynı kalıp, mağdurun kimliği ve seçilen maddeler */
   D.build.mdoktor = function (x) {

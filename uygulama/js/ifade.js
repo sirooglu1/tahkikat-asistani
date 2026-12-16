@@ -297,6 +297,15 @@
     if (!tr(f.yer)) out.push(['warn', 'İfadenin alındığı yer boş.']);
     if (!tr(f.beyan.metin)) out.push(['warn', 'Beyan henüz yazılmadı.']);
     if (avVarMi(f) && !tr(f.av.ad)) out.push(['warn', 'Avukatın adı boş.']);
+    /* 18 yaşından küçükse avukat zorunlu (şüpheli: CMK 150/2, mağdur/müşteki: CMK 234/2) */
+    var dm = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(U.normDate(k.dtar || '')), tm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f.tarih || '');
+    if (dm && TUR[f.tur].av && !k.elle) {
+      var r = tm ? [+tm[1], +tm[2], +tm[3]] : [new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate()];
+      var yas = r[0] - (+dm[3]) - (r[1] < +dm[2] || (r[1] === +dm[2] && r[2] < +dm[1]) ? 1 : 0);
+      if (yas >= 0 && yas < 18 && !f.av.var) out.push(['warn', '18 yaşından küçük (' + yas + '): ' + (TUR[f.tur].av === 'mudafi'
+        ? 'müdafii yoksa istemi aranmaksızın müdafi görevlendirilir (CMK 150/2); çocuk hakkındaki soruşturma Cumhuriyet savcısınca bizzat yapılır (5395 s. ÇKK m.15/1).'
+        : 'vekili yoksa istemi aranmaksızın vekil görevlendirilir (CMK 234/2).') + ' İfade avukatlı alınmalı.']);
+    }
     return out;
   };
 

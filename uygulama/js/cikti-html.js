@@ -70,7 +70,7 @@
         h += '<tr>';
         row.forEach(function (c) {
           var txt = c.text ? runsHtml(U.runs(c.text)) : '&nbsp;';
-          h += '<td' + (c.span > 1 ? ' colspan="' + c.span + '"' : '') + ' style="text-align:' + c.align + ';padding:' + b.pad + 'cm ' + (b.border ? b.pad : 0.06) + 'cm">' + txt + '</td>';
+          h += '<td' + (c.span > 1 ? ' colspan="' + c.span + '"' : '') + ' style="text-align:' + c.align + ';padding:' + b.pad + 'cm ' + (b.border ? b.pad : 0.06) + 'cm' + (b.minH ? ';height:' + b.minH + 'cm;vertical-align:top' : '') + '">' + txt + '</td>';
         });
         h += '</tr>';
       });

@@ -100,7 +100,7 @@
     b.widths.forEach(function (w) { x += '<w:gridCol w:w="' + tw(w) + '"/>'; });
     x += '</w:tblGrid>';
     b.rows.forEach(function (row) {
-      x += '<w:tr><w:trPr><w:cantSplit/></w:trPr>';
+      x += '<w:tr><w:trPr><w:cantSplit/>' + (b.minH ? '<w:trHeight w:val="' + tw(b.minH) + '" w:hRule="atLeast"/>' : '') + '</w:trPr>';
       var ci = 0;
       row.forEach(function (c) {
         var w = 0; for (var k = 0; k < (c.span || 1); k++) w += b.widths[ci + k] || 0;
