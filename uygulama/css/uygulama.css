@@ -109,6 +109,17 @@ details.mdk[open] > summary { margin-bottom: 6px; }
 .ds-is:last-child { border-bottom: 0; }
 .ds-is-ad { flex: 1; min-width: 160px; }
 .ds-is .chk { padding: 0; }
+.ds-tl { margin: 0; padding-left: 22px; }
+.ds-tl li { padding: 6px 0; border-bottom: 1px solid var(--line2); }
+.ds-tl li > span.ds-tl-m { display: inline; }
+@supports (display: flex) { .ds-tl li { display: list-item; } .ds-tl-a { float: right; margin: 0 0 0 8px; } .ds-tl li::after { content: ''; display: block; clear: both; } }
+.ds-tl li:last-child { border-bottom: 0; }
+.ds-tl-a { display: inline-flex; gap: 6px; margin-left: 8px; vertical-align: middle; }
+.ds-hg { margin-bottom: 12px; }
+.ds-hg > b { display: block; margin-bottom: 6px; color: var(--muted); font-size: 13px; }
+.ds-hi { display: flex; gap: 6px; align-items: stretch; margin-bottom: 6px; }
+.ds-hi .as-tile { flex: 1; padding: 10px 12px; }
+.ds-hi .as-tile:disabled { opacity: .5; cursor: default; }
 .as-tile.one b { color: var(--suc); }
 .seg.blue button.on { background: var(--accent-2); }
 

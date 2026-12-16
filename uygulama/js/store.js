@@ -302,7 +302,7 @@
       savci: { ad: '', yer: v.savcilikYeri || st.birim.ilce || '', gorusme: '' },
       kisiler: [],
       olayIs: { gorgu: false, kamera: false, arastirma: false, elkoyma: false, tespit: '', esya: '', zaman: '', hazirAd: '', hazirSifat: '', yapildi: {} },
-      talimat: null,
+      talimat: null, talimatlar: [], yapildi: {},
       pers: { p1: v.duzenleyen || '', p2: '', p3: '' },
       ekler: v.ekler ? String(v.ekler).split(/\r?\n/).filter(function (l) { return !/^\s*uyap/i.test(l); }).join('\n') : ''
     };
