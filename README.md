@@ -38,11 +38,16 @@ uygulama/
   js/store.js         Yerel depolama, şifreleme, yedek
   js/belgeler.js      Evrak şablonları
   js/bilgi-notu.js    Bilgi notu metinleri (WhatsApp biçimi, kısa/detaylı kalıp)
+  js/kontrol-veri.js  Suç tipi kontrol listeleri (hakaret, tehdit, internet müzekkereleri)
+  js/ifade.js         İfade tutanakları (matbu kalıplar, önizleme, Word)
+  js/asistan.js       Asistan ekranı, gözaltı takibi, kontrol listesi, isteğe bağlı yapay zekâ
   js/cikti-html.js    Önizleme ve yazdırma çıktısı
   js/cikti-docx.js    Word (.docx) çıktısı (harici kütüphane yok)
   js/ayristir.js      UYAP/KPS metninden otomatik doldurma
   js/uygulama.js      Ekranlar ve iş akışı
   js/logolar.js       Üst yazı logoları (Ayarlar'dan değiştirilebilir)
+  sw.js               İnternetsiz açılma (dosyaları telefonda önbellekte tutar)
+  manifest.webmanifest, ikon/   Ana ekrana eklenince uygulama adı ve simgesi
 ```
 
 ## Yılda bir kontrol edilecekler (Ayarlar ekranı)

@@ -68,8 +68,13 @@
         sonGunYaz: false,
         yaziTipi: 'Arial', puntoBuyuk: 11,
         ekler: 'Uyap Çıktısı|1\nKPS Çıktısı|1',
-        bnKalip: 'kisa'             /* bilgi notu kalıbı: kisa | detayli (son seçilen) */
+        bnKalip: 'kisa',            /* bilgi notu kalıbı: kisa | detayli (son seçilen) */
+        acilis: 'kayitlar'          /* uygulama açılış ekranı: kayitlar | asistan */
       },
+      /* İfade tutanağı: son kullanılan ifadeyi alan / hazır bulunan (personel id) ve yer */
+      ifade: { alan: '', gorev: '', yer: '', hazir: '', hgorev: '' },
+      /* İsteğe bağlı yapay zekâ yardımı (kopyala-yapıştır; uygulama bağlanmaz) */
+      yz: { acik: false },
       metinler: U.clone(S.DEFAULT_TEXTS),
       tatiller: S.DEFAULT_HOLIDAYS,
       logolar: { sol: null, sag: null, goster: true },
@@ -96,7 +101,17 @@
     }
   }
 
-  S.data = null;          /* { settings, cases, notlar } — notlar: olay bilgi notları */
+  S.data = null;          /* { settings, cases, notlar, ifadeler, kontroller } */
+  /* Kayıtlarla birlikte saklanan, yedeğe ve otomatik silmeye dahil diğer listeler */
+  var KOL = ['notlar', 'ifadeler', 'kontroller'];
+  S.KOL = KOL;
+  function veri(settings, obj) {
+    var d = { settings: settings, cases: (obj && obj.cases) || [] };
+    KOL.forEach(function (k) { d[k] = (obj && obj[k]) || []; });
+    return d;
+  }
+  S.bosVeri = function () { return veri(S.defaultSettings(), null); };
+  function anlik() { var d = { settings: S.data.settings, cases: S.data.cases }; KOL.forEach(function (k) { d[k] = S.data[k]; }); return d; }
   S.key = null;           /* CryptoKey (PIN etkinse) */
   S.envelope = null;      /* şifreli zarf: { enc, salt, iv, ct } */
 
@@ -109,7 +124,7 @@
 
   function fromPlain(obj) {
     obj = obj || {};
-    S.data = { settings: merge(S.defaultSettings(), obj.settings || {}), cases: obj.cases || [], notlar: obj.notlar || [] };
+    S.data = veri(merge(S.defaultSettings(), obj.settings || {}), obj);
     migrate(S.data.settings);
   }
 
@@ -157,7 +172,7 @@
 
   var saving = Promise.resolve();
   S.save = function () {
-    var snapshot = { settings: S.data.settings, cases: S.data.cases, notlar: S.data.notlar };
+    var snapshot = anlik();
     saving = saving.then(function () {
       if (S.key) {
         return encryptWith(S.key, S.salt, snapshot).then(function (env) {
@@ -174,9 +189,10 @@
 
   /* Yedek dosyası içeriği (şifre açıksa şifreli zarf olarak) */
   S.exportBackup = function () {
-    var snapshot = { settings: S.data.settings, cases: S.data.cases, notlar: S.data.notlar };
+    var snapshot = anlik();
     if (S.key) return encryptWith(S.key, S.salt, snapshot).then(function (env) { env.yedek = 1; return env; });
-    return Promise.resolve({ yedek: 1, tarih: U.now(), settings: snapshot.settings, cases: snapshot.cases, notlar: snapshot.notlar });
+    var y = { yedek: 1, tarih: U.now() }; Object.keys(snapshot).forEach(function (k) { y[k] = snapshot[k]; });
+    return Promise.resolve(y);
   };
   /* Yedek yükleme. Şifreli yedek için pin gerekir. mode: 'replace' | 'merge' */
   S.importBackup = function (obj, pin, mode) {
@@ -191,10 +207,12 @@
       if (mode === 'merge') {
         var ids = {}; S.data.cases.forEach(function (c) { ids[c.id] = 1; });
         data.cases.forEach(function (c) { if (!ids[c.id]) S.data.cases.push(c); });
-        var nids = {}; S.data.notlar.forEach(function (n) { nids[n.id] = 1; });
-        (data.notlar || []).forEach(function (n) { if (!nids[n.id]) S.data.notlar.push(n); });
+        KOL.forEach(function (k) {
+          var nids = {}; S.data[k].forEach(function (n) { nids[n.id] = 1; });
+          (data[k] || []).forEach(function (n) { if (!nids[n.id]) S.data[k].push(n); });
+        });
       } else {
-        S.data = { settings: merge(S.defaultSettings(), data.settings), cases: data.cases, notlar: data.notlar || [] };
+        S.data = veri(merge(S.defaultSettings(), data.settings), data);
         migrate(S.data.settings);
       }
       return S.save();
@@ -206,11 +224,12 @@
   S.purgeOld = function () {
     var g = +S.data.settings.guvenlik.otoSilGun;
     if (!g) return 0;
-    var limit = Date.now() - g * 86400000, before = S.data.cases.length + S.data.notlar.length;
+    var limit = Date.now() - g * 86400000, say = function () { return KOL.reduce(function (a, k) { return a + S.data[k].length; }, S.data.cases.length); };
+    var before = say();
     var taze = function (c) { var t = U.parse(c.guncelleme || c.olusturma); return !t || t.getTime() >= limit; };
     S.data.cases = S.data.cases.filter(taze);
-    S.data.notlar = S.data.notlar.filter(taze);
-    var n = before - S.data.cases.length - S.data.notlar.length;
+    KOL.forEach(function (k) { S.data[k] = S.data[k].filter(taze); });
+    var n = before - say();
     if (n) S.save();
     return n;
   };
@@ -265,6 +284,15 @@
     S.data.notlar = S.data.notlar.filter(function (n) { return n.id !== id; });
     return S.save();
   };
+  /* Genel liste işlemleri (ifadeler, kontroller) */
+  S.al = function (k, id) { return S.data[k].filter(function (n) { return n.id === id; })[0]; };
+  S.yaz = function (k, o) {
+    o.guncelleme = U.now();
+    var i = S.data[k].findIndex(function (x) { return x.id === o.id; });
+    if (i < 0) S.data[k].push(o); else S.data[k][i] = o;
+    return S.save();
+  };
+  S.sil = function (k, id) { S.data[k] = S.data[k].filter(function (n) { return n.id !== id; }); return S.save(); };
   S.person = function (id) {
     return S.data.settings.personel.filter(function (p) { return p.id === id; })[0] || null;
   };

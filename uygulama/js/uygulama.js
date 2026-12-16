@@ -70,8 +70,9 @@
   }
   function go(v, arg) {
     if (pendingCase) flushSave();
-    flushNot();
-    view = v; setNav(v === 'bilgi-notu' || v === 'bilgi-sihirbaz' ? 'bilgi-notlari' : v);
+    flushNot(); if (T.Ifade) T.Ifade.flush();
+    var NAV_ES = { 'bilgi-notu': 'bilgi-notlari', 'bilgi-sihirbaz': 'bilgi-notlari', ifade: 'ifadeler', 'kontrol-suc': 'kontrol' };
+    view = v; setNav(NAV_ES[v] || v);
     if (v !== 'duzenle' && v !== 'yeni-taahhut' && v !== 'yeni-mevcutlu') cur = null;
     (VIEWS[v] || VIEWS.kayitlar)(arg);
     main.scrollTop = 0; window.scrollTo(0, 0);
@@ -99,7 +100,10 @@
   function updateBadge() {
     var n = takipList().filter(function (r) { return r.c.taahhut.takip === 'bekliyor' && r.kalan != null && r.kalan < 0; }).length;
     var b = $('#badge-takip'); b.hidden = !n; b.textContent = n;
-    $('#menu-dot').hidden = !n;
+    var gz = T.Asistan ? T.Asistan.gozaltilar() : [], gb = $('#badge-gozalti');
+    var gzAcil = gz.filter(function (g) { return g.kalan != null && g.kalan < 2 * 3600000; }).length;
+    gb.hidden = !gz.length; gb.textContent = gz.length; gb.classList.toggle('warn', !gzAcil);
+    $('#menu-dot').hidden = !(n || gzAcil);
     $('#nav-foot').innerHTML = S.data.cases.length + ' kayıt · ' + (S.key ? 'şifreli depolama' : 'şifresiz depolama');
     $('#btn-lock').hidden = !S.key;
   }
@@ -468,6 +472,17 @@
     return (cur.olay.yakalama ? U.toDateStr(U.parse(cur.olay.yakalama)) + ' ' : '') + (U.trim(cur.kisi.ad) ? U.formatName(cur.kisi.ad) : 'İsimsiz') + ' - ' + (cur.tur === 'taahhut' ? 'Taahhüt Evrakı' : 'Mevcutlu Evrak');
   }
 
+  /* Diğer modüllerin (ifade, asistan) kullandığı ortak parçalar */
+  App.modal = modal; App.closeModal = closeModal; App.confirm = confirmBox; App.copyText = copyText;
+  App.download = function (data, name, mime) { download(data, fileSafe(name.replace(/\.[a-z]+$/i, '')) + (name.match(/\.[a-z]+$/i) || [''])[0], mime); };
+  App.printHtml = function (html) { $('#print-root').innerHTML = html; setTimeout(function () { window.print(); }, 60); };
+  App.saveSettings = function () { saveSettings(); };
+  App.badge = function () { updateBadge(); };
+  App.takipOzet = function () {
+    var b = takipList().filter(function (r) { return r.c.taahhut.takip === 'bekliyor' && r.kalan != null; });
+    return { gecen: b.filter(function (r) { return r.kalan < 0; }).length, bugun: b.filter(function (r) { return r.kalan === 0; }).length };
+  };
+
   function setPath(p, v) {
     U.set(cur, p, v);
     saveCase(); refreshDerived(); refreshPreview();
@@ -701,7 +716,7 @@
   /* ---------- Bilgi notu ---------- */
   var BN = T.BN;
   var canShare = typeof navigator.share === 'function';
-  function copyText(t) {
+  function copyText(t, mesaj) {
     function eski() {
       var ta = document.createElement('textarea');
       ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
@@ -709,7 +724,7 @@
       var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
       ta.remove(); return ok;
     }
-    function bitti(ok) { App.toast(ok ? 'Bilgi notu kopyalandı. WhatsApp’a yapıştırabilirsiniz.' : 'Kopyalanamadı. Metni seçip elle kopyalayın.', ok ? 'ok' : 'err'); }
+    function bitti(ok) { App.toast(ok ? (mesaj || 'Bilgi notu kopyalandı. WhatsApp’a yapıştırabilirsiniz.') : 'Kopyalanamadı. Metni seçip elle kopyalayın.', ok ? 'ok' : 'err'); }
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(function () { bitti(true); }, function () { bitti(eski()); });
     else bitti(eski());
   }
@@ -962,7 +977,8 @@
         '<div class="sz-kisiler">' + (cv.kisiler.length ? cv.kisiler.map(kisiKart).join('') : '<div class="hint" style="margin:12px 0">Henüz kişi eklenmedi.</div>') + '</div>' +
         '<button type="button" class="btn" id="sz-kekle">+ Kişi ekle</button>';
       if (a === 'nasil') return '<div class="sz-onek">' + esc(BN.giris(cv.tarih, cv.yer).replace(/[,\s]+$/, '')) + ', …</div>' +
-        fld('Olay nasıl gerçekleşti?', '<textarea id="sz-nasil" rows="5" placeholder="Ör. ' + esc(ip.nasil) + '">' + esc(cv.nasil) + '</textarea>', 'Büyük harfle başlasanız da cümlenin devamı olarak küçültülür; kişi ve yer adları korunur. Her satır ayrı cümle olur.');
+        fld('Olay nasıl gerçekleşti?', '<textarea id="sz-nasil" rows="5" placeholder="Ör. ' + esc(ip.nasil) + '">' + esc(cv.nasil) + '</textarea>', 'Büyük harfle başlasanız da cümlenin devamı olarak küçültülür; kişi ve yer adları korunur. Her satır ayrı cümle olur.') +
+        (T.YZ && T.YZ.acik() ? '<button type="button" class="linkbtn" data-sz="yz" style="margin-top:6px">Yazımı ve dili düzelt (yapay zekâ)</button>' : '');
       if (a === 'neden') return fld('Olayın nedeni', '<input id="sz-neden" autocapitalize="none" value="' + esc(cv.neden) + '"' + (cv.nedenYok ? ' disabled' : '') + ' placeholder="' + esc(ip.neden ? 'Ör. ' + ip.neden : 'Ör. şahıslar arasındaki husumet') + '">') +
         '<label class="chk"><input type="checkbox" id="sz-nyok"' + (cv.nedenYok ? ' checked' : '') + '> Nedeni henüz belli değil (“Olayın nedenine yönelik çalışmalar devam etmektedir.”)</label>';
       return '<label class="chk"><input type="checkbox" data-is="saglik"' + (is.saglik ? ' checked' : '') + '> Yaralı/yaralılar 112 ekiplerince hastaneye kaldırıldı</label>' +
@@ -1011,6 +1027,11 @@
         if (b.dataset.sz === 'geri') { adim = Math.max(0, adim - 1); ciz(); window.scrollTo(0, 0); main.scrollTop = 0; return; }
         if (b.dataset.sz === 'ileri') { adim = Math.min(ADIMLAR.length - 1, adim + 1); ciz(); window.scrollTo(0, 0); main.scrollTop = 0; return; }
         if (b.dataset.sz === 'bitir') { bitir(); return; }
+        if (b.dataset.sz === 'yz') {
+          T.YZ.duzelt({ baslik: 'Anlatımı düzelt', tur: 'resmi', metin: cv.nasil, adlar: cv.kisiler.map(function (p) { return U.formatName(p.ad); }),
+            uygula: function (yeni) { cv.nasil = yeni; var ta = $('#sz-nasil'); if (ta) ta.value = yeni; degisti(); } });
+          return;
+        }
         if (b.dataset.git) { adim = +b.dataset.git; ciz(); return; }
         if (b.dataset.konu) { cv.konu = b.dataset.konu; degisti(); adim = 1; ciz(); window.scrollTo(0, 0); main.scrollTop = 0; return; }
         if (b.id === 'sz-simdi') { cv.tarih = U.toLocal(new Date()); $('#sz-tarih').value = cv.tarih; degisti(); return; }
@@ -1072,6 +1093,12 @@
   }
 
   var VIEWS = {
+    asistan: function () { T.Asistan.ana(); },
+    gozalti: function () { T.Asistan.gozalti(); },
+    kontrol: function () { T.Asistan.kontrol(); },
+    'kontrol-suc': function (a) { T.Asistan.kontrolSuc(a); },
+    ifadeler: function () { T.Ifade.liste(); },
+    ifade: function (a) { T.Ifade.duzenle(a); },
     'bilgi-sihirbaz': viewSihirbaz,
     'yeni-taahhut': function () { openCase(S.newCase('taahhut')); },
     'yeni-mevcutlu': function () { openCase(S.newCase('mevcutlu')); },
@@ -1085,6 +1112,7 @@
       var bek = t.filter(function (r) { return r.c.taahhut.takip === 'bekliyor'; }).length;
       main.innerHTML = '<div class="view"><h1>Kayıtlar</h1><p class="lead">Hazırlanan tüm evrak dosyaları. Satıra tıklayarak açın; evraklar her açılışta güncel bilgilerle yeniden üretilir.</p>' +
         '<div class="m-only m-new"><button class="btn primary" data-nav="yeni-taahhut">+ Taahhütle Serbest</button><button class="btn blue" data-nav="yeni-mevcutlu">+ Mevcutlu Sevk</button></div>' +
+        (anaEkrandanMi() && !S.data.cases.length && !S.data.notlar.length && !S.data.ifadeler.length ? '<div class="banner">Uygulamayı ana ekrandan açtınız. iPhone’da ana ekrandaki uygulamanın kayıtları Safari’dekinden ayrı tutulur. Safari’de kayıtlarınız varsa orada <b>Yedek ve Gizlilik → Yedek al</b>, sonra burada <button class="linkbtn" data-nav="guvenlik">Yedekten yükle</button>.</div>' : '') +
         (!st().kurulumTamam ? '<div class="banner warn">İlk kullanım: önce <button class="linkbtn" data-nav="ayarlar">Birim ve Personel Ayarları</button> ekranını doldurun. Bu bilgiler bir kez girilir ve tüm evraklara kendiliğinden yazılır.</div>' : '') +
         backupBanner() +
         '<div class="stats"><div class="stat"><b>' + S.data.cases.length + '</b><span>Toplam kayıt</span></div><div class="stat"><b>' + bek + '</b><span>Müracaatı beklenen taahhüt</span></div><div class="stat"' + (gec ? ' style="border-color:#f3b8b3"' : '') + '><b style="color:' + (gec ? 'var(--err)' : 'inherit') + '">' + gec + '</b><span>Süresi geçen taahhüt</span></div></div>' +
@@ -1275,8 +1303,8 @@
     var s = st(), enc = !!S.key, cok = S.cryptoOk();
     var html = '<div class="view"><h1>Yedek ve Gizlilik</h1><p class="lead">Kişisel veriler bu bilgisayardan dışarı gönderilmez. Aşağıdaki ayarlarla yerel depolamayı da koruma altına alabilirsiniz.</p>';
     html += scard('Uygulama nasıl korunuyor?', '<ul style="margin:0;padding-left:18px">' +
-      '<li>Uygulama sunucu, internet veya bulut kullanmaz. Sayfanın güvenlik politikası (CSP) dış adreslere <b>her türlü bağlantıyı engeller</b>; kod bu bilgisayardaki dosyalardan çalışır.</li>' +
-      '<li>Kayıtlar yalnızca bu bilgisayardaki tarayıcı deposunda (bu Windows kullanıcısının tarayıcı profilinde) tutulur.</li>' +
+      '<li>Uygulama sunucu veya bulut kullanmaz. Sayfanın güvenlik politikası (CSP) dış adreslere <b>her türlü veri bağlantısını engeller</b>; internet yalnızca uygulamanın kendi dosyalarını indirmek için kullanılır, ana ekrana eklenince internetsiz de açılır.</li>' +
+      '<li>Kayıtlar yalnızca bu cihazdaki tarayıcı deposunda tutulur.</li>' +
       '<li>Word dosyalarına yazar/kurum üst verisi eklenmez. İndirilen dosyalar <b>İndirilenler</b> klasörüne düşer; EBYS/UYAP’a yükledikten sonra silmeyi unutmayın.</li>' +
       '<li>Yazdırırken tarayıcının sayfa üstü/altı bilgileri (dosya yolu, tarih) basılmaz.</li>' +
       '<li>Listelerde T.C. Kimlik No maskeli gösterilir.</li></ul>');
@@ -1287,6 +1315,8 @@
       '<div class="f"><label>&nbsp;</label><button class="btn primary" id="pinset">' + (enc ? 'PIN’i değiştir' : 'Şifrelemeyi aç') + '</button></div></div>' +
       (enc ? '<div class="grid" style="margin-top:10px">' + ssel('Hareketsizlikte otomatik kilit', 'guvenlik.kilitDk', [[0, 'Kapalı'], [5, '5 dakika'], [10, '10 dakika'], [15, '15 dakika'], [30, '30 dakika'], [60, '60 dakika']], { num: 1 }) +
         '<div class="f"><label>&nbsp;</label><button class="btn danger" id="pinoff">Şifrelemeyi kaldır</button></div></div>' : ''));
+    html += scard('Yapay zekâ yardımı (isteğe bağlı)', '<label class="chk"><input type="checkbox" id="yz-acik"' + (s.yz && s.yz.acik ? ' checked' : '') + '> Metin kutularında “yapay zekâ ile düzelt” düğmesini göster</label>' +
+      '<p class="hint">Açıkken ifade beyanında ve bilgi notunun “Nasıl?” cevabında düğme çıkar. Uygulama yine hiçbir yere bağlanmaz: ad, T.C., telefon ve plakalar etiketle gizlenmiş bir istek hazırlanır; siz Claude’a yapıştırır, cevabı geri yapıştırırsınız. Şüpheli bilgisi içeren metni dış bir servise göndermenin kurum kurallarına uygun olduğundan emin olun.</p>');
     html += scard('Otomatik silme (veri minimizasyonu)', '<div class="grid">' +
       ssel('Şu süreden eski kayıtları otomatik sil', 'guvenlik.otoSilGun', [[0, 'Kapalı'], [30, '30 gün'], [60, '60 gün'], [90, '90 gün'], [180, '180 gün'], [365, '1 yıl']], { num: 1, hint: 'Son güncellemesi bu süreden eski kayıtlar uygulama her açıldığında silinir. Ayarlar ve personel listesi silinmez.' }) +
       '<div class="f"><label>&nbsp;</label><button class="btn" id="purge">Şimdi uygula</button></div></div>');
@@ -1300,6 +1330,7 @@
       var t = e.target;
       if (t.dataset.s) { U.set(st(), t.dataset.s, t.dataset.num ? +t.value : t.value); S.save(); setupIdle(); }
       if (t.id === 'rs') restoreBackup(t.files[0]);
+      if (t.id === 'yz-acik') { st().yz = st().yz || {}; st().yz.acik = t.checked; S.save(); App.toast(t.checked ? 'Yapay zekâ yardımı açıldı.' : 'Yapay zekâ yardımı kapatıldı.'); }
     });
     v.addEventListener('click', function (e) {
       var t = e.target;
@@ -1366,6 +1397,12 @@
       '<h2>5. Taahhüt takibi</h2><p>Son müracaat günü; resmî tatiller ve hafta sonları atlanarak, serbest bırakıldığı günün ertesinden itibaren hesaplanır. <b>Taahhüt Takibi</b> ekranında süresi geçenler kırmızı görünür; durumu “Müracaat etti / etmedi” olarak işaretleyin. Taahhüdüne uymayanlar için ilgili Cumhuriyet Başsavcılığına bilgi verilmesi gerekir.</p>' +
       '<h2>6. Aynı şahsın birden fazla yakalama emri</h2><p>Kayıtlar ekranında <b>Aynı şahıs, yeni evrak</b> düğmesi kimlik, personel ve savcı bilgilerini kopyalar; yalnız yeni emrin mahkeme/dosya/suç bilgisini girersiniz.</p>' +
       '<h2>7. Aynı olayda birden fazla şahıs</h2><p>Kaydedilmiş bir evrakta üstteki <b>+ Bu olayda başka şahıs</b> düğmesi olay yeri/saati, savcı ve personel bilgilerini yeni kayda kopyalar; yalnız yeni şahsın kimliğini ve yakalama emrini girersiniz.</p>' +
+      '<h2>Asistan</h2><p>Menünün en üstündeki <b>Asistan</b> ne yapmak istediğinizi sorar ve sizi doğru ekrana götürür: aranan şahıs yakalandıysa savcının talimatına göre taahhüt veya mevcutlu evrak, ifade alacaksanız sıfata göre ifade tutanağı, olay olduysa 5N1K soruları, gözaltı varsa takip ekranı. “Şu an dikkat” kutusu süresi dolmak üzere olan gözaltıları ve taahhütleri gösterir. İsterseniz uygulama bu ekranla açılır.</p>' +
+      '<h2>İfade tutanakları</h2><p>Şüpheli, müşteki, mağdur, şüpheli/müşteki, müşteki/şüpheli ve bilgi sahibi tutanakları kendi matbu kalıplarınızla hazırlanır. Kimlik, yakalama kaydından veya UYAP/KPS metninden gelir. Suç tipi seçilirse ifadede sorulacaklar hazır gelir; soruya dokununca beyana “SORULDU: … CEVABEN:” olarak eklenir. Yazdırabilir, Word olarak alabilir veya elle doldurmak için boş matbu basabilirsiniz.</p>' +
+      '<h2>Gözaltı takibi</h2><p>Mevcutlu kayıtlar, çıkış saati girilene kadar takipte görünür. Süre yakalama anından başlar (24 saat); kalan süre renkle gösterilir. Toplu suçlarda savcının yazılı emriyle 1’er günlük uzatma eklenebilir (en çok 3 gün). Yapılacaklar listesi, takvime hatırlatma ekleme ve “Gözaltı bitti” ile çıkış saatini yazma buradadır.</p>' +
+      '<h2>Suç tipi kontrol listesi</h2><p>Hakaret ve tehdit için yapılacak işlemler, bilinmesi gerekenler, ifadede sorulacaklar ve internetten işlenen suçlarda müzekkere örnekleri. İşaretlediğiniz işlemler dosya olarak saklanır. Adli Tahkikat Rehberi’nin diğer sayfaları geldikçe yeni suç tipleri eklenir.</p>' +
+      '<h2>İnternetsiz kullanım ve ana ekran</h2><p>iPhone’da siteyi Safari ile açın, Paylaş → Ana Ekrana Ekle. Bir kez internetle açıldıktan sonra çekmeyen yerde de açılır. Ana ekrandaki uygulamanın kayıtları Safari’dekinden ayrıdır; kayıtlarınızı Yedek al / Yedekten yükle ile taşıyın.</p>' +
+      '<h2>Yapay zekâ yardımı (isteğe bağlı)</h2><p>Yedek ve Gizlilik ekranından açılır. Açıkken ifade beyanında ve bilgi notunun “Nasıl?” cevabında “yapay zekâ ile düzelt” düğmesi çıkar. Uygulama bağlanmaz: ad, T.C., telefon ve plakalar gizlenmiş isteği kopyalayıp Claude’a yapıştırır, cevabı geri yapıştırırsınız; değişiklikler işaretli gösterilir.</p>' +
       '<h2>8. Bilgi notu</h2><p>Kayıt ekranındaki veya Kayıtlar listesindeki <b>Bilgi notu</b> düğmesi, kayıttaki bilgilerden WhatsApp’a gönderilecek bilgi notunu hazırlar. <b>Kısa</b> ve <b>Detaylı</b> kalıp arasında geçiş yapabilir, yakalama emrinin amacını ve yakalayan birimi (ör. “Kalkan J.Krk.K.lığı ve 15/27 JASAT”) değiştirebilirsiniz. Eksik bilgiler uyarı olarak görünür ve metinde “…” olarak kalır. <b>Kopyala</b> ile kopyalayıp WhatsApp’a yapıştırın; telefonda <b>Paylaş</b> ile doğrudan gönderebilirsiniz.</p>' +
       '<p>Kaza, kavga, yangın gibi başka olaylar için menüdeki <b>Bilgi Notları</b> ekranından <b>+ Yeni olay bilgi notu</b>’na basın. Uygulama 5N1K kuralına göre sırayla sorar: <b>Ne</b> oldu, <b>Nerede</b>, <b>Ne zaman</b>, <b>Kim</b> (müdahale eden birim ve olaydaki kişiler, sıfatlarıyla), <b>Nasıl</b>, <b>Neden</b> ve hangi işlemlerin yapıldığı. Cevaplar yazdıkça alttaki önizlemede bilgi notu kalıbında görünür; <b>Bilgi notunu hazırla</b> ile not oluşur. Kişileri UYAP/KPS metninden doldurabilirsiniz. Hazırlanan metni elle düzeltebilir, <b>Cevapları düzenle</b> ile sorulara geri dönebilirsiniz. Notlar kaydedilir ve yedeğe dahildir.</p>' +
       '<h2>9. Excel’e aktarma ve yedek</h2><p>Kayıtlar ekranındaki <b>Excel’e aktar</b> düğmesi listelenen kayıtları (arama ve tür filtresine göre) Excel’de açılan bir dosyaya yazar; aylık çizelge vb. için kullanabilirsiniz. Dosya kişisel veri içerir, işiniz bitince silin. 14 günden uzun süre yedek alınmazsa Kayıtlar ekranında hatırlatma çıkar.</p>' +
@@ -1392,15 +1429,20 @@
     var n = S.purgeOld();
     if (n) App.toast(n + ' eski kayıt otomatik silme ayarı gereği silindi.');
     setupIdle();
-    go(st().kurulumTamam ? 'kayitlar' : 'ayarlar');
+    go(!st().kurulumTamam ? 'ayarlar' : st().varsayilan.acilis === 'asistan' ? 'asistan' : 'kayitlar');
     var tl = takipList().filter(function (r) { return r.c.taahhut.takip === 'bekliyor' && r.kalan != null && r.kalan <= 0; });
     var gecen = tl.filter(function (r) { return r.kalan < 0; }).length, bugun = tl.length - gecen;
     if (tl.length) App.toast((gecen ? gecen + ' taahhüdün süresi geçti' : '') + (gecen && bugun ? ', ' : '') + (bugun ? bugun + ' taahhüdün son günü bugün' : '') + '. Taahhüt Takibi ekranından kontrol edin.', 'err');
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* desteklenmiyor */ }
   }
+  /* İnternetsiz açılma: sayfa internetten (GitHub) açıldıysa dosyalar önbelleğe alınır; dosyadan açılışta gerekmez */
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* desteklenmiyor */ }); });
+  }
+  function anaEkrandanMi() { return !!(window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); }
   function boot() {
     var ok;
-    try { ok = S.load(); } catch (e) { ok = true; S.data = { settings: S.defaultSettings(), cases: [] }; }
+    try { ok = S.load(); } catch (e) { ok = true; S.data = S.bosVeri(); }
     if (ok) { start(); return; }
     $('#lock').hidden = false;
     if (!S.cryptoOk()) { $('#lock-err').textContent = 'Bu tarayıcı şifre çözmeyi desteklemiyor. Edge veya Chrome ile açın.'; }

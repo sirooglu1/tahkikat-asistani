@@ -3,10 +3,18 @@
 <head>
 <meta charset="utf-8">
 <!-- Güvenlik: Sayfa hiçbir dış adrese bağlanamaz (connect-src 'none'); yalnızca bu klasördeki dosyalar yüklenir. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; media-src 'none'; font-src 'self' file:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; media-src 'none'; font-src 'self' file:">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tahkikat Asistanı</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14271f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tahkikat">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="ikon/ikon-180.png">
+<link rel="icon" href="ikon/ikon-192.png">
 <link rel="stylesheet" href="css/uygulama.css">
 </head>
 <body>
@@ -28,12 +36,16 @@
     </div>
   </header>
   <nav class="sidenav" id="nav">
+    <button class="nav-btn asistan" data-nav="asistan"><b>✦</b> Asistan<small>Ne yapacağını sor, yönlendirsin</small></button>
     <button class="nav-btn primary" data-nav="yeni-taahhut"><b>+</b> Taahhütle Serbest<small>CMK 94/3</small></button>
     <button class="nav-btn primary alt" data-nav="yeni-mevcutlu"><b>+</b> Mevcutlu Sevk<small>Gözaltı / sevk evrakı</small></button>
     <div class="nav-sep"></div>
     <button class="nav-btn" data-nav="kayitlar">Kayıtlar</button>
     <button class="nav-btn" data-nav="takip">Taahhüt Takibi <span class="badge" id="badge-takip" hidden></span></button>
+    <button class="nav-btn" data-nav="gozalti">Gözaltı Takibi <span class="badge" id="badge-gozalti" hidden></span></button>
+    <button class="nav-btn" data-nav="ifadeler">İfade Tutanakları</button>
     <button class="nav-btn" data-nav="bilgi-notlari">Bilgi Notları</button>
+    <button class="nav-btn" data-nav="kontrol">Suç Tipi Kontrol Listesi</button>
     <div class="nav-sep"></div>
     <button class="nav-btn" data-nav="ayarlar">Birim ve Personel Ayarları</button>
     <button class="nav-btn" data-nav="guvenlik">Yedek ve Gizlilik</button>
@@ -63,6 +75,9 @@
 <script src="js/store.js"></script>
 <script src="js/belgeler.js"></script>
 <script src="js/bilgi-notu.js"></script>
+<script src="js/kontrol-veri.js"></script>
+<script src="js/ifade.js"></script>
+<script src="js/asistan.js"></script>
 <script src="js/cikti-html.js"></script>
 <script src="js/cikti-docx.js"></script>
 <script src="js/ayristir.js"></script>
