@@ -153,6 +153,15 @@
     return ayni ? '<span class="tag ok">Timiniz</span>' : '<button class="linkbtn" ' + attr + '="timyaz">Timimi yaz</button>';
   }
   App.timDugmesi = timDugmesi;
+  /* Kapalı personel kartının başlık satırı: kimin imzalayacağı ve timden mi geldiği */
+  function persOzet(pers) {
+    var ad = function (id) { var p = id && S.person(id); return p ? p.ad : ''; };
+    var adlar = [ad(pers.p1), ad(pers.p2), pers.p3 && pers.p3 !== pers.p2 ? ad(pers.p3) : ''].filter(Boolean);
+    if (!pers.p1 || !pers.p2) return '<span class="tag bad">İmza eksik</span>' + (adlar.length ? ' ' + esc(adlar.join(', ')) : '');
+    if (!S.timVar()) return esc(adlar.join(', '));
+    var t = S.timPers(), ayni = ['p1', 'p2', 'p3'].every(function (k) { return (pers[k] || '') === t[k]; });
+    return (ayni ? '<span class="tag ok">Timiniz</span> ' : '<span class="tag warn">Bu kayda özel</span> ') + esc(adlar.join(', '));
+  }
   function persOpts(empty) {
     return [['', empty || '— Seçiniz —']].concat(st().personel.map(function (p) { return [p.id, U.trim(p.ad + ' — ' + p.rutbe)]; }));
   }
@@ -289,11 +298,13 @@
       fauto('Alınan Emir ve Talimatlar (her satır bir madde)', 'savci.talimat', 3) +
       '</div>');
 
-    html += card(++n, 'Görevli Personel', '<div class="grid g3">' +
+    /* İmzalar Sabit Bilgiler’deki timden gelir: kapalı tek satır, dokununca açılır. Tim yoksa veya imza eksikse açık gelir. */
+    var pAcik = !S.timVar() || !c.pers.p1 || !c.pers.p2;
+    html += '<details class="card pk"' + (pAcik ? ' open' : '') + '><summary><span class="num" data-sec="' + (++n) + '">' + n + '</span>Görevli Personel<span class="pk-ozet" id="pk-ozet">' + persOzet(c.pers) + '</span><span class="pk-ac">Değiştir</span></summary><div class="body"><div class="grid g3">' +
       fsel('Düzenleyen (1. imza)', 'pers.p1', persOpts()) +
       fsel('2. İmza', 'pers.p2', persOpts()) +
       fsel('Hazır Bulunan (isteğe bağlı)', 'pers.p3', persOpts('— 2. imza ile aynı —')) +
-      '</div><div class="row" style="margin-top:8px;gap:6px 14px;flex-wrap:wrap"><span id="tim-dg">' + timDugmesi(c.pers, 'data-act') + '</span><button class="linkbtn" data-act="addpers">+ Listeye yeni personel ekle</button></div>');
+      '</div><div class="row" style="margin-top:8px;gap:6px 14px;flex-wrap:wrap"><span id="tim-dg">' + timDugmesi(c.pers, 'data-act') + '</span><button class="linkbtn" data-act="addpers">+ Listeye yeni personel ekle</button></div></div></details>';
 
     if (suc) {
       html += card(++n, 'Olay Yeri ve El Koyma', '<div class="grid">' +
@@ -566,7 +577,7 @@
     /* Mağdur adı ilk girildiğinde/silindiğinde mağdur istem yazısı listeye girer/çıkar */
     if (p === 'magdur.ad' && mOnce !== !!U.trim(v) && !cur.belgeler) { var dl = $('#doclist'); if (dl) dl.innerHTML = docListHtml(cur); }
     if ((p === 'elkoyma.esya' || p === 'elkoyma.tespit') && !cur.belgeler) { var dl2 = $('#doclist'); if (dl2) dl2.innerHTML = docListHtml(cur); }
-    if (/^pers\./.test(p)) { var tg = $('#tim-dg'); if (tg) tg.innerHTML = timDugmesi(cur.pers, 'data-act'); }
+    if (/^pers\./.test(p)) { var tg = $('#tim-dg'); if (tg) tg.innerHTML = timDugmesi(cur.pers, 'data-act'); var oz = $('#pk-ozet'); if (oz) oz.innerHTML = persOzet(cur.pers); }
   }
   /* Aranan şahıs ↔ suçüstü geçişi: olaya bağlı otomatik metinler sıfırlanır, faaliyet uyumlu hale getirilir */
   function nedenAyarla(c, neden) {
