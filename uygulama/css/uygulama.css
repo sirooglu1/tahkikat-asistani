@@ -728,3 +728,43 @@ details.ds-uyd { margin: 4px 0 8px; }
   .ds-tbtn > .tag { grid-column: 2; grid-row: 2; justify-self: start; }
   .ds-tbtn > .ds-ok { grid-column: 3; grid-row: 1 / span 2; }
 }
+
+/* ---------- Sabit Bilgiler: açılır bölümler ve doluluk özeti ---------- */
+.view.sabit { max-width: 820px; }
+.sabit .sb-kas { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.sabit .sb-kas p { font-size: 13px; margin-top: 4px; }
+.sabit .sb-kas .tk-btn { flex: none; }
+.sb-ozet { padding: 16px; }
+.sb-oz-bas { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 16px; }
+.sb-oz-bas .ds-oran, .sb-oz-bas .ds-bitti { color: var(--ok); font-weight: 600; font-size: 13px; }
+.sb-ozet .ds-bar { margin-bottom: 12px; }
+.sb-cipler { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sb-cip { border: 1px solid var(--err); background: var(--err-bg); color: var(--err); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 32px; }
+.sb-cip:hover { filter: brightness(.97); }
+.sb-z { color: var(--err); font-weight: 700; }
+details.card.sb-bol { border-radius: 16px; border-color: var(--line2); margin-bottom: 12px; }
+details.card.sb-bol > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
+details.card.sb-bol > summary::-webkit-details-marker { display: none; }
+details.card.sb-bol[open] > summary { border-bottom: 1px solid var(--line2); }
+.sb-no { flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--accent-2-soft); color: var(--accent-2); }
+.sb-no.tamam { background: var(--ok); color: #fff; }
+.sb-bb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sb-bb b { font-size: 16px; font-weight: 600; }
+.sb-bb small { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-bol .tag { font-size: 13px; padding: 4px 12px; white-space: nowrap; }
+.sb-ok { font-size: 24px; color: var(--faint); transition: transform .15s; }
+details.sb-bol[open] .sb-ok { transform: rotate(90deg); }
+.sb-bol > .body { padding: 16px; }
+.sb-ara { margin: 18px 0 10px; font-size: 13px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: .02em; }
+.sb-bol > .body > .sb-ara:first-child { margin-top: 0; }
+.sabit .f input, .sabit .f select, .sabit .ptable input { min-height: 44px; border-radius: 10px; }
+.sb-ekle { display: flex; justify-content: center; width: 100%; margin-top: 10px; padding: 12px; border: 1.5px dashed var(--accent); border-radius: 12px; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.sb-ekle:hover { background: var(--accent-soft); }
+.sabit .sb-bar { border-radius: 16px; padding: 10px 12px 10px 16px; }
+.sabit .sb-bar .tk-btn { min-width: 160px; }
+@media screen and (max-width: 760px) {
+  .sabit .sb-kas .tk-btn { width: 100%; }
+  .sabit .sb-bar { margin: 16px -14px calc(-40px - env(safe-area-inset-bottom)); border-radius: 0; border-width: 1px 0 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .sabit .sb-bar .tk-btn { flex: 1; min-width: 0; }
+  .sb-bb small { white-space: normal; }
+}

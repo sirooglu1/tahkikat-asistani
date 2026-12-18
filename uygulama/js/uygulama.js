@@ -1516,44 +1516,115 @@
     var el = $('#sb-durum'); if (!el) return;
     el.innerHTML = yaz ? '<span class="sb-yaz">Kaydediliyor…</span>' : '✓ Kaydedildi <span class="sb-saat">' + U.t(U.toLocal(new Date())) + '</span>';
   }
+  /* Sabit Bilgiler: bölüm bölüm açılır-kapanır kartlar; her bölümün eksikleri ve üstte doluluk özeti */
+  var sbAcik = null;
+  var SB_ZORUNLU = {
+    birim: [['birim.il', 'İl'], ['birim.ilce', 'İlçe'], ['birim.kaymakamlik', 'Kaymakamlık'], ['birim.karakolUzun', 'Birim tam adı'], ['birim.karakolKisa', 'Birim kısa adı'], ['birim.karakolImza', 'İmza satırı'], ['varsayilan.savcilikYeri', 'Savcılık yeri']],
+    komutan: [['komutan.ad', 'Komutan adı'], ['komutan.rutbe', 'Komutan rütbesi']]
+  };
+  function sbDolu(p) { return !!U.trim(String(U.get(st(), p) == null ? '' : U.get(st(), p))); }
+  function sbEksik() {
+    var s = st(), E = { birim: [], komutan: [], tim: [] };
+    ['birim', 'komutan'].forEach(function (b) { SB_ZORUNLU[b].forEach(function (x) { if (!sbDolu(x[0])) E[b].push({ yol: x[0], ad: x[1] }); }); });
+    if (!s.personel.some(function (p) { return U.trim(p.ad); })) E.tim.push({ yol: '', ad: 'En az bir personel' });
+    else if (!s.tim.p1) E.tim.push({ yol: 'tim.p1', ad: '1. imza' });
+    return E;
+  }
+  function sbKisi(id) { var p = id && S.person(id); return p ? U.trim(U.formatName(p.ad) + (p.rutbe ? ' ' + p.rutbe : '')) : ''; }
+  function sbAlt(b) {
+    var s = st();
+    if (b === 'birim') return U.trim(s.birim.karakolUzun) ? s.birim.karakolUzun + (U.trim(s.birim.kaymakamlik) ? ' · ' + s.birim.kaymakamlik : '') : 'Birim adı yazılmadı';
+    if (b === 'komutan') return U.trim(s.komutan.ad) ? U.trim(U.formatName(s.komutan.ad) + ' ' + (s.komutan.rutbe || '')) : 'Komutan yazılmadı';
+    if (b === 'tim') { var n = s.personel.filter(function (p) { return U.trim(p.ad); }).length; return n ? n + ' personel' + (s.tim.p1 ? ' · 1. imza: ' + sbKisi(s.tim.p1) : '') : 'Personel eklenmedi'; }
+    if (b === 'ifade') return 'İfadeyi alan: ' + (sbKisi(s.ifade.alan) || 'timdeki 1. imza');
+    if (b === 'savci') return s.savcilar.length ? s.savcilar.length + ' savcı kayıtlı' : 'Görüştüğünüz savcılar kendiliğinden eklenir';
+    return 'Bilgisayar ↔ telefon arasında taşı';
+  }
+  var SB_BOL = [['birim', 'Birimim', 1], ['komutan', 'Komutan ve yazıyı hazırlayan', 1], ['tim', 'Timim', 1], ['ifade', 'İfade tutanakları', 0], ['savci', 'Cumhuriyet savcıları', 0], ['tasi', 'Başka cihaza taşı', 0]];
+  function sbBasDurum(b, zorunlu, E) {
+    var n = E[b] ? E[b].length : 0;
+    return { no: zorunlu && !n ? '✓' : null, tag: !zorunlu ? '<span class="tag bekle">isteğe bağlı</span>' : n ? '<span class="tag bad">' + n + ' eksik</span>' : '<span class="tag ok">tamam</span>' };
+  }
+  function sbBolum(i, body) {
+    var b = SB_BOL[i], E = sbEksik(), du = sbBasDurum(b[0], b[2], E);
+    return '<details class="card sb-bol" data-sb="' + b[0] + '"' + (sbAcik[b[0]] ? ' open' : '') + '><summary>' +
+      '<span class="sb-no' + (du.no ? ' tamam' : '') + '" id="sb-no-' + b[0] + '">' + (du.no || (i + 1)) + '</span>' +
+      '<span class="sb-bb"><b>' + b[1] + '</b><small id="sb-alt-' + b[0] + '">' + esc(sbAlt(b[0])) + '</small></span>' +
+      '<span id="sb-tag-' + b[0] + '">' + du.tag + '</span><span class="sb-ok" aria-hidden="true">›</span></summary><div class="body">' + body + '</div></details>';
+  }
+  function sbOzetIc() {
+    var E = sbEksik(), L = [].concat(E.birim, E.komutan, E.tim), tm = ['birim', 'komutan', 'tim'].filter(function (b) { return !E[b].length; }).length;
+    return '<div class="sb-oz-bas"><b>Zorunlu bilgiler</b><span class="' + (tm === 3 ? 'ds-bitti' : 'ds-oran') + '">' + (tm === 3 ? '✓ Hepsi tamam' : tm + '/3 bölüm tamam') + '</span></div>' +
+      '<div class="ds-bar" aria-hidden="true"><i style="width:' + Math.round(tm * 100 / 3) + '%"></i></div>' +
+      (L.length ? '<div class="sb-cipler"><span class="hint">Eksik:</span>' + L.map(function (x) {
+        var b = E.birim.indexOf(x) >= 0 ? 'birim' : E.komutan.indexOf(x) >= 0 ? 'komutan' : 'tim';
+        return '<button type="button" class="sb-cip" data-sbgit="' + esc(x.yol) + '" data-sbbol="' + b + '">' + esc(x.ad) + '</button>';
+      }).join('') + '</div>' : '<p class="hint" style="margin:0">Yeni evraka, tahkikat dosyasına ve ifadelere kendiliğinden gelir.</p>');
+  }
+  function sbTazele() {
+    var E = sbEksik();
+    SB_BOL.forEach(function (b, i) {
+      var du = sbBasDurum(b[0], b[2], E), no = $('#sb-no-' + b[0]), t = $('#sb-tag-' + b[0]), a = $('#sb-alt-' + b[0]);
+      if (no) { no.textContent = du.no || (i + 1); no.classList.toggle('tamam', !!du.no); }
+      if (t) t.innerHTML = du.tag; if (a) a.textContent = sbAlt(b[0]);
+    });
+    var oz = $('#sb-ozet'); if (oz) oz.innerHTML = sbOzetIc();
+  }
   function renderSabit() {
-    var s = st(), tm = S.timPers();
-    var html = '<div class="view sabit"><h1>Sabit Bilgiler</h1><p class="lead">Birim, komutan, timiniz ve ifade bilgileri burada bir kez yazılır. Yeni yakalama evrakına, tahkikat dosyasına, ifade tutanağına ve bilgi notuna kendiliğinden gelir; her seferinde seçmeniz gerekmez.</p>' +
-      (!s.kurulumTamam ? '<div class="banner"><b>Hoş geldiniz.</b> Başlamadan önce birim, komutan ve tim bilgilerini girin. Örnek değerler kutuların içinde soluk olarak görünür. Bitirince en alttaki <b>Kaydet ve başla</b> düğmesine basın.</div>' : '') +
-      (!kasMerkezMi() ? '<div class="banner sb-kas"><div><b>Kaş Merkez Jandarma Karakol Komutanlığı</b><br><span class="hint">İl, ilçe, kaymakamlık, birim adları, savcılık yeri ve hastane tek dokunuşla yazılır.</span></div><button class="btn primary" id="sb-kas">Kaş Merkez bilgilerini yaz</button></div>' : '');
-    html += scard('<span class="num">1</span> Birimim', '<div class="grid">' +
-      sfi('İl', 'birim.il', { ph: 'ANTALYA' }) + sfi('İlçe', 'birim.ilce', { ph: 'Kaş', fmt: 'title' }) +
-      sfi('Kaymakamlık (başlık)', 'birim.kaymakamlik', { ph: 'KAŞ KAYMAKAMLIĞI' }) + sfi('Birim Tam Adı (başlık)', 'birim.karakolUzun', { ph: 'Kaş Merkez Jandarma Karakol Komutanlığı' }) +
-      sfi('Birim Kısa Adı (sayı satırı)', 'birim.karakolKisa', { ph: 'Kaş Merkez J.Krk.K.lığı.' }) + sfi('Birim İmza Satırı', 'birim.karakolImza', { ph: 'Kaş Merkez J.Krk.K.' }) +
-      sfi('Sayı (EBYS kodu)', 'birim.sayi', { ph: '12345678-270.99-', hint: 'Sayının sonundaki evrak numarası EBYS’de verileceği için boş bırakılır.' }) + ssel('Gizlilik Derecesi', 'birim.gizlilik', [['HİZMETE ÖZEL', 'HİZMETE ÖZEL'], ['', '(Yok)'], ['GİZLİ', 'GİZLİ']]) +
-      sfi('Adres (alt bilgi)', 'birim.adres', { ph: 'Mahalle, cadde, No', cls: 'full' }) + sfi('Telefon', 'birim.telefon', { ph: '0242 000 00 00' }) + sfi('E-Posta / İnternet Adresi', 'birim.eposta') +
-      sfi('Savcılık Yeri (ilçe)', 'varsayilan.savcilikYeri', { ph: 'Kaş', fmt: 'title', hint: 'Muhatap “KAŞ CUMHURİYET BAŞSAVCILIĞINA” ve müracaat yeri buradan üretilir.' }) +
-      sfi('Adli Muayene Yapılan Hastane', 'varsayilan.hastane', { ph: 'Kaş Devlet Hastanesi' }) +
+    var s = st(), Z = ' <span class="sb-z" title="Zorunlu">*</span>';
+    /* Timde tek personel varsa 1. imza odur */
+    if (!s.tim.p1 && s.personel.length === 1 && U.trim(s.personel[0].ad)) { s.tim.p1 = s.varsayilan.duzenleyen = s.personel[0].id; saveSettings(); }
+    if (!sbAcik) { var E0 = sbEksik(), ilk = ['birim', 'komutan', 'tim'].filter(function (b) { return E0[b].length; })[0]; sbAcik = {}; if (ilk) sbAcik[ilk] = true; }
+    var html = '<div class="view sabit"><h1>Sabit Bilgiler</h1><p class="lead">Bir kez yazın; yeni evraka, tahkikat dosyasına, ifadeye ve bilgi notuna kendiliğinden gelir. Yazdıkça kaydedilir.</p>' +
+      (!s.kurulumTamam ? '<div class="banner"><b>Hoş geldiniz.</b> Yıldızlı (<span class="sb-z">*</span>) bilgileri doldurun, sonra en alttaki <b>Kaydet ve başla</b>’ya basın.</div>' : '') +
+      (!kasMerkezMi() ? '<div class="tk-kart sb-kas"><div><b>Kaş Merkez Jandarma Karakol Komutanlığı mısınız?</b><p>İl, ilçe, kaymakamlık, birim adları, savcılık yeri ve hastane tek dokunuşla yazılır.</p></div><button class="btn tk-btn tk-ikincil" id="sb-kas">Kaş Merkez bilgilerini yaz</button></div>' : '') +
+      '<div class="tk-kart sb-ozet" id="sb-ozet">' + sbOzetIc() + '</div>';
+    html += sbBolum(0,
+      '<h4 class="sb-ara">Evrak başlığı ve sayı</h4><div class="grid">' +
+      sfi('İl' + Z, 'birim.il', { ph: 'ANTALYA' }) + sfi('İlçe' + Z, 'birim.ilce', { ph: 'Kaş', fmt: 'title' }) +
+      sfi('Kaymakamlık (başlık)' + Z, 'birim.kaymakamlik', { ph: 'KAŞ KAYMAKAMLIĞI' }) + sfi('Birim tam adı (başlık)' + Z, 'birim.karakolUzun', { ph: 'Kaş Merkez Jandarma Karakol Komutanlığı' }) +
+      sfi('Birim kısa adı (sayı satırı)' + Z, 'birim.karakolKisa', { ph: 'Kaş Merkez J.Krk.K.lığı.' }) + sfi('Birim imza satırı' + Z, 'birim.karakolImza', { ph: 'Kaş Merkez J.Krk.K.' }) +
+      sfi('Sayı (EBYS kodu)', 'birim.sayi', { ph: '12345678-270.99-', hint: 'Sondaki evrak numarası EBYS’de verildiği için boş bırakılır.' }) + ssel('Gizlilik derecesi', 'birim.gizlilik', [['HİZMETE ÖZEL', 'HİZMETE ÖZEL'], ['', '(Yok)'], ['GİZLİ', 'GİZLİ']]) +
+      '</div><h4 class="sb-ara">Savcılık ve hastane</h4><div class="grid">' +
+      sfi('Savcılık yeri (ilçe)' + Z, 'varsayilan.savcilikYeri', { ph: 'Kaş', fmt: 'title', hint: '“KAŞ CUMHURİYET BAŞSAVCILIĞINA” buradan yazılır.' }) +
+      sfi('Adli muayene yapılan hastane', 'varsayilan.hastane', { ph: 'Kaş Devlet Hastanesi' }) +
+      '</div><h4 class="sb-ara">İletişim (evrakın alt bilgisi)</h4><div class="grid">' +
+      sfi('Adres', 'birim.adres', { ph: 'Mahalle, cadde, No', cls: 'full' }) + sfi('Telefon', 'birim.telefon', { ph: '0242 000 00 00' }) + sfi('E-posta / internet adresi', 'birim.eposta') +
       '</div>');
-    html += scard('<span class="num">2</span> Komutan ve Yazıyı Hazırlayan', '<div class="grid">' +
-      sfi('Karakol Komutanı Adı Soyadı', 'komutan.ad', { ph: 'Hasan ÇELİK', fmt: 'name' }) + sfi('Komutan Rütbesi', 'komutan.rutbe', { ph: 'J.Asb.Kd.Üçvş.' }) +
-      sfi('Hazırlayan Adı Soyadı (alt bilgi)', 'hazirlayan.ad', { ph: 'Murat ŞAHİN', fmt: 'name' }) + sfi('Hazırlayan Unvanı', 'hazirlayan.unvan', { ph: 'J.Asb.Kd.Çvş.' }) +
-      sfi('Hazırlayan Telefonu', 'hazirlayan.telefon') + '</div>');
-    html += scard('<span class="num">3</span> Timim', '<p class="hint" style="margin-top:0">Önce timdeki personeli listeye ekleyin, sonra kimin hangi imzayı atacağını seçin. Rütbeyi evrakta görünmesini istediğiniz biçimde yazın.</p>' +
+    html += sbBolum(1, '<div class="grid">' +
+      sfi('Karakol komutanı adı soyadı' + Z, 'komutan.ad', { ph: 'Hasan ÇELİK', fmt: 'name' }) + sfi('Komutan rütbesi' + Z, 'komutan.rutbe', { ph: 'J.Asb.Kd.Üçvş.' }) +
+      '</div><h4 class="sb-ara">Yazıyı hazırlayan (alt bilgi)</h4><div class="grid">' +
+      sfi('Adı soyadı', 'hazirlayan.ad', { ph: 'Murat ŞAHİN', fmt: 'name' }) + sfi('Unvanı', 'hazirlayan.unvan', { ph: 'J.Asb.Kd.Çvş.' }) +
+      sfi('Telefonu', 'hazirlayan.telefon') + '</div>');
+    html += sbBolum(2, '<p class="hint" style="margin-top:0">Önce timdeki personeli ekleyin, sonra kimin hangi imzayı atacağını seçin. Rütbeyi evrakta görünmesini istediğiniz biçimde yazın.</p>' +
       '<table class="ptable"><thead><tr><th>Adı Soyadı</th><th>Rütbesi</th><th>Sicili</th><th></th></tr></thead><tbody id="pt">' +
       s.personel.map(function (p, i) { return '<tr><td data-l="Adı Soyadı"><input data-pp="' + i + '.ad" data-fmt="name" value="' + esc(p.ad) + '"></td><td data-l="Rütbesi"><input data-pp="' + i + '.rutbe" value="' + esc(p.rutbe) + '"></td><td data-l="Sicili"><input data-pp="' + i + '.sicil" value="' + esc(p.sicil) + '"></td><td class="c-del"><button class="btn sm danger" data-pdel="' + i + '">Sil</button></td></tr>'; }).join('') +
-      '</tbody></table>' + (!s.personel.length ? '<p class="hint">Henüz personel yok.</p>' : '') + '<div style="margin-top:8px"><button class="btn sm" id="padd">+ Personel ekle</button></div>' +
-      '<div class="grid g3 sb-tim" style="margin-top:14px">' +
-      ssel('1. imza (düzenleyen)', 'tim.p1', persSecenek()) + ssel('2. imza', 'tim.p2', persSecenek()) + ssel('Hazır bulunan', 'tim.p3', persSecenek('— 2. imza ile aynı —')) + '</div>' +
+      '</tbody></table>' + '<button type="button" class="sb-ekle" id="padd">+ Personel ekle</button>' +
+      '<h4 class="sb-ara">İmzalar</h4><div class="grid g3 sb-tim">' +
+      ssel('1. imza (düzenleyen)' + Z, 'tim.p1', persSecenek()) + ssel('2. imza', 'tim.p2', persSecenek()) + ssel('Hazır bulunan', 'tim.p3', persSecenek('— 2. imza ile aynı —')) + '</div>' +
       '<p class="hint">Yeni kayıtlarda imzalar buradan gelir. Bir kayıtta değiştirirseniz yalnız o kayıt değişir; eski bir kayda timi yazmak için kayıttaki <b>Timimi yaz</b> düğmesini kullanın.</p>');
-    html += scard('<span class="num">4</span> İfade Tutanakları', '<div class="grid">' +
+    html += sbBolum(3, '<p class="hint" style="margin-top:0">Boş bırakırsanız timdeki imzalar kullanılır.</p><div class="grid">' +
       ssel('İfadeyi alan', 'ifade.alan', persSecenek('— 1. imza (timden) —')) + sfi('Görevi', 'ifade.gorev', { ph: 'Karakol Komutan Yrd.' }) +
       ssel('Hazır bulunan', 'ifade.hazir', persSecenek('— 2. imza (timden) —')) + sfi('Görevi', 'ifade.hgorev', { ph: 'Devriye Personeli' }) +
       sfi('İfadenin alındığı yer', 'ifade.yer', { ph: s.birim.karakolUzun || 'Kaş Merkez Jandarma Karakol Komutanlığı', cls: 'full', hint: 'Boş bırakılırsa birim tam adı yazılır.' }) + '</div>');
-    html += scard('<span class="num">5</span> Cumhuriyet Savcıları', '<p class="hint" style="margin-top:0">Görüştüğünüz savcılar kendiliğinden listeye eklenir; buradan düzeltebilir veya silebilirsiniz.</p><table class="ptable"><thead><tr><th>Adı Soyadı</th><th>Savcılık Yeri</th><th></th></tr></thead><tbody>' +
+    html += sbBolum(4, '<p class="hint" style="margin-top:0">Tahkikatta adını yazdığınız savcılar buraya kendiliğinden eklenir; düzeltebilir veya silebilirsiniz.</p><table class="ptable"><thead><tr><th>Adı Soyadı</th><th>Savcılık Yeri</th><th></th></tr></thead><tbody>' +
       s.savcilar.map(function (p, i) { return '<tr><td data-l="Adı Soyadı"><input data-sv="' + i + '.ad" data-fmt="name" value="' + esc(p.ad) + '"></td><td data-l="Savcılık Yeri"><input data-sv="' + i + '.yer" value="' + esc(p.yer) + '"></td><td class="c-del"><button class="btn sm danger" data-sdel="' + i + '">Sil</button></td></tr>'; }).join('') +
-      '</tbody></table><div style="margin-top:8px"><button class="btn sm" id="sadd">+ Savcı ekle</button></div>');
-    html += scard('Başka cihaza taşı', '<p class="hint" style="margin-top:0">Safari, ana ekrandaki uygulama ve bilgisayar bilgileri ayrı ayrı saklar. Burada bir kez dışa aktarıp diğerinde içe aktarın; oradaki kayıtlarınıza dokunulmaz.</p>' +
+      '</tbody></table><button type="button" class="sb-ekle" id="sadd">+ Savcı ekle</button>');
+    html += sbBolum(5, '<p class="hint" style="margin-top:0">Safari, ana ekrandaki uygulama ve bilgisayar bilgileri ayrı ayrı saklar. Birinde dışa aktarıp diğerinde içe aktarın; oradaki kayıtlarınıza dokunulmaz.</p>' +
       '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="sb-disa">Sabit bilgileri dışa aktar</button><label class="btn"><input type="file" id="sb-ice" accept=".json,application/json" hidden>İçe aktar</label></div>');
-    html += '<div class="sb-bar"><span id="sb-durum">✓ Kaydedildi</span><button class="btn primary" id="sb-kaydet">' + (!s.kurulumTamam ? 'Kaydet ve başla' : 'Kaydet') + '</button></div></div>';
+    html += '<div class="sb-bar"><span id="sb-durum">✓ Kaydedildi</span><button class="btn primary tk-btn" id="sb-kaydet">' + (!s.kurulumTamam ? 'Kaydet ve başla' : 'Kaydet') + '</button></div></div>';
     main.innerHTML = html;
     var v = main.querySelector('.view');
     ayarOlaylari(v, renderSabit);
+    v.addEventListener('toggle', function (e) { var d = e.target; if (d.dataset && d.dataset.sb) sbAcik[d.dataset.sb] = d.open; }, true);
+    v.addEventListener('input', sbTazele); v.addEventListener('change', sbTazele);
+    v.addEventListener('click', function (e) {
+      var c = e.target.closest('[data-sbgit]'); if (!c) return;
+      var d = $('details[data-sb="' + c.dataset.sbbol + '"]', v); if (!d) return;
+      d.open = true; sbAcik[c.dataset.sbbol] = true;
+      var hedef = c.dataset.sbgit ? $('[data-s="' + c.dataset.sbgit + '"]', v) : $('#padd', v);
+      (hedef || d).scrollIntoView({ block: 'center', behavior: 'smooth' }); if (hedef) setTimeout(function () { hedef.focus({ preventScroll: true }); }, 250);
+    });
     v.addEventListener('change', function (e) {
       var t = e.target;
       /* 1. imza ile eski "varsayılan düzenleyen" aynı tutulur */
