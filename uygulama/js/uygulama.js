@@ -1278,21 +1278,22 @@
   }
 
   function tahkikatSoru(hayir) {
-    main.innerHTML = '<div class="view tk-soru"><h1>Tahkikat</h1><p class="lead">Talimatlar savcıdan alınır; evrak bu talimatlara göre hazırlanır.</p>' +
-      '<section class="card"><div class="body"><h2 style="margin:0;font-size:22px">Savcı ile görüştün mü?</h2>' +
-      '<div class="as-tiles"><button type="button" class="as-tile tk-evet" data-tk="evet"><b>Evet</b><span>Savcının verdiği talimatları havuzdan seç</span></button>' +
-      '<button type="button" class="as-tile tk-hayir" data-tk="hayir"><b>Hayır</b><span>Henüz görüşmedim</span></button></div>' +
-      (hayir ? '<div class="tk-ara" role="alert"><h2>Savcıyı ara ve talimat al.</h2>' +
-        '<div>Görüşmede savcıya şunları bildir:</div><ul>' +
+    main.innerHTML = '<div class="view tk-soru tk-v"><h1>Tahkikat</h1>' +
+      '<div class="tk-kart"><h2>Savcı ile görüştün mü?</h2><p>Tahkikat dosyası savcının talimatlarına göre açılır. Talimatları aldıysanız <b>Evet</b> deyin.</p></div>' +
+      (hayir ? '<div class="tk-kart tk-uyari tk-ara" role="alert"><h2>Savcıyı ara ve talimat al.</h2><p>Talimat alınmadan dosya açılmaz.</p></div>' +
+        '<div class="tk-kart"><b class="tk-kb">Görüşmede bildirin</b><ul class="tk-madde">' +
         '<li>Olayın tarihi, saati ve yeri</li><li>Olayın kısaca nasıl olduğu ve suç türü</li>' +
         '<li>Şüpheli, mağdur, müşteki ve tanıkların kimlikleri</li><li>Yaralı olup olmadığı, şüphelinin yakalanıp yakalanmadığı</li>' +
         '<li>Ele geçen delil / eşya ve kamera kaydı olup olmadığı</li></ul>' +
-        '<div class="hint" style="margin-bottom:10px">Savcının adını, görüşme saatini ve verdiği her talimatı not al. Talimat alınca aşağıdaki düğmeyle devam et.</div>' +
-        '<button type="button" class="btn primary" data-tk="evet">Savcıyla görüştüm, talimatları seç</button></div>' : '') +
-      '</div></section></div>';
+        '<p class="tk-not">Savcının adını, görüşme saatini ve verdiği her talimatı not alın.</p></div>' : '') +
+      '<div class="tk-alt">' + (hayir
+        ? '<button type="button" class="btn primary tk-btn" data-tk="evet">Savcıyla görüştüm, talimatları seç</button><button type="button" class="btn tk-btn tk-hayalet" data-tk="geri">‹ Geri</button>'
+        : '<button type="button" class="btn primary tk-btn" data-tk="evet">Evet, görüştüm</button><button type="button" class="btn tk-btn tk-ikincil" data-tk="hayir">Hayır, henüz görüşmedim</button>') +
+      '</div></div>';
     main.querySelector('.tk-soru').addEventListener('click', function (e) {
       var b = e.target.closest('[data-tk]'); if (!b) return;
       if (b.dataset.tk === 'hayir') { tahkikatSoru(true); var k = $('.tk-ara'); if (k) k.scrollIntoView({ block: 'nearest' }); return; }
+      if (b.dataset.tk === 'geri') { tahkikatSoru(false); return; }
       tahkikatSuc();
     });
   }
@@ -1302,12 +1303,11 @@
   function tahkikatSuc() {
     var SUC = T.Kontrol.SUCLAR.filter(function (s) { return s.talimatlar; });
     var adlar = st().savcilar.map(function (x) { return x.ad; }).concat(S.data.dosyalar.map(function (x) { return x.savci.ad; })).filter(function (x, i, a) { return U.trim(x) && a.indexOf(x) === i; });
-    main.innerHTML = '<div class="view tk-soru"><h1>Tahkikat</h1><p class="lead">Savcı ile görüşüldü. Suçun türünü seçin; o suçta savcının olağan talimatları gelsin.</p>' +
-      '<section class="card"><div class="body"><div class="f" style="max-width:420px;margin-bottom:14px"><label>Görüştüğün Cumhuriyet savcısı</label><input id="tk-savci" list="tk-savci-l" autocomplete="off" placeholder="Adı SOYADI (isteğe bağlı)" value="' + esc(tkSavci) + '"><datalist id="tk-savci-l">' + adlar.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></div>' +
-      '<h2 style="margin:0;font-size:22px">Suç tasnifi</h2>' +
-      '<div class="as-tiles">' + SUC.map(function (s) { return '<button type="button" class="as-tile" data-suc="' + s.id + '"><b>' + esc(s.ad) + '</b><span>' + esc(s.kanun) + '</span></button>'; }).join('') +
-      '<button type="button" class="as-tile" data-suc=""><b>Diğer suç</b><span>Talimatları havuzdan tek tek seç</span></button></div>' +
-      '<div class="row" style="margin-top:14px"><button type="button" class="linkbtn" data-geri="1">← Geri</button></div></div></section></div>';
+    main.innerHTML = '<div class="view tk-soru tk-v"><h1>Tahkikat</h1><p class="lead">Savcı ile görüşüldü. Suçun türünü seçin; o suçta savcının olağan talimatları gelsin.</p>' +
+      '<div class="f tk-savci"><label for="tk-savci">Görüştüğün Cumhuriyet savcısı</label><input id="tk-savci" list="tk-savci-l" autocomplete="off" placeholder="Adı SOYADI (isteğe bağlı)" value="' + esc(tkSavci) + '"><datalist id="tk-savci-l">' + adlar.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></div>' +
+      '<h2 class="tk-h2">Suç tasnifi</h2><div class="tk-suclar">' + SUC.map(function (s) { return '<button type="button" class="tk-suc" data-suc="' + s.id + '"><b>' + esc(s.ad) + '</b><span>' + esc(s.kanun) + '</span></button>'; }).join('') +
+      '<button type="button" class="tk-suc" data-suc=""><b>Diğer suç</b><span>Talimatları havuzdan seç</span></button></div>' +
+      '<div class="tk-alt"><button type="button" class="btn tk-btn tk-hayalet" data-geri="1">‹ Geri</button></div></div>';
     main.querySelector('#tk-savci').addEventListener('input', function (e) { tkSavci = e.target.value; });
     main.querySelector('.tk-soru').addEventListener('click', function (e) {
       if (e.target.closest('[data-geri]')) { tahkikatSoru(false); return; }
@@ -1323,34 +1323,45 @@
     var satir = suc.talimatlar.map(function (x) { return { h: T.Dosya.havuzBul(x[0]), on: !!x[1], ad: '' }; })
       .concat(ek.map(function (id) { return { h: T.Dosya.havuzBul(id), on: false, ad: '', sizin: true }; }))
       .filter(function (x) { return x.h; });
-    main.innerHTML = '<div class="view tk-soru"><h1>Tahkikat · ' + esc(suc.ad) + '</h1><p class="lead">' + esc(suc.ad) + ' (' + esc(suc.kanun) + ') suçunda savcının olağan talimatları aşağıda. <b>Savcının verdiği talimatlar işaretli kalsın</b>, vermediklerinin işaretini kaldırın. Listede olmayan bir talimat verildiyse en alttan ekleyin.</p>' +
+    var savciAd = U.trim(tkSavci) ? U.formatName(tkSavci) : '';
+    main.innerHTML = '<div class="view tk-soru tk-v"><h1>' + esc(suc.ad) + '</h1><p class="lead">' + (savciAd ? 'Savcı: ' + esc(savciAd) + ' · ' : '') + esc(suc.kanun) + '. Sık verilenler işaretli geldi; <b>savcının vermediklerinin işaretini kaldırın</b>, kişilerin adını yazın.</p>' +
       (suc.ozet ? '<div class="banner">' + esc(suc.ozet) + '</div>' : '') +
-      '<section class="card"><h3>Savcının talimatları</h3><div class="body"><div class="tk-tl" id="tk-tl"></div>' +
-      '<details class="tk-ozel" id="tk-ozel"><summary class="btn suc">+ Listede olmayan talimat ekle</summary><div class="grid">' +
+      '<div class="tk-tl" id="tk-tl"></div>' +
+      '<details class="tk-ozel" id="tk-ozel"><summary class="tk-ekle">+ Listede olmayan talimat ekle</summary>' + '<div class="grid">' +
       '<div class="f full"><label>Savcının talimatı</label><input id="tko-metin" autocomplete="off" placeholder="Ör. Olay yerindeki işyeri sahibinin beyanı alınsın"></div>' +
       '<div class="f"><label>Kime ait?</label><select id="tko-rol"><option value="">Olaya ait (kişi yok)</option>' + Object.keys(ROLS).map(function (r) { return '<option value="' + r + '">' + ROLS[r].ad + '</option>'; }).join('') + '</select></div>' +
       '<div class="f" id="tko-adf" hidden><label>Kişinin adı soyadı</label><input id="tko-ad" autocomplete="off" placeholder="İsteğe bağlı"></div>' +
       '<label class="chk full"><input type="checkbox" id="tko-kaydet" checked> Sonraki ' + esc(U.low(suc.ad)) + ' dosyalarında da bu listede çıksın</label>' +
       '<div class="f full"><button type="button" class="btn primary" data-tko="1">Listeye ekle</button></div></div></details>' +
-      '<div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn primary" data-tac="1">Tahkikat dosyasını aç</button><button type="button" class="linkbtn" data-geri="1">← Suç tasnifine dön</button></div></div></section></div>';
+      '<div class="tk-alt"><button type="button" class="btn primary tk-btn" data-tac="1" id="tk-ac">Tahkikat dosyasını aç</button><button type="button" class="btn tk-btn tk-hayalet" data-geri="1">‹ Suç tasnifine dön</button></div></div>';
     var v = main.querySelector('.tk-soru');
+    function sayac() { var n = satir.filter(function (x) { return x.on; }).length; $('#tk-ac', v).textContent = 'Tahkikat dosyasını aç' + (n ? ' (' + n + ' talimat)' : ''); }
     function ciz() {
       $('#tk-tl', v).innerHTML = satir.map(function (x, i) {
-        return '<div class="tk-ti"><label class="chk"><input type="checkbox" data-ti="' + i + '"' + (x.on ? ' checked' : '') + '> ' + esc(x.h.ad) + (x.sizin || x.h.ozel ? ' <span class="tag auto">sizin</span>' : '') + '</label>' +
-          (x.h.rol ? '<input class="inp" data-tad="' + i + '" value="' + esc(x.ad) + '" placeholder="' + ROLAD[x.h.rol[0]] + ' adı soyadı" title="İsteğe bağlı; sonra dosyada da yazabilirsiniz" autocomplete="off">' : '') + '</div>';
+        var r = x.h.rol && x.h.rol[0];
+        return '<div class="tk-sec' + (x.on ? ' on' : '') + '" data-sr="' + i + '"><label class="tk-sec-ust"><input type="checkbox" data-ti="' + i + '"' + (x.on ? ' checked' : '') + '><span class="tk-kutu" aria-hidden="true"></span>' +
+          '<span class="tk-sec-m"><b>' + esc(x.h.ad) + (x.sizin || x.h.ozel ? ' <span class="tag auto">sizin</span>' : '') + '</b><small>' + (r ? esc(ROLS[r].ad) + ' · kişiye ait' : 'Olaya ait') + '</small></span></label>' +
+          (r ? '<input class="inp tk-sec-ad" data-tad="' + i + '" value="' + esc(x.ad) + '" placeholder="' + ROLAD[r] + ' adı soyadı (isteğe bağlı)" aria-label="' + ROLAD[r] + ' adı soyadı" autocomplete="off">' : '') + '</div>';
       }).join('');
+      sayac();
+    }
+    function isaretle(i, on) {
+      satir[i].on = on;
+      var r = $('[data-sr="' + i + '"]', v); if (r) r.classList.toggle('on', on);
+      var c = $('[data-ti="' + i + '"]', v); if (c) c.checked = on;
+      sayac();
     }
     ciz();
     v.addEventListener('change', function (e) {
       var t = e.target;
-      if (t.dataset.ti != null) satir[+t.dataset.ti].on = t.checked;
+      if (t.dataset.ti != null) isaretle(+t.dataset.ti, t.checked);
       if (t.id === 'tko-rol') { $('#tko-adf', v).hidden = !t.value; }
     });
     /* Ad yazılınca talimat kendiliğinden işaretlenir */
     v.addEventListener('input', function (e) {
       var i = e.target.dataset.tad; if (i == null) return;
       satir[+i].ad = e.target.value;
-      if (U.trim(e.target.value)) { satir[+i].on = true; $('[data-ti="' + i + '"]', v).checked = true; }
+      if (U.trim(e.target.value)) isaretle(+i, true);
     });
     v.addEventListener('keydown', function (e) { if (e.key === 'Enter' && /^tko-/.test(e.target.id)) { e.preventDefault(); $('[data-tko]', v).click(); } });
     v.addEventListener('click', function (e) {

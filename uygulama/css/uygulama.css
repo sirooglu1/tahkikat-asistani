@@ -642,3 +642,89 @@ details.ds-uyd { margin: 4px 0 8px; }
 .tk-ozel[open] > summary { margin-bottom: 10px; }
 .tk-ozel .grid { padding: 12px; border: 1px dashed var(--line); border-radius: 10px; background: var(--panel); }
 .ds-mt-h { margin-top: 14px; }
+
+/* ---------- Tahkikat akışı: Figma tasarımı (telefon öncelikli) ---------- */
+.tk-v { max-width: 560px; }
+.tk-kart { background: var(--panel); border: 1px solid var(--line2); border-radius: 16px; padding: 20px; margin-bottom: 12px; }
+.tk-kart h2 { margin: 0 0 6px; font-size: 24px; line-height: 1.25; }
+.tk-kart p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.4; }
+.tk-uyari { background: var(--warn-bg); border-color: var(--warn); }
+.tk-uyari h2 { font-size: 18px; color: var(--warn); margin-bottom: 2px; }
+.tk-uyari p { font-size: 13px; }
+.tk-kb { font-size: 16px; }
+.tk-madde { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 16px; }
+.tk-madde li { display: flex; gap: 8px; }
+.tk-madde li::before { content: '•'; color: var(--accent); font-weight: 700; }
+.tk-kart p.tk-not { margin-top: 12px; font-size: 13px; }
+.tk-alt { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.tk-alt.yan { flex-direction: row; }
+.tk-alt.yan .tk-btn { flex: 1 1 0; }
+.btn.tk-btn { min-height: 52px; border-radius: 12px; font-size: 16px; font-weight: 600; justify-content: center; padding: 10px 20px; white-space: normal; text-align: center; line-height: 1.25; }
+.tk-alt:not(.yan) .tk-btn { width: 100%; }
+.btn.tk-ikincil { background: var(--panel); border: 1.5px solid var(--accent); color: var(--accent); }
+.btn.tk-hayalet { background: none; border-color: transparent; color: var(--accent); }
+.btn.tk-hayalet:hover { background: var(--accent-soft); }
+.tk-savci { margin: 14px 0 18px; }
+.tk-savci label { text-transform: uppercase; letter-spacing: .02em; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.tk-savci input, .tk-soru .tk-sec-ad { min-height: 48px; border-radius: 12px; font-size: 16px; padding: 10px 14px; }
+.tk-h2 { font-size: 18px; margin: 0 0 12px; }
+.tk-suclar { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.tk-suc { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); cursor: pointer; font: inherit; color: inherit; min-height: 80px; }
+.tk-suc b { font-size: 18px; font-weight: 600; }
+.tk-suc span { font-size: 13px; color: var(--muted); }
+.tk-suc:hover, .tk-suc:focus-visible { border: 2px solid var(--accent); background: var(--accent-soft); padding: 15px; outline: none; }
+.tk-suc:hover b, .tk-suc:focus-visible b { color: var(--accent); }
+.tk-soru .tk-tl { gap: 12px; }
+.tk-sec { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.tk-sec.on { background: var(--accent-soft); border: 1.5px solid var(--accent); padding: 11.5px 15.5px; }
+.tk-sec-ust { display: flex; align-items: center; gap: 12px; cursor: pointer; margin: 0; position: relative; }
+.tk-sec-ust input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.tk-kutu { flex: none; width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid var(--line); background: #fff; display: grid; place-items: center; }
+.tk-sec.on .tk-kutu { background: var(--accent); border-color: var(--accent); }
+.tk-sec.on .tk-kutu::after { content: '✓'; color: #fff; font-size: 13px; font-weight: 700; }
+.tk-sec-ust input:focus-visible + .tk-kutu { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.tk-sec-m { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tk-sec-m b { font-size: 16px; font-weight: 600; line-height: 1.35; }
+.tk-sec-m small { font-size: 13px; color: var(--muted); }
+.tk-soru .tk-sec-ad { margin-left: 36px; width: calc(100% - 36px); }
+.tk-ozel > summary.tk-ekle { display: flex; justify-content: center; padding: 16px; border: 1.5px dashed var(--accent); border-radius: 12px; color: var(--accent); font-weight: 600; cursor: pointer; }
+.tk-ozel > summary.tk-ekle:hover { background: var(--accent-soft); }
+.tag.bekle { background: var(--panel2); color: var(--muted); border: 1px solid var(--line2); }
+.ds-tk { border-color: var(--line2); border-radius: 16px; }
+.ds-tk .ds-oran { color: var(--ok); font-weight: 600; font-size: 13px; }
+.ds-bar { height: 8px; border-radius: 999px; background: var(--line2); overflow: hidden; margin: 0 0 10px; }
+.ds-bar > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.ds-tlist { gap: 12px; }
+.ds-tbtn { padding: 12px 16px; border-radius: 12px; border-color: var(--line2); gap: 12px; }
+.ds-tbtn .ds-tl-m { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ds-tbtn .ds-tl-m b { font-size: 16px; font-weight: 600; line-height: 1.35; }
+.ds-tbtn .ds-tl-m small { font-size: 13px; color: var(--muted); }
+.ds-tbtn .tag, .ds-dt-bas .tag { font-size: 13px; padding: 4px 12px; }
+.ds-tno { min-width: 28px; height: 28px; border-radius: 14px; font-size: 13px; }
+.ds-ok { font-size: 24px; color: var(--faint); }
+.ds-dt-ne { background: var(--accent-soft); border-radius: 16px; padding: 16px; margin-bottom: 12px; font-size: 16px; line-height: 1.4; }
+.ds-dt-ne small { display: block; font-size: 13px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: .02em; margin-bottom: 4px; }
+.ds-dt .card { border-radius: 16px; border-color: var(--line2); }
+.ds-adimlar { gap: 4px; }
+.ds-adimlar li { gap: 12px; padding: 8px 0; border-bottom: 0; }
+.ds-adimlar li b { font-size: 16px; font-weight: 600; }
+.ds-adimlar li small { font-size: 13px; }
+.ds-ai { width: 28px; height: 28px; font-size: 13px; background: var(--panel2); border: 1px solid var(--line); }
+.ds-adimlar li.ok .ds-ai { background: var(--ok); border-color: var(--ok); }
+.ds-adimlar li.ok b { color: var(--ink); }
+.ds-adimlar li.eksik .ds-ai { background: var(--err-bg); color: var(--err); border: 0; }
+.ds-adimlar li.eksik small { color: var(--err); }
+@media screen and (max-width: 760px) {
+  .tk-v { display: flex; flex-direction: column; min-height: calc(100dvh - 56px - env(safe-area-inset-top)); }
+  .tk-v > .tk-alt { margin-top: auto; }
+  .tk-v > :nth-last-child(2) { margin-bottom: 16px; }
+  .tk-alt { position: sticky; bottom: 0; z-index: 6; background: var(--panel); border-top: 1px solid var(--line); margin: 16px -14px calc(-40px - env(safe-area-inset-bottom)); padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); }
+  .tk-suclar { gap: 12px; }
+  .ds-dt-alt .tk-btn { padding-left: 10px; padding-right: 10px; }
+  /* dar ekranda durum etiketi başlığın altına iner, başlık tam genişlik kullanır */
+  .ds-tbtn { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; align-items: center; }
+  .ds-tbtn > .ds-tno { grid-row: 1 / span 2; }
+  .ds-tbtn > .ds-tl-m { grid-column: 2; grid-row: 1; }
+  .ds-tbtn > .tag { grid-column: 2; grid-row: 2; justify-self: start; }
+  .ds-tbtn > .ds-ok { grid-column: 3; grid-row: 1 / span 2; }
+}

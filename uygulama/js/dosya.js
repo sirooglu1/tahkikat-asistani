@@ -569,7 +569,7 @@
     /* ---------- Talimat odaklı düzen ----------
        Ana ekran: savcının talimatları listesi. Talimata dokununca o talimatın sayfası açılır (alta açılmaz);
        gereken bilgiler orada doldurulur, “← Talimatlar” ile listeye dönülür. */
-    var DUR_C = { tamam: 'ok', 'yarım': 'edit', yapılacak: 'bad', bekliyor: 'edit', devam: 'auto', acil: 'bad' };
+    var DUR_C = { tamam: 'ok', 'yarım': 'edit', yapılacak: 'auto', bekliyor: 'bekle', devam: 'auto', acil: 'bad' };
     function odakT() { return odak ? liste_t(d).filter(function (t) { return t.id === odak; })[0] || null : null; }
     function tDurum(t) {
       var h = havuzBul(t.h), k = t.k ? kisiBul(d, t.k) : null, oi = d.olayIs;
@@ -642,11 +642,13 @@
         '<div class="row" style="gap:8px;margin-top:6px"><button class="btn danger" data-dsk="dsil">' + (kayitli ? 'Dosyayı sil' : 'Vazgeç') + '</button></div></div>';
     }
     function talimatKart(acikN) {
-      var L = liste_t(d);
-      return '<section class="card ds-tk"><h3>Savcının talimatları' + (L.length ? '<span class="right ' + (acikN ? 'ds-acik' : 'ds-bitti') + '">' + (acikN ? acikN + ' talimat bekliyor' : '✓ Hepsi tamam') + '</span>' : '') + '</h3><div class="body">' +
-        (L.length ? '<p class="hint" style="margin-top:0">Talimata dokunun; gerekenleri talimatın sayfasında doldurun.</p><div class="ds-tlist">' + L.map(function (t, i) {
-          var du = tDurum(t);
-          return '<div class="ds-trow"><button type="button" class="ds-tbtn" data-dsk="tac" data-i="' + i + '"><span class="ds-tno">' + (i + 1) + '</span><span class="ds-tl-m">' + esc(DS.talimatYaz(d, t)) + '</span>' +
+      var L = liste_t(d), tm = L.length - acikN;
+      return '<section class="card ds-tk"><h3>Savcının talimatları' + (L.length ? '<span class="right ' + (acikN ? 'ds-oran' : 'ds-bitti') + '">' + (acikN ? tm + '/' + L.length + ' tamam' : '✓ Hepsi tamam') + '</span>' : '') + '</h3><div class="body">' +
+        (L.length ? '<div class="ds-bar" aria-hidden="true"><i style="width:' + Math.round(tm * 100 / L.length) + '%"></i></div><p class="hint" style="margin-top:0">Talimata dokunun; gereği talimatın kendi sayfasında yapılır.</p><div class="ds-tlist">' + L.map(function (t, i) {
+          var du = tDurum(t), h = havuzBul(t.h), k = t.k ? kisiBul(d, t.k) : null, tam = DS.talimatYaz(d, t);
+          var bas = h && h.ad && h.ad.indexOf('{') < 0 ? h.ad : tam;
+          var alt = k ? (U.formatName(k.ad) || '(adı yazılmadı)') + ' · ' + ROL[k.rol].ad : (h && h.rol ? 'kişi seçilmedi' : 'Olaya ait');
+          return '<div class="ds-trow"><button type="button" class="ds-tbtn" data-dsk="tac" data-i="' + i + '" title="' + esc(tam) + '"><span class="ds-tno">' + (i + 1) + '</span><span class="ds-tl-m"><b>' + esc(bas) + '</b><small>' + esc(alt) + '</small></span>' +
             '<span class="tag ' + DUR_C[du] + '">' + du + '</span><span class="ds-ok" aria-hidden="true">›</span></button></div>';
         }).join('') + '</div>' : '<p class="hint" style="margin-top:0">Savcı talimat verdikçe havuzdan seçin. Kişiye ait talimatta kişiyi seçer ya da adını yazarsınız.</p>') +
         '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn suc" data-dsk="havuz">+ Havuzdan talimat seç</button><button type="button" class="btn" data-dsk="ozel">+ Listede olmayan talimat yaz</button></div>' +
@@ -868,13 +870,13 @@
       return '<div class="bn-top"><button class="btn sm" data-dsk="tgeri">← Talimatlar</button>' + meta + '</div>' +
         '<div class="ds-dt-bas"><span class="ds-tno">' + (i + 1) + '/' + L.length + '</span><span class="tag ' + DUR_C[du] + '" id="ds-dt-dur">' + du + '</span></div>' +
         '<h1 class="ds-dt-h">' + esc(DS.talimatYaz(d, t)) + '</h1>' +
-        (ne ? '<div class="banner ds-dt-ne"><b>Yapılacak:</b> ' + esc(ne) + '</div>' : '') +
+        (ne ? '<div class="ds-dt-ne"><small>Yapılacak</small>' + esc(ne) + '</div>' : '') +
         '<section class="card ds-adim" id="ds-adim">' + adimIc(t) + '</section>' +
         (onz ? '<div class="ds-dt-iki"><section class="card"><div class="body">' + govde + '</div></section>' + onz + '</div>' : '<section class="card"><div class="body">' + govde + '</div></section>') +
-        '<div class="row ds-dt-alt"><button type="button" class="btn" data-dsk="tgeri">← Talimatlar</button><span style="flex:1"></span>' +
-        (i < L.length - 1 ? '<button type="button" class="btn primary" data-dsk="tac" data-i="' + (i + 1) + '">Sonraki talimat →</button>' : '<button type="button" class="btn primary" data-dsk="tgeri">Bitti, talimatlara dön</button>') + '</div>' +
         '<div class="row ds-dt-yonet">' + (i ? '<button type="button" class="linkbtn" data-dsk="tyuk" data-i="' + i + '">↑ Sırada bir üste al</button>' : '') +
-        '<button type="button" class="linkbtn ds-sil" data-dsk="tsil" data-i="' + i + '">Talimatı sil</button></div>';
+        '<button type="button" class="linkbtn ds-sil" data-dsk="tsil" data-i="' + i + '">Talimatı sil</button></div>' +
+        '<div class="tk-alt yan ds-dt-alt"><button type="button" class="btn tk-btn tk-ikincil" data-dsk="tgeri">‹ Talimatlar</button>' +
+        (i < L.length - 1 ? '<button type="button" class="btn primary tk-btn" data-dsk="tac" data-i="' + (i + 1) + '">Sonraki talimat ›</button>' : '<button type="button" class="btn primary tk-btn" data-dsk="tgeri">Bitti, talimatlara dön</button>') + '</div>';
     }
     /* Havuzdan talimat ekle; kişiye aitse kişi sorulur. Pencere açık kalır, sırayla birden fazla talimat eklenir. */
     function talimatEkle(h, k, kapat) {
