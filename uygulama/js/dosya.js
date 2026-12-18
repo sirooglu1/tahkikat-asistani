@@ -692,6 +692,8 @@
       T.Ifade.ac(f ? f.id : { tur: ifTur(k), dosyaId: d.id, kisiId: k.id });
     }
     ciz(); bagla();
+    /* "Tahkikat → Savcı ile görüştün mü? → Evet" ile gelindiyse talimat havuzu hemen açılır */
+    if (DS.havuzAcilsin) { DS.havuzAcilsin = false; havuzAc(); }
   };
 
   /* İfade ekranı için: dosyadaki kişiden kimlik */

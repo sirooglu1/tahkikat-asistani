@@ -1277,6 +1277,29 @@
     ciz();
   }
 
+  function tahkikatSoru(hayir) {
+    main.innerHTML = '<div class="view tk-soru"><h1>Tahkikat</h1><p class="lead">Talimatlar savcıdan alınır; evrak bu talimatlara göre hazırlanır.</p>' +
+      '<section class="card"><div class="body"><h2 style="margin:0;font-size:22px">Savcı ile görüştün mü?</h2>' +
+      '<div class="as-tiles"><button type="button" class="as-tile tk-evet" data-tk="evet"><b>Evet</b><span>Savcının verdiği talimatları havuzdan seç</span></button>' +
+      '<button type="button" class="as-tile tk-hayir" data-tk="hayir"><b>Hayır</b><span>Henüz görüşmedim</span></button></div>' +
+      (hayir ? '<div class="tk-ara" role="alert"><h2>Savcıyı ara ve talimat al.</h2>' +
+        '<div>Görüşmede savcıya şunları bildir:</div><ul>' +
+        '<li>Olayın tarihi, saati ve yeri</li><li>Olayın kısaca nasıl olduğu ve suç türü</li>' +
+        '<li>Şüpheli, mağdur, müşteki ve tanıkların kimlikleri</li><li>Yaralı olup olmadığı, şüphelinin yakalanıp yakalanmadığı</li>' +
+        '<li>Ele geçen delil / eşya ve kamera kaydı olup olmadığı</li></ul>' +
+        '<div class="hint" style="margin-bottom:10px">Savcının adını, görüşme saatini ve verdiği her talimatı not al. Talimat alınca aşağıdaki düğmeyle devam et.</div>' +
+        '<button type="button" class="btn primary" data-tk="evet">Savcıyla görüştüm, talimatları seç</button></div>' : '') +
+      '</div></section></div>';
+    main.querySelector('.tk-soru').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tk]'); if (!b) return;
+      if (b.dataset.tk === 'hayir') { tahkikatSoru(true); var k = $('.tk-ara'); if (k) k.scrollIntoView({ block: 'nearest' }); return; }
+      var d = S.newDosya();
+      d.savci.gorusme = U.now();
+      T.Dosya.havuzAcilsin = true;
+      go('dosya', d);
+    });
+  }
+
   var VIEWS = {
     asistan: function () { T.Asistan.ana(); },
     gozalti: function () { T.Asistan.gozalti(); },
@@ -1289,6 +1312,8 @@
     'bilgi-sihirbaz': viewSihirbaz,
     'yeni-taahhut': function () { openCase(S.newCase('taahhut')); },
     'yeni-mevcutlu': function () { openCase(S.newCase('mevcutlu')); },
+    /* Tahkikat: önce savcı ile görüşüldü mü sorulur. Evet → yeni tahkikat dosyası + talimat havuzu; Hayır → savcıyı ara */
+    tahkikat: function () { tahkikatSoru(false); },
     /* Suçüstü: a = { sonuc: 'B' | 'A' | 'yok' } (Asistan'dan savcının talimatıyla gelir) */
     'yeni-sucustu': function (a) {
       var c = S.newCase('mevcutlu'), so = a && a.sonuc;
@@ -1679,6 +1704,7 @@
   function renderHelp() {
     main.innerHTML = '<div class="view help"><h1>Kullanım Kılavuzu</h1><p class="lead">Bir olayda ya da yakalamada yapılacaklar, en az adımla.</p>' +
       '<h2>1. İlk kurulum (bir kez)</h2><p><b>Sabit Bilgiler</b> sayfasında birim (Kaş Merkez için tek düğme var), komutan, sayı kodu, personel listesi ve <b>timinizi</b> (1. imza, 2. imza, hazır bulunan) girip <b>Kaydet</b>’e basın. Yeni yakalama evrakı, tahkikat dosyası, ifade ve bilgi notu bu bilgilerle açılır; bir kayıtta imzayı değiştirirseniz yalnız o kayıt değişir. Bilgileri ana ekrandaki uygulamaya veya bilgisayara taşımak için aynı sayfadaki <b>dışa aktar / içe aktar</b> düğmelerini kullanın.</p>' +
+      '<h2>Tahkikat düğmesi</h2><p>Soldaki <b>Tahkikat</b> düğmesi önce <b>Savcı ile görüştün mü?</b> diye sorar. <b>Evet</b> derseniz yeni bir tahkikat dosyası açılır ve talimat havuzu gelir; savcının verdiği talimatları sırayla seçersiniz. <b>Hayır</b> derseniz savcıyı arayıp talimat almanız ve görüşmede bildirmeniz gerekenler hatırlatılır; görüştükten sonra aynı ekrandan devam edersiniz.</p>' +
       '<h2>2. Olayda şüpheli yakaladıysanız (suçüstü)</h2><ol><li>Soldan <b>Suçüstü Yakalama</b>’yı ya da Asistan’da <b>Olayda şüpheli yakaladım</b>’ı seçin. Asistan önce savcının talimatını sorar.</li>' +
       '<li>Şüphelinin kimliğini KPS metniyle doldurun. Suçu, olay yerini ve olayın kısa anlatımını yazın; birden fazla suçu virgülle ayırın (“Kasten Yaralama, Tehdit” → “Kasten Yaralama ve Tehdit suçlarından”). İhbar ya da olay yakalamadan önceyse <b>Olay / ihbar saati</b>ni girin: metinler olayı bu saatle, yakalamayı kendi saatiyle yazar.</li>' +
       '<li>Mağdurun kimliğini adıyla ya da <b>KPS metninden doldur</b> ile girin. Mağdur için adli muayene istem yazısı hazırlanır; mağdur ifadesinde doğum, nüfus ve adres bilgisi dahil kimlik bu kayıttan gelir.</li>' +
