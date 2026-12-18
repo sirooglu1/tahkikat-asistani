@@ -137,8 +137,9 @@
   function havuzBul(id) { return havuzTum().filter(function (h) { return h.id === id; })[0] || null; }
   function kisiBul(d, id) { return d.kisiler.filter(function (k) { return k.id === id; })[0] || null; }
   /* Talimatı dosyaya yazar: kişiye aitse kişinin evrakı (etki), olay işiyse olay tutanağı işaretlenir */
-  function talimatKoy(d, h, k) {
-    var t = { id: U.uid(), h: h.id, k: k ? k.id : null };
+  function talimatKoy(d, h, k, metin) {
+    /* Metin dosyaya kopyalanır: şablon sonradan değişse de açılmış dosya değişmez; dosyada düzenlenen metin de şablonu etkilemez */
+    var t = { id: U.uid(), h: h.id, k: k ? k.id : null, metin: metin || h.metin };
     liste_t(d).push(t);
     if (k && h.etki) Object.keys(h.etki).forEach(function (x) { if (x === 'sekil') { if (k.gz) k.gz.sekil = h.etki[x]; } else k[x] = h.etki[x]; });
     if (k && (k.gozalti || k.yakalama) && !k.yakZaman) k.yakZaman = d.olay.zaman || '';
@@ -171,14 +172,30 @@
           d.kisiler.push(k);
         }
       }
-      talimatKoy(d, h, k);
+      talimatKoy(d, h, k, s.metin);
     });
     return d;
   };
   DS.havuzBul = function (id) { return havuzBul(id); };
+  DS.havuzTum = function () { return havuzTum(); };
+  /* Metindeki yer tutucular kullanıcıya [AD] biçiminde gösterilir */
+  DS.metinGoster = function (m) { return String(m || '').split('{AD}').join('[AD]').split('{SIFAT}').join('[SIFAT]').split('{SAVCILIK}').join('[SAVCILIK]'); };
+  DS.metinAl = function (s) { return U.trim(String(s || '')).replace(/\[\s*ad\s*\]/gi, '{AD}').replace(/\[\s*s[ıi]fat\s*\]/gi, '{SIFAT}').replace(/\[\s*savc[ıi]l[ıi]k\s*\]/gi, '{SAVCILIK}').replace(/\s+/g, ' ').replace(/[\s,.;]+$/, ''); };
+  /* ---------- Suç tasnifi şablonları (Sabit bilgilerle birlikte cihazda kalıcı saklanır) ----------
+     { id, ad, kanun, aciklama, kontrol: Suç Tipi Kontrol Listesi kimliği, talimatlar: [{ h: havuz id, on: işaretli gelir, metin: şablona özel metin }] } */
+  function hazirSuclar() {
+    var ek = st().sucTalimat || {};
+    return T.Kontrol.SUCLAR.filter(function (x) { return x.talimatlar; }).map(function (x) {
+      return { id: x.id, ad: x.ad, kanun: x.kanun || '', aciklama: x.ozet || '', kontrol: x.id,
+        talimatlar: x.talimatlar.map(function (y) { return { h: y[0], on: !!y[1] }; }).concat((ek[x.id] || []).map(function (id) { return { h: id, on: false }; })) };
+    });
+  }
+  DS.hazirSuclar = hazirSuclar;
+  DS.suclar = function () { var s = st(); if (!Array.isArray(s.sucTasnif)) { s.sucTasnif = hazirSuclar(); App().saveSettings(); } return s.sucTasnif; };
+  DS.sucBul = function (id) { return DS.suclar().filter(function (x) { return x.id === id; })[0] || null; };
   DS.talimatYaz = function (d, t) {
     var h = havuzBul(t.h), k = t.k ? kisiBul(d, t.k) : null;
-    return String((h && h.metin) || t.metin || '').split('{AD}').join(k ? ad(k) : BOS).split('{SIFAT}').join(k ? ROL[k.rol].ad : '').split('{SAVCILIK}').join(savcilik(d)).replace(/\s+/g, ' ').trim();
+    return String(t.metin || (h && h.metin) || '').split('{AD}').join(k ? ad(k) : BOS).split('{SIFAT}').join(k ? ROL[k.rol].ad : '').split('{SAVCILIK}').join(savcilik(d)).replace(/\s+/g, ' ').trim();
   };
   function liste_t(d) { return Array.isArray(d.talimatlar) ? d.talimatlar : (d.talimatlar = []); }
   function talimatHavuzdan(d) {
@@ -646,7 +663,7 @@
       return '<section class="card ds-tk"><h3>Savcının talimatları' + (L.length ? '<span class="right ' + (acikN ? 'ds-oran' : 'ds-bitti') + '">' + (acikN ? tm + '/' + L.length + ' tamam' : '✓ Hepsi tamam') + '</span>' : '') + '</h3><div class="body">' +
         (L.length ? '<div class="ds-bar" aria-hidden="true"><i style="width:' + Math.round(tm * 100 / L.length) + '%"></i></div><p class="hint" style="margin-top:0">Talimata dokunun; gereği talimatın kendi sayfasında yapılır.</p><div class="ds-tlist">' + L.map(function (t, i) {
           var du = tDurum(t), h = havuzBul(t.h), k = t.k ? kisiBul(d, t.k) : null, tam = DS.talimatYaz(d, t);
-          var bas = h && h.ad && h.ad.indexOf('{') < 0 ? h.ad : tam;
+          var bas = h && h.ad && h.ad.indexOf('{') < 0 && (!t.metin || t.metin === h.metin) ? h.ad : tam;
           var alt = k ? (U.formatName(k.ad) || '(adı yazılmadı)') + ' · ' + ROL[k.rol].ad : (h && h.rol ? 'kişi seçilmedi' : 'Olaya ait');
           return '<div class="ds-trow"><button type="button" class="ds-tbtn" data-dsk="tac" data-i="' + i + '" title="' + esc(tam) + '"><span class="ds-tno">' + (i + 1) + '</span><span class="ds-tl-m"><b>' + esc(bas) + '</b><small>' + esc(alt) + '</small></span>' +
             '<span class="tag ' + DUR_C[du] + '">' + du + '</span><span class="ds-ok" aria-hidden="true">›</span></button></div>';
@@ -873,7 +890,7 @@
         (ne ? '<div class="ds-dt-ne"><small>Yapılacak</small>' + esc(ne) + '</div>' : '') +
         '<section class="card ds-adim" id="ds-adim">' + adimIc(t) + '</section>' +
         (onz ? '<div class="ds-dt-iki"><section class="card"><div class="body">' + govde + '</div></section>' + onz + '</div>' : '<section class="card"><div class="body">' + govde + '</div></section>') +
-        '<div class="row ds-dt-yonet">' + (i ? '<button type="button" class="linkbtn" data-dsk="tyuk" data-i="' + i + '">↑ Sırada bir üste al</button>' : '') +
+        '<div class="row ds-dt-yonet"><button type="button" class="linkbtn" data-dsk="tduz" data-i="' + i + '">✎ Metni bu dosya için düzenle</button>' + (i ? '<button type="button" class="linkbtn" data-dsk="tyuk" data-i="' + i + '">↑ Sırada bir üste al</button>' : '') +
         '<button type="button" class="linkbtn ds-sil" data-dsk="tsil" data-i="' + i + '">Talimatı sil</button></div>' +
         '<div class="tk-alt yan ds-dt-alt"><button type="button" class="btn tk-btn tk-ikincil" data-dsk="tgeri">‹ Talimatlar</button>' +
         (i < L.length - 1 ? '<button type="button" class="btn primary tk-btn" data-dsk="tac" data-i="' + (i + 1) + '">Sonraki talimat ›</button>' : '<button type="button" class="btn primary tk-btn" data-dsk="tgeri">Bitti, talimatlara dön</button>') + '</div>';
@@ -1033,6 +1050,20 @@
         else if (a === 'timyaz') { d.pers = S.timPers(); degisti(true); A.toast('Timiniz yazıldı.', 'ok'); }
         else if (a === 'sabit') { DS.flush(); App().go('sabit'); }
         else if (a === 'tsil') { var ts = liste_t(d)[i], hs = havuzBul(ts.h); liste_t(d).splice(i, 1); if (hs && hs.olay && !liste_t(d).some(function (t) { return t.h === hs.id; })) d.olayIs[hs.olay] = false; degisti(true); if (ts.k) A.toast('Talimat silindi. Kişinin kartındaki evrak seçimleri değişmedi; gerekirse kartta kaldırın.'); }
+        else if (a === 'tduz') {
+          var td = liste_t(d)[i], hd = havuzBul(td.h); if (!td) return;
+          A.modal('<h2>Talimatın metni</h2><div class="mbody"><p class="hint" style="margin-top:0">Yalnız bu tahkikat dosyasında değişir; Suç Tasnifleri sayfasındaki şablon aynı kalır. <b>[AD]</b> yazan yere kişinin adı gelir.</p>' +
+            '<textarea class="inp" id="tduz-m" rows="4">' + esc(DS.metinGoster(td.metin || (hd && hd.metin))) + '</textarea></div><div class="mfoot">' +
+            (hd && td.metin && td.metin !== hd.metin ? '<button class="btn" data-x="eski">Şablondaki hâline döndür</button><span class="spacer"></span>' : '') +
+            '<button class="btn" data-x="0">Vazgeç</button><button class="btn primary" data-x="1">Kaydet</button></div>', function (el) {
+            el.addEventListener('click', function (ev) {
+              var x = ev.target.closest('[data-x]'); if (!x) return;
+              if (x.dataset.x === '1') { var m = DS.metinAl($('#tduz-m', el).value); if (!m) { A.toast('Talimatı yazın.', 'err'); return; } td.metin = m; }
+              else if (x.dataset.x === 'eski') td.metin = hd.metin;
+              A.closeModal(); if (x.dataset.x !== '0') { degisti(true); A.toast('Talimat bu dosyada güncellendi.', 'ok'); }
+            });
+          });
+        }
         else if (a === 'tyuk') { var L2 = liste_t(d), t2 = L2.splice(i, 1)[0]; L2.splice(i - 1, 0, t2); degisti(true); }
         else if (a === 'yazdir') tamamMi(function () { DS.flush(); A.printHtml(DS.evrak(d).map(function (x) { return T.Html.pages([x.doc], st()); }).join('') + DS.ifadeler(d).map(function (fx) { return T.Ifade.sayfa(fx, false); }).join('')); });
         else if (a === 'word') tamamMi(function () { DS.flush(); try { A.download(T.Docx.build(DS.evrak(d).map(function (x) { return x.doc; }), st(), null), 'Tahkikat Dosyasi - ' + DS.baslik(d).replace(/[·]/g, '-') + '.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); A.toast('Word dosyası İndirilenler klasörüne kaydedildi.', 'ok'); } catch (er) { A.toast('Word dosyası oluşturulamadı: ' + er.message, 'err'); } });

@@ -1301,37 +1301,39 @@
   var tkSavci = '';   /* Tahkikat akışında yazılan, görüşülen savcının adı */
   function tkSavciYaz(d) { if (U.trim(tkSavci)) d.savci.ad = U.formatName(tkSavci); }
   function tahkikatSuc() {
-    var SUC = T.Kontrol.SUCLAR.filter(function (s) { return s.talimatlar; });
+    var SUC = T.Dosya.suclar();
     var adlar = st().savcilar.map(function (x) { return x.ad; }).concat(S.data.dosyalar.map(function (x) { return x.savci.ad; })).filter(function (x, i, a) { return U.trim(x) && a.indexOf(x) === i; });
     main.innerHTML = '<div class="view tk-soru tk-v"><h1>Tahkikat</h1><p class="lead">Savcı ile görüşüldü. Suçun türünü seçin; o suçta savcının olağan talimatları gelsin.</p>' +
       '<div class="f tk-savci"><label for="tk-savci">Görüştüğün Cumhuriyet savcısı</label><input id="tk-savci" list="tk-savci-l" autocomplete="off" placeholder="Adı SOYADI (isteğe bağlı)" value="' + esc(tkSavci) + '"><datalist id="tk-savci-l">' + adlar.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></div>' +
-      '<h2 class="tk-h2">Suç tasnifi</h2><div class="tk-suclar">' + SUC.map(function (s) { return '<button type="button" class="tk-suc" data-suc="' + s.id + '"><b>' + esc(s.ad) + '</b><span>' + esc(s.kanun) + '</span></button>'; }).join('') +
+      '<h2 class="tk-h2">Suç tasnifi</h2><div class="tk-suclar">' + SUC.map(function (s) { return '<button type="button" class="tk-suc" data-suc="' + s.id + '"><b>' + esc(s.ad || '(adsız)') + '</b><span>' + esc(s.kanun || (s.talimatlar.length + ' talimat')) + '</span></button>'; }).join('') +
       '<button type="button" class="tk-suc" data-suc=""><b>Diğer suç</b><span>Talimatları havuzdan seç</span></button></div>' +
+      '<p class="tk-yonet"><button type="button" class="linkbtn" data-yonet="1">Suç tasnifi ekle veya talimatlarını düzenle ›</button></p>' +
       '<div class="tk-alt"><button type="button" class="btn tk-btn tk-hayalet" data-geri="1">‹ Geri</button></div></div>';
     main.querySelector('#tk-savci').addEventListener('input', function (e) { tkSavci = e.target.value; });
     main.querySelector('.tk-soru').addEventListener('click', function (e) {
       if (e.target.closest('[data-geri]')) { tahkikatSoru(false); return; }
+      if (e.target.closest('[data-yonet]')) { go('suclar'); return; }
       var b = e.target.closest('[data-suc]'); if (!b) return;
       if (!b.dataset.suc) { var d = S.newDosya(); d.savci.gorusme = U.now(); tkSavciYaz(d); tkSavci = ''; T.Dosya.havuzAcilsin = true; go('dosya', d); return; }
-      tahkikatTalimat(T.Kontrol.bul(b.dataset.suc));
+      tahkikatTalimat(T.Dosya.sucBul(b.dataset.suc));
     });
   }
   /* Suça göre talimat listesi: savcının verdikleri işaretli bırakılır; kişiye ait talimatta ad yazılabilir */
   function tahkikatTalimat(suc) {
     var ROLAD = { supheli: 'Şüphelinin', magdur: 'Mağdurun', musteki: 'Müştekinin', tanik: 'Tanığın' };
-    var ROLS = T.Dosya.ROL, ek = (S.data.settings.sucTalimat || {})[suc.id] || [];
-    var satir = suc.talimatlar.map(function (x) { return { h: T.Dosya.havuzBul(x[0]), on: !!x[1], ad: '' }; })
-      .concat(ek.map(function (id) { return { h: T.Dosya.havuzBul(id), on: false, ad: '', sizin: true }; }))
+    var ROLS = T.Dosya.ROL, DS = T.Dosya;
+    /* Şablon kopyalanır: burada yapılan işaret ve metin değişiklikleri yalnız bu tahkikata aittir */
+    var satir = suc.talimatlar.map(function (x) { var h = DS.havuzBul(x.h); return { h: h, on: !!x.on, ad: '', metin: x.metin || (h && h.metin) || '', sablon: x.metin || (h && h.metin) || '' }; })
       .filter(function (x) { return x.h; });
     var savciAd = U.trim(tkSavci) ? U.formatName(tkSavci) : '';
-    main.innerHTML = '<div class="view tk-soru tk-v"><h1>' + esc(suc.ad) + '</h1><p class="lead">' + (savciAd ? 'Savcı: ' + esc(savciAd) + ' · ' : '') + esc(suc.kanun) + '. Sık verilenler işaretli geldi; <b>savcının vermediklerinin işaretini kaldırın</b>, kişilerin adını yazın.</p>' +
-      (suc.ozet ? '<div class="banner">' + esc(suc.ozet) + '</div>' : '') +
+    main.innerHTML = '<div class="view tk-soru tk-v"><h1>' + esc(suc.ad) + '</h1><p class="lead">' + [savciAd ? 'Savcı: ' + esc(savciAd) : '', esc(suc.kanun || '')].filter(Boolean).join(' · ') + '. Sık verilenler işaretli geldi; <b>savcının vermediklerinin işaretini kaldırın</b>, kişilerin adını yazın. Metni farklıysa ✎ ile yalnız bu dosya için düzeltin.</p>' +
+      (U.trim(suc.aciklama) ? '<div class="banner">' + esc(suc.aciklama) + '</div>' : '') +
       '<div class="tk-tl" id="tk-tl"></div>' +
       '<details class="tk-ozel" id="tk-ozel"><summary class="tk-ekle">+ Listede olmayan talimat ekle</summary>' + '<div class="grid">' +
       '<div class="f full"><label>Savcının talimatı</label><input id="tko-metin" autocomplete="off" placeholder="Ör. Olay yerindeki işyeri sahibinin beyanı alınsın"></div>' +
       '<div class="f"><label>Kime ait?</label><select id="tko-rol"><option value="">Olaya ait (kişi yok)</option>' + Object.keys(ROLS).map(function (r) { return '<option value="' + r + '">' + ROLS[r].ad + '</option>'; }).join('') + '</select></div>' +
       '<div class="f" id="tko-adf" hidden><label>Kişinin adı soyadı</label><input id="tko-ad" autocomplete="off" placeholder="İsteğe bağlı"></div>' +
-      '<label class="chk full"><input type="checkbox" id="tko-kaydet" checked> Sonraki ' + esc(U.low(suc.ad)) + ' dosyalarında da bu listede çıksın</label>' +
+      '<label class="chk full"><input type="checkbox" id="tko-kaydet" checked> “' + esc(suc.ad) + '” şablonuna da ekle (sonraki dosyalarda listede çıksın)</label>' +
       '<div class="f full"><button type="button" class="btn primary" data-tko="1">Listeye ekle</button></div></div></details>' +
       '<div class="tk-alt"><button type="button" class="btn primary tk-btn" data-tac="1" id="tk-ac">Tahkikat dosyasını aç</button><button type="button" class="btn tk-btn tk-hayalet" data-geri="1">‹ Suç tasnifine dön</button></div></div>';
     var v = main.querySelector('.tk-soru');
@@ -1340,7 +1342,9 @@
       $('#tk-tl', v).innerHTML = satir.map(function (x, i) {
         var r = x.h.rol && x.h.rol[0];
         return '<div class="tk-sec' + (x.on ? ' on' : '') + '" data-sr="' + i + '"><label class="tk-sec-ust"><input type="checkbox" data-ti="' + i + '"' + (x.on ? ' checked' : '') + '><span class="tk-kutu" aria-hidden="true"></span>' +
-          '<span class="tk-sec-m"><b>' + esc(x.h.ad) + (x.sizin || x.h.ozel ? ' <span class="tag auto">sizin</span>' : '') + '</b><small>' + (r ? esc(ROLS[r].ad) + ' · kişiye ait' : 'Olaya ait') + '</small></span></label>' +
+          '<span class="tk-sec-m"><b>' + esc(x.metin === x.h.metin && x.h.ad.indexOf('{') < 0 ? x.h.ad : DS.metinGoster(x.metin).replace(/\[AD\]/g, '…')) + (x.metin !== x.sablon ? ' <span class="tag auto">bu dosyada düzenlendi</span>' : '') + '</b><small>' + (r ? esc(ROLS[r].ad) + ' · kişiye ait' : 'Olaya ait') + '</small></span></label>' +
+          '<button type="button" class="tk-duzb" data-tduz="' + i + '" title="Bu dosya için düzenle" aria-label="Bu dosya için düzenle">✎</button>' +
+          (x.duz ? '<div class="tk-duz"><textarea class="inp" data-tdm="' + i + '" rows="2">' + esc(DS.metinGoster(x.metin)) + '</textarea><small><b>[AD]</b> yazan yere kişinin adı gelir. Yalnız bu tahkikatta geçerli; şablon değişmez.' + (x.metin !== x.sablon ? ' <button type="button" class="linkbtn" data-tilk="' + i + '">Şablondaki hâline döndür</button>' : '') + '</small></div>' : '') +
           (r ? '<input class="inp tk-sec-ad" data-tad="' + i + '" value="' + esc(x.ad) + '" placeholder="' + ROLAD[r] + ' adı soyadı (isteğe bağlı)" aria-label="' + ROLAD[r] + ' adı soyadı" autocomplete="off">' : '') + '</div>';
       }).join('');
       sayac();
@@ -1359,6 +1363,7 @@
     });
     /* Ad yazılınca talimat kendiliğinden işaretlenir */
     v.addEventListener('input', function (e) {
+      var di = e.target.dataset.tdm; if (di != null) { var m = DS.metinAl(e.target.value); if (m) satir[+di].metin = m; isaretle(+di, true); return; }
       var i = e.target.dataset.tad; if (i == null) return;
       satir[+i].ad = e.target.value;
       if (U.trim(e.target.value)) isaretle(+i, true);
@@ -1366,20 +1371,24 @@
     v.addEventListener('keydown', function (e) { if (e.key === 'Enter' && /^tko-/.test(e.target.id)) { e.preventDefault(); $('[data-tko]', v).click(); } });
     v.addEventListener('click', function (e) {
       if (e.target.closest('[data-geri]')) { tahkikatSuc(); return; }
+      var dz = e.target.closest('[data-tduz]');
+      if (dz) { var x0 = satir[+dz.dataset.tduz]; x0.duz = !x0.duz; ciz(); if (x0.duz) { var ta = $('[data-tdm="' + dz.dataset.tduz + '"]', v); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } return; }
+      var il = e.target.closest('[data-tilk]');
+      if (il) { var x1 = satir[+il.dataset.tilk]; x1.metin = x1.sablon; x1.duz = false; ciz(); return; }
       if (e.target.closest('[data-tko]')) {
         var r = $('#tko-rol', v).value, kay = $('#tko-kaydet', v).checked;
         var h = T.Dosya.ozelTalimat($('#tko-metin', v).value, r, kay);
         if (!h) { App.toast('Talimatı yazın.', 'err'); $('#tko-metin', v).focus(); return; }
-        if (kay) { var st = S.data.settings; st.sucTalimat = st.sucTalimat || {}; var l = st.sucTalimat[suc.id] = st.sucTalimat[suc.id] || []; if (l.indexOf(h.id) < 0) l.push(h.id); saveSettings(); }
+        if (kay && !suc.talimatlar.some(function (x) { return x.h === h.id; })) { suc.talimatlar.push({ h: h.id, on: false }); saveSettings(); }
         var ad = r ? $('#tko-ad', v).value : '', var_ = satir.filter(function (x) { return x.h === h && (!h.rol || !U.trim(x.ad) || x.ad === ad); })[0];
-        if (var_) { var_.on = true; if (ad) var_.ad = ad; } else satir.push({ h: h, on: true, ad: ad, sizin: true });
+        if (var_) { var_.on = true; if (ad) var_.ad = ad; } else satir.push({ h: h, on: true, ad: ad, metin: h.metin, sablon: h.metin });
         ciz();
         $('#tko-metin', v).value = ''; $('#tko-ad', v).value = ''; $('#tko-metin', v).focus();
         App.toast('Talimat listeye eklendi.', 'ok');
         return;
       }
       if (!e.target.closest('[data-tac]')) return;
-      var secim = satir.filter(function (x) { return x.on; }).map(function (x) { return { h: x.h.id, ad: x.ad }; });
+      var secim = satir.filter(function (x) { return x.on; }).map(function (x) { return { h: x.h.id, ad: x.ad, metin: x.metin }; });
       if (!secim.length) { App.toast('En az bir talimat işaretleyin.', 'err'); return; }
       var d = S.newDosya();
       d.savci.gorusme = U.now();
@@ -1485,6 +1494,7 @@
 
     ayarlar: function () { renderSettings(); },
     sabit: function () { renderSabit(); },
+    suclar: function () { T.Suclar.sayfa(); },
     guvenlik: function () { renderSecurity(); },
     yardim: function () { renderHelp(); }
   };
@@ -1868,6 +1878,7 @@
     main.innerHTML = '<div class="view help"><h1>Kullanım Kılavuzu</h1><p class="lead">Bir olayda ya da yakalamada yapılacaklar, en az adımla.</p>' +
       '<h2>1. İlk kurulum (bir kez)</h2><p><b>Sabit Bilgiler</b> sayfasında birim (Kaş Merkez için tek düğme var), komutan, sayı kodu, personel listesi ve <b>timinizi</b> (1. imza, 2. imza, hazır bulunan) girip <b>Kaydet</b>’e basın. Yeni yakalama evrakı, tahkikat dosyası, ifade ve bilgi notu bu bilgilerle açılır; bir kayıtta imzayı değiştirirseniz yalnız o kayıt değişir. Bilgileri ana ekrandaki uygulamaya veya bilgisayara taşımak için aynı sayfadaki <b>dışa aktar / içe aktar</b> düğmelerini kullanın.</p>' +
       '<h2>Tahkikat düğmesi</h2><p>Soldaki <b>Tahkikat</b> düğmesi önce <b>Savcı ile görüştün mü?</b> diye sorar. <b>Evet</b> derseniz suç tasnifi sorulur. <b>Hakaret</b> veya <b>Tehdit</b> seçilirse o suçta savcının olağan talimatları işaretli olarak gelir; savcının vermediklerinin işaretini kaldırır, kişilerin adını yazar ve <b>Tahkikat dosyasını aç</b> dersiniz. <b>Diğer suç</b> seçilirse talimatlar havuzdan tek tek seçilir. <b>Hayır</b> derseniz savcıyı arayıp talimat almanız ve görüşmede bildirmeniz gerekenler hatırlatılır; görüştükten sonra aynı ekrandan devam edersiniz. Suç tasnifi ekranında görüştüğünüz savcının adını da yazabilirsiniz; dosyaya kendiliğinden geçer.</p>' +
+      '<h2>Suç tasnifleri ve savcı talimatları</h2><p>Soldaki <b>Suç Tasnifleri ve Talimatlar</b> sayfasında suç tasnifi ekler, adını ve kanun maddesini düzeltir ya da silersiniz. Her suç tasnifine savcının verebileceği talimatları hazır listeden seçerek veya kendiniz yazarak eklersiniz; ✎ ile metnini düzeltir, ↑ ile sırasını değiştirir, ✕ ile çıkarırsınız. Kutusu işaretli talimatlar tahkikatta seçili gelir. Kişiye ait talimatta <b>[AD]</b> yazan yere tahkikatta kişinin adı gelir.</p><p>Tahkikatta talimat listesindeki ✎ ile bir talimatın metnini yalnız o dosya için değiştirebilir, <b>+ Listede olmayan talimat ekle</b> ile yeni talimat yazabilirsiniz. Bu değişiklikler şablonu değiştirmez; şablonda sonradan yaptığınız değişiklik de açılmış dosyaları değiştirmez. Açılmış dosyada talimatın sayfasındaki <b>Metni bu dosya için düzenle</b> bağlantısı da aynı işi görür. Şablonlar Sabit Bilgilerle birlikte yalnız bu cihazda saklanır ve <b>Sabit bilgileri dışa aktar</b> ile başka cihaza taşınır.</p>' +
       '<h2>Listede olmayan talimat</h2><p>Savcı önerilen listede olmayan bir talimat verirse, suç tasnifinden sonraki listenin altındaki <b>+ Listede olmayan talimat ekle</b> ile yazın; kime ait olduğunu (olay, şüpheli, mağdur, müşteki, tanık) seçin. <b>Sonraki … dosyalarında da çıksın</b> işaretliyse o suçu bir dahaki seçişinizde listede hazır gelir. Dosyanın içinde de talimat listesinin altındaki <b>+ Listede olmayan talimat yaz</b> düğmesiyle eklenir; <b>Havuza da kaydet</b> derseniz sonraki dosyalarda “Benim talimatlarım” altında çıkar.</p>' +
       '<h2>Talimat sayfası ve matbu tutanaklar</h2><p>Dosyanın ana ekranı savcının talimatlarıdır. Talimata dokununca kendi sayfası açılır: üstte <b>Sırasıyla yapılacaklar</b> (biten adım yeşil, eksik olanın altında neyin eksik olduğu yazar), altında doldurulacak alanlar. İfade talimatlarında ifade tutanağının, olay tutanaklarında ve matbu tutanaklarda tutanağın <b>önizlemesi</b> ve eksikleri görünür; bilgisayarda form solda, önizleme sağdadır. Kamera ve tanık araştırması, araştırma, ekran görüntüsü, telefon inceleme, ses/video ve belge teslimi, 6284 bilgilendirme, arama ve el koyma ile kendi yazdığınız talimatlar için <b>matbu tutanak</b> vardır: doldurduğunuz alanlar tutanağa yazılır, boş bıraktıklarınız noktalı kalır. Doldurulan tutanak evraka ve üst yazının ek listesine girer; <b>Bu tutanağı yazdır</b> ile tek başına da basılır. <b>Sonraki talimat →</b> ile talimatlar arasında sırayla gezilir.</p>' +
       '<h2>2. Olayda şüpheli yakaladıysanız (suçüstü)</h2><ol><li>Soldan <b>Suçüstü Yakalama</b>’yı ya da Asistan’da <b>Olayda şüpheli yakaladım</b>’ı seçin. Asistan önce savcının talimatını sorar.</li>' +

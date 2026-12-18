@@ -816,3 +816,40 @@ details.if-bol.bitti:not([open]) .tag { display: none; }
   .if-ust .tk-btn { flex: 1 1 0; }
   .if-s-acts { display: none; }
 }
+
+/* ---------- Suç tasnifi şablonları ve tahkikata özel talimat düzenleme ---------- */
+.tk-yonet { text-align: center; margin: 4px 0 8px; }
+.tk-yonet .linkbtn { font-size: 14px; font-weight: 600; }
+.tk-sec { position: relative; }
+.tk-sec-ust { padding-right: 40px; }
+.tk-duzb { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); color: var(--muted); cursor: pointer; font-size: 15px; }
+.tk-duzb:hover { color: var(--accent); border-color: var(--accent); }
+.tk-duz { display: flex; flex-direction: column; gap: 6px; }
+.tk-duz textarea { width: 100%; border-radius: 10px; }
+.tk-duz small { font-size: 12.5px; color: var(--muted); }
+.sy-liste { display: flex; flex-direction: column; gap: 8px; }
+.sy-t { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); }
+.sy-t.on { border-color: var(--accent); background: var(--accent-soft); }
+.sy-on { position: relative; margin: 2px 0 0; cursor: pointer; flex: none; }
+.sy-on input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sy-t.on .tk-kutu { background: var(--accent); border-color: var(--accent); }
+.sy-t.on .tk-kutu::after { content: '✓'; color: #fff; font-size: 13px; font-weight: 700; }
+.sy-on input:focus-visible + .tk-kutu { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.sy-m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sy-m b { font-size: 15px; font-weight: 600; line-height: 1.35; }
+.sy-m small { font-size: 12.5px; color: var(--muted); }
+.sy-acts { display: flex; gap: 4px; flex: none; }
+.sy-ik { width: 36px; height: 36px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); color: var(--muted); cursor: pointer; font-size: 15px; }
+.sy-ik:hover { color: var(--accent); border-color: var(--accent); }
+.sy-ik.sil:hover { color: var(--err); border-color: var(--err); }
+.sy-duz { flex-direction: column; align-items: stretch; border-color: var(--accent-2); }
+.sy-duz textarea, .sy-ekle textarea { width: 100%; border-radius: 10px; }
+.sy-btns { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.sy-btns .spacer { flex: 1; }
+.sy-ekle { margin-top: 12px; padding: 14px 16px; }
+@media screen and (max-width: 760px) {
+  .sy-t { flex-wrap: wrap; }
+  .sy-m { flex: 1 1 calc(100% - 48px); }
+  .sy-acts { width: 100%; justify-content: flex-end; }
+  .sy-ik { width: 44px; height: 40px; }
+}
