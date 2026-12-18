@@ -620,3 +620,19 @@ details.ds-uyd { margin: 4px 0 8px; }
 .ds-pre { white-space: pre-wrap; font: inherit; font-size: 13px; background: var(--bg, #f6f7f9); border: 1px solid var(--line2); border-radius: 8px; padding: 10px; }
 .ds-dt-yonet { gap: 16px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line2); }
 .ds-dt-yonet .ds-sil { color: var(--err); }
+.ds-adimlar { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ds-adimlar li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid var(--line2); }
+.ds-adimlar li:last-child { border-bottom: 0; }
+.ds-adimlar li small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.ds-adimlar li.eksik small { color: var(--suc); }
+.ds-ai { flex: none; width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--line2); color: var(--muted); }
+.ds-adimlar li.ok .ds-ai { background: var(--ok); color: #fff; }
+.ds-adimlar li.ok b { color: var(--muted); font-weight: 600; }
+.ds-adimlar li.eksik .ds-ai { background: var(--suc-soft); color: var(--suc); border: 1.5px solid var(--suc); }
+.ds-oniz .issues { margin-bottom: 8px; }
+.ds-prev { max-height: 75vh; padding: 10px; background: #e9ecef; border-radius: 8px; }
+@media (min-width: 1200px) {
+  .ds-dt-iki { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .ds-dt-iki > .ds-oniz { position: sticky; top: 10px; }
+}
+.ds-prev.prev-scroll { overflow: auto; }
