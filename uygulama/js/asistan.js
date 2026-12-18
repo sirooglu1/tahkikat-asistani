@@ -219,7 +219,7 @@
       '<div class="as-tiles">' + T_.map(function (x, i) { return '<button type="button" class="as-tile' + (i ? '' : ' one') + '" data-as="' + x[0] + '"><b>' + esc(x[1]) + '</b><span>' + esc(x[2]) + '</span></button>'; }).join('') + '</div>' +
       '<label class="chk" style="margin-top:16px"><input type="checkbox" id="as-acilis"' + (st().varsayilan.acilis === 'asistan' ? ' checked' : '') + '> Uygulama bu ekranla açılsın</label></div>';
     var v = main.querySelector('.view');
-    $('#as-acilis').addEventListener('change', function (e) { st().varsayilan.acilis = e.target.checked ? 'asistan' : 'kayitlar'; S.save(); });
+    $('#as-acilis').addEventListener('change', function (e) { st().varsayilan.acilis = e.target.checked ? 'asistan' : 'ana'; S.save(); });
     v.addEventListener('click', function (e) {
       var b = e.target.closest('[data-as],[data-nav],[data-nott],[data-ift]'); if (!b) return;
       if (b.dataset.nav) { A.go(b.dataset.nav); return; }

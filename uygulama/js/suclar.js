@@ -14,7 +14,7 @@
   function metin(e) { var h = D().havuzBul(e.h); return e.metin || (h && h.metin) || ''; }
   function ozet(s) {
     var n = s.talimatlar.length, on = s.talimatlar.filter(function (e) { return e.on; }).length;
-    return [s.kanun, n ? n + ' talimat' + (on ? ' · ' + on + ' işaretli gelir' : '') : 'Henüz talimat yok'].filter(Boolean).join(' · ');
+    return [s.kanun, n ? n + ' talimat' + (on ? ' · ' + on + ' sık verilen' : '') : 'Henüz talimat yok'].filter(Boolean).join(' · ');
   }
 
   function talimatSatiri(s, e, i) {
@@ -25,8 +25,8 @@
         '<div class="sy-btns">' + (e.metin ? '<button type="button" class="linkbtn" data-sy="tilk" data-s="' + s.id + '" data-i="' + i + '">Hazır metne döndür</button><span class="spacer"></span>' : '<span class="spacer"></span>') +
         '<button type="button" class="btn" data-sy="tvaz">Vazgeç</button><button type="button" class="btn primary" data-sy="tkay" data-s="' + s.id + '" data-i="' + i + '">Kaydet</button></div></div>';
     }
-    return '<div class="sy-t' + (e.on ? ' on' : '') + '"><label class="sy-on" title="Tahkikatta işaretli gelsin"><input type="checkbox" data-syon="' + i + '" data-s="' + s.id + '"' + (e.on ? ' checked' : '') + '><span class="tk-kutu" aria-hidden="true"></span></label>' +
-      '<div class="sy-m"><b>' + esc(!e.metin && h.ad && h.ad.indexOf('{') < 0 ? h.ad : D().metinGoster(metin(e))) + '</b><small>' + esc(rolYazi(h)) + (e.on ? ' · işaretli gelir' : '') + '</small></div>' +
+    return '<div class="sy-t' + (e.on ? ' on' : '') + '"><label class="sy-on" title="Sık verilen: tahkikatta üstte gelir"><input type="checkbox" data-syon="' + i + '" data-s="' + s.id + '"' + (e.on ? ' checked' : '') + '><span class="tk-kutu" aria-hidden="true"></span></label>' +
+      '<div class="sy-m"><b>' + esc(!e.metin && h.ad && h.ad.indexOf('{') < 0 ? h.ad : D().metinGoster(metin(e))) + '</b><small>' + esc(rolYazi(h)) + (e.on ? ' · sık verilen' : '') + '</small></div>' +
       '<div class="sy-acts">' + (i ? '<button type="button" class="sy-ik" data-sy="tyuk" data-s="' + s.id + '" data-i="' + i + '" title="Bir üste al" aria-label="Bir üste al">↑</button>' : '') +
       '<button type="button" class="sy-ik" data-sy="tduz" data-s="' + s.id + '" data-i="' + i + '" title="Düzenle" aria-label="Düzenle">✎</button>' +
       '<button type="button" class="sy-ik sil" data-sy="tsil" data-s="' + s.id + '" data-i="' + i + '" title="Sil" aria-label="Sil">✕</button></div></div>';
@@ -42,7 +42,7 @@
       gr.map(function (g) { return '<optgroup label="' + esc(g) + '">' + H.filter(function (h) { return (h.ozel ? 'Benim talimatlarım' : h.grup) === g; }).map(function (h) { return '<option value="' + h.id + '">' + esc(h.ad) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select></div>' +
       '<div class="f full" id="sy-yeni-f"><label>Savcının talimatı</label><textarea class="inp" id="sy-ym" rows="2" placeholder="Ör. [AD] isimli şahsın alkol muayenesi yaptırılsın"></textarea><div class="hint">Kişiye aitse <b>[AD]</b> yazın; tahkikatta oraya kişinin adı gelir.</div></div>' +
       '<div class="f" id="sy-rol-f"><label>Kime ait?</label><select id="sy-rol"><option value="">Olaya ait (kişi yok)</option>' + Object.keys(D().ROL).map(function (r) { return '<option value="' + r + '">' + esc(D().ROL[r].ad) + '</option>'; }).join('') + '</select></div>' +
-      '<label class="chk full"><input type="checkbox" id="sy-on" checked> Tahkikatta işaretli gelsin (sık verilen talimat)</label></div>' +
+      '<label class="chk full"><input type="checkbox" id="sy-on" checked> Sık verilen talimat (tahkikatta listenin üstünde gelir)</label></div>' +
       '<div class="sy-btns"><span class="spacer"></span><button type="button" class="btn" data-sy="ekvaz">Vazgeç</button><button type="button" class="btn primary" data-sy="ekle" data-s="' + s.id + '">Ekle</button></div></div>';
   }
 

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Tahkikat Asistanı – Testler</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; color: #18212c; }
+  h1 { font-size: 20px; } .ok { color: #1e7b4f; } .bad { color: #b3261e; font-weight: 600; }
+  #ozet { font-size: 16px; font-weight: 700; margin: 12px 0; } li { margin: 2px 0; }
+</style>
+<script>
+  /* Güvenlik: testler gerçek kayıtlara asla yazmaz. file:// altında uygulama ile aynı depo paylaşılabileceği için
+     tarayıcı deposuna yazma bu sayfada tamamen kapatılır; veriler yalnız bellekte tutulur. */
+  (function () { var P = Storage.prototype; P.setItem = function () {}; P.removeItem = function () {}; P.clear = function () {}; })();
+</script>
+<script src="../uygulama/js/util.js"></script>
+<script src="../uygulama/js/logolar.js"></script>
+<script src="../uygulama/js/store.js"></script>
+<script src="../uygulama/js/belgeler.js"></script>
+<script src="../uygulama/js/bilgi-notu.js"></script>
+<script src="../uygulama/js/kontrol-veri.js"></script>
+<script src="../uygulama/js/ifade.js"></script>
+<script src="../uygulama/js/asistan.js"></script>
+<script src="../uygulama/js/dosya.js"></script>
+<script src="../uygulama/js/suclar.js"></script>
+<script src="../uygulama/js/ana.js"></script>
+<script src="../uygulama/js/olay.js"></script>
+<script src="../uygulama/js/ayristir.js"></script>
+</head>
+<body>
+<h1>Tahkikat Asistanı – Otomatik testler</h1>
+<p>Yalnız uydurma verilerle çalışır; gerçek kayıtlara dokunmaz.</p>
+<div id="ozet">Çalışıyor…</div>
+<ol id="sonuc"></ol>
+<script src="testler-asamalar.js"></script>
+<script src="testler.js"></script>
+</body>
+</html>

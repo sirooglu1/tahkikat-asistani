@@ -71,7 +71,7 @@
         yaziTipi: 'Arial', puntoBuyuk: 11,
         ekler: 'Uyap Çıktısı|1\nKPS Çıktısı|1',
         bnKalip: 'kisa',            /* bilgi notu kalıbı: kisa | detayli (son seçilen) */
-        acilis: 'kayitlar'          /* uygulama açılış ekranı: kayitlar | asistan */
+        acilis: 'ana'               /* uygulama açılış ekranı: ana | asistan | kayitlar */
       },
       /* İfade tutanağı: son kullanılan ifadeyi alan / hazır bulunan (personel id) ve yer */
       ifade: { alan: '', gorev: '', yer: '', hazir: '', hgorev: '' },
@@ -97,6 +97,8 @@
 
   /* Eski sürüm ayarlarını günceller: 2027 bayram tarihleri Diyanet takvimiyle doğrulandı */
   function migrate(st) {
+    /* Ana Sayfa eklendi: eski varsayılan açılış (Kayıtlar) Ana Sayfa olur; Asistan seçenler etkilenmez */
+    if (st.varsayilan && !st.anaSayfa) { if (st.varsayilan.acilis === 'kayitlar') st.varsayilan.acilis = 'ana'; st.anaSayfa = 1; }
     /* Tim eklenmeden önceki sürüm: varsayılan düzenleyen 1. imza olur */
     if (st.tim && !st.tim.p1 && !st.tim.p2 && st.varsayilan && st.varsayilan.duzenleyen) st.tim.p1 = st.varsayilan.duzenleyen;
     if (typeof st.tatiller === 'string' && st.tatiller.indexOf('(tahmini)') >= 0) {

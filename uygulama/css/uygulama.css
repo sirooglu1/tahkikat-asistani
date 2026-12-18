@@ -853,3 +853,88 @@ details.if-bol.bitti:not([open]) .tag { display: none; }
   .sy-acts { width: 100%; justify-content: flex-end; }
   .sy-ik { width: 44px; height: 40px; }
 }
+
+/* ---------- Ana Sayfa ve Görevler ---------- */
+.an { max-width: 980px; }
+.an-bas h1 { margin-bottom: 2px; }
+.an-yeni { width: 100%; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 14px; align-items: center; text-align: left;
+  background: var(--accent); color: #fff; border: 0; border-radius: 16px; padding: 18px 20px; cursor: pointer; margin: 6px 0 14px; box-shadow: 0 2px 10px rgba(29, 92, 71, .25); }
+.an-yeni span { grid-row: 1 / span 2; font-size: 34px; line-height: 1; width: 52px; height: 52px; border-radius: 14px; background: rgba(255, 255, 255, .14); display: grid; place-items: center; }
+.an-yeni b { font-size: 20px; }
+.an-yeni small { color: #cfe5da; font-size: 13.5px; }
+.an-yeni:hover { filter: brightness(1.06); }
+.an-say { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.an-k { text-align: left; border: 1px solid var(--line2); border-left: 5px solid var(--faint); background: var(--panel); border-radius: 12px; padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
+.an-k b { font-size: 28px; line-height: 1.1; }
+.an-k span { font-weight: 600; }
+.an-k small { color: var(--muted); font-size: 12px; }
+.an-k.g-gecti { border-left-color: var(--err); } .an-k.g-gecti b { color: var(--err); }
+.an-k.g-bugun { border-left-color: #d9822b; } .an-k.g-bugun b { color: #b0601a; }
+.an-k.g-cevap { border-left-color: var(--accent-2); } .an-k.g-cevap b { color: var(--accent-2); }
+.an-k.g-acik { border-left-color: var(--accent); } .an-k.g-acik b { color: var(--accent); }
+.an-k.sifir b { color: var(--faint); }
+.an-k:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, .06); }
+.an-bol { padding: 14px 16px; margin-bottom: 14px; }
+.an-bol h3 { margin: 0 0 10px; font-size: 15px; }
+.an-liste { display: flex; flex-direction: column; gap: 6px; }
+.an-is, .an-dosya { text-align: left; width: 100%; border: 1px solid var(--line2); border-left: 4px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+.an-is:hover, .an-dosya:hover { border-color: #b9c1cc; }
+.an-is.g-gecti { border-left-color: var(--err); background: var(--err-bg); }
+.an-is.g-bugun { border-left-color: #d9822b; background: #fff6ea; }
+.an-is.g-cevap { border-left-color: var(--accent-2); }
+.an-is.g-acik { border-left-color: var(--accent); }
+.an-is.g-tamam, .an-is.g-iptal { opacity: .6; }
+.an-is-ust { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
+.an-is-ust b { font-weight: 600; }
+.an-is-alt { color: var(--muted); font-size: 12.5px; }
+.an-yuzde { font-weight: 700; color: var(--accent); }
+.an-dosya .ds-bar { margin: 4px 0 0; }
+.an-hizli { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.an-h { text-align: left; border: 1px solid var(--line2); background: var(--panel); border-radius: 12px; padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-height: 84px; }
+.an-h i { font-style: normal; font-size: 20px; }
+.an-h b { font-size: 14.5px; }
+.an-h span { color: var(--muted); font-size: 12px; }
+.an-h:hover { border-color: #b9c1cc; box-shadow: 0 2px 8px rgba(0, 0, 0, .06); }
+.an-yedek { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.an-yedek div { display: flex; flex-direction: column; gap: 2px; }
+.an-yedek.uyar { border-color: #f0c987; background: var(--warn-bg); }
+.an-filtre { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.an-cipler { display: flex; flex-wrap: wrap; gap: 6px; }
+.an-cipler .sb-cip { cursor: pointer; border-color: var(--line); background: var(--panel); color: var(--ink); }
+.an-cipler .sb-cip.secili { background: var(--accent); color: #fff; border-color: var(--accent); }
+.an-pers { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.an-pers select { min-height: 36px; }
+.an-grup { margin-bottom: 16px; }
+.an-grup h3 { font-size: 14px; margin: 0 0 8px; }
+.nav-btn.ana { font-weight: 600; flex-direction: column; align-items: flex-start; gap: 0; }
+@media (max-width: 760px) {
+  .an-say { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .an-hizli { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .an-yeni { padding: 16px; }
+  .an-yeni b { font-size: 18px; }
+  .an-k b { font-size: 24px; }
+  .an-filtre { flex-direction: column; align-items: stretch; }
+}
+.ds-gorev { margin-top: 12px; }
+.ds-gorev > summary { list-style: none; cursor: pointer; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
+.ds-gorev > summary::-webkit-details-marker { display: none; }
+.ds-gorev > summary b::after { content: ' ›'; color: var(--faint); }
+.ds-gorev[open] > summary b::after { content: ' ˅'; }
+.ds-gorev .chk.full { grid-column: 1 / -1; }
+.ds-gorev > summary { text-align: left; align-items: flex-start; }
+
+/* ---------- Yeni Olay ve savcıya arz ---------- */
+.ol { max-width: 1180px; }
+.ol .card { margin-bottom: 12px; }
+.ol-h { margin: 0 0 10px; font-size: 15px; }
+.ol-iki { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 14px; align-items: start; }
+.ol-arz { position: sticky; top: 8px; }
+.ol-pre { white-space: pre-wrap; font: 14px/1.5 var(--font); background: var(--panel2); border: 1px solid var(--line2); border-radius: 10px; padding: 12px; margin: 0 0 10px; max-height: 70vh; overflow: auto; }
+.ol-kisi { display: grid; grid-template-columns: 130px 1fr auto; gap: 6px; margin-bottom: 6px; }
+.ol-kisi select, .ol-kisi input { min-height: 40px; }
+.ol-ekle { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ol-silp { margin-top: 12px; }
+.tk-suc.secili { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.tk-sik { display: inline-block; font-size: 11px; font-weight: 700; color: var(--warn); background: var(--warn-bg); border-radius: 999px; padding: 0 7px; margin-right: 2px; }
+@media (max-width: 1100px) { .ol-iki { grid-template-columns: 1fr; } .ol-arz { position: static; } }
+@media (max-width: 760px) { .ol-kisi { grid-template-columns: 110px 1fr auto; } }

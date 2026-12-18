@@ -8,6 +8,13 @@ Yakalanan şahıslar için evrak hazırlama uygulaması. Tek veri girişiyle ü�
 
 Çıktılar doğrudan yazdırılabilir veya Word (.docx) olarak indirilebilir.
 
+Nöbet için ayrıca:
+
+- **Ana Sayfa:** Acil, bugün, cevap beklenen ve açık işlerin sayısı; son dosyalar ve son yedek tarihi.
+- **Yeni Olay:** Savcıyla görüşmeden önce olay taslağı ve kendiliğinden hazırlanan savcıya arz metni; talimatlar aynı dosyaya eklenir.
+- **Görevler:** Talimatları tim personeline atama, hatırlatma zamanı, cevap bekleniyor ve iptal durumu.
+- **Nöbet Devir Teslim:** Nöbet aralığının özeti (olaylar, devam eden işler, beklenen cevaplar, süreler); kopyala veya yazdır.
+
 ## Çalıştırma
 
 **İnternetten açmak için:** [sirooglu1.github.io/tahkikat-asistani/uygulama](https://sirooglu1.github.io/tahkikat-asistani/uygulama/) (veriler yine yalnızca sizin tarayıcınızda tutulur).
@@ -45,11 +52,15 @@ uygulama/
   js/cikti-html.js    Önizleme ve yazdırma çıktısı
   js/cikti-docx.js    Word (.docx) çıktısı (harici kütüphane yok)
   js/ayristir.js      UYAP/KPS metninden otomatik doldurma
+  js/ana.js           Ana Sayfa, Görevler, Nöbet Devir Teslim
+  js/olay.js          Yeni Olay ve savcıya arz metni
   js/uygulama.js      Ekranlar ve iş akışı
   js/logolar.js       Üst yazı logoları (Ayarlar'dan değiştirilebilir)
   sw.js               İnternetsiz açılma (dosyaları telefonda önbellekte tutar)
   manifest.webmanifest, ikon/   Ana ekrana eklenince uygulama adı ve simgesi
 ```
+
+**Testler:** `testler/testler.html` dosyasını tarayıcıda açın ya da `powershell -ExecutionPolicy Bypass -File testler\calistir.ps1` çalıştırın. Testler yalnız uydurma verilerle çalışır, kayıtlara dokunmaz. Geliştirme yol haritası: `GELISTIRME_PLANI.md`.
 
 ## Yılda bir kontrol edilecekler (Ayarlar ekranı)
 
