@@ -636,3 +636,9 @@ details.ds-uyd { margin: 4px 0 8px; }
   .ds-dt-iki > .ds-oniz { position: sticky; top: 10px; }
 }
 .ds-prev.prev-scroll { overflow: auto; }
+.tk-ozel { margin-top: 12px; }
+.tk-ozel > summary { list-style: none; display: inline-flex; }
+.tk-ozel > summary::-webkit-details-marker { display: none; }
+.tk-ozel[open] > summary { margin-bottom: 10px; }
+.tk-ozel .grid { padding: 12px; border: 1px dashed var(--line); border-radius: 10px; background: var(--panel); }
+.ds-mt-h { margin-top: 14px; }

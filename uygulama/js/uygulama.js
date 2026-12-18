@@ -1314,24 +1314,56 @@
   /* Suça göre talimat listesi: savcının verdikleri işaretli bırakılır; kişiye ait talimatta ad yazılabilir */
   function tahkikatTalimat(suc) {
     var ROLAD = { supheli: 'Şüphelinin', magdur: 'Mağdurun', musteki: 'Müştekinin', tanik: 'Tanığın' };
-    var satir = suc.talimatlar.map(function (x) { return { h: T.Dosya.havuzBul(x[0]), on: !!x[1] }; }).filter(function (x) { return x.h; });
-    main.innerHTML = '<div class="view tk-soru"><h1>Tahkikat · ' + esc(suc.ad) + '</h1><p class="lead">' + esc(suc.ad) + ' (' + esc(suc.kanun) + ') suçunda savcının olağan talimatları aşağıda. <b>Savcının verdiği talimatlar işaretli kalsın</b>, vermediklerinin işaretini kaldırın. Başka talimat varsa dosyada <b>Havuzdan talimat seç</b> ile eklersiniz.</p>' +
+    var ROLS = T.Dosya.ROL, ek = (S.data.settings.sucTalimat || {})[suc.id] || [];
+    var satir = suc.talimatlar.map(function (x) { return { h: T.Dosya.havuzBul(x[0]), on: !!x[1], ad: '' }; })
+      .concat(ek.map(function (id) { return { h: T.Dosya.havuzBul(id), on: false, ad: '', sizin: true }; }))
+      .filter(function (x) { return x.h; });
+    main.innerHTML = '<div class="view tk-soru"><h1>Tahkikat · ' + esc(suc.ad) + '</h1><p class="lead">' + esc(suc.ad) + ' (' + esc(suc.kanun) + ') suçunda savcının olağan talimatları aşağıda. <b>Savcının verdiği talimatlar işaretli kalsın</b>, vermediklerinin işaretini kaldırın. Listede olmayan bir talimat verildiyse en alttan ekleyin.</p>' +
       (suc.ozet ? '<div class="banner">' + esc(suc.ozet) + '</div>' : '') +
-      '<section class="card"><h3>Savcının talimatları</h3><div class="body"><div class="tk-tl">' + satir.map(function (x, i) {
-        return '<div class="tk-ti"><label class="chk"><input type="checkbox" data-ti="' + i + '"' + (x.on ? ' checked' : '') + '> ' + esc(x.h.ad) + '</label>' +
-          (x.h.rol ? '<input class="inp" data-tad="' + i + '" placeholder="' + ROLAD[x.h.rol[0]] + ' adı soyadı" title="İsteğe bağlı; sonra dosyada da yazabilirsiniz" autocomplete="off">' : '') + '</div>';
-      }).join('') + '</div>' +
+      '<section class="card"><h3>Savcının talimatları</h3><div class="body"><div class="tk-tl" id="tk-tl"></div>' +
+      '<details class="tk-ozel" id="tk-ozel"><summary class="btn suc">+ Listede olmayan talimat ekle</summary><div class="grid">' +
+      '<div class="f full"><label>Savcının talimatı</label><input id="tko-metin" autocomplete="off" placeholder="Ör. Olay yerindeki işyeri sahibinin beyanı alınsın"></div>' +
+      '<div class="f"><label>Kime ait?</label><select id="tko-rol"><option value="">Olaya ait (kişi yok)</option>' + Object.keys(ROLS).map(function (r) { return '<option value="' + r + '">' + ROLS[r].ad + '</option>'; }).join('') + '</select></div>' +
+      '<div class="f" id="tko-adf" hidden><label>Kişinin adı soyadı</label><input id="tko-ad" autocomplete="off" placeholder="İsteğe bağlı"></div>' +
+      '<label class="chk full"><input type="checkbox" id="tko-kaydet" checked> Sonraki ' + esc(U.low(suc.ad)) + ' dosyalarında da bu listede çıksın</label>' +
+      '<div class="f full"><button type="button" class="btn primary" data-tko="1">Listeye ekle</button></div></div></details>' +
       '<div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn primary" data-tac="1">Tahkikat dosyasını aç</button><button type="button" class="linkbtn" data-geri="1">← Suç tasnifine dön</button></div></div></section></div>';
     var v = main.querySelector('.tk-soru');
+    function ciz() {
+      $('#tk-tl', v).innerHTML = satir.map(function (x, i) {
+        return '<div class="tk-ti"><label class="chk"><input type="checkbox" data-ti="' + i + '"' + (x.on ? ' checked' : '') + '> ' + esc(x.h.ad) + (x.sizin || x.h.ozel ? ' <span class="tag auto">sizin</span>' : '') + '</label>' +
+          (x.h.rol ? '<input class="inp" data-tad="' + i + '" value="' + esc(x.ad) + '" placeholder="' + ROLAD[x.h.rol[0]] + ' adı soyadı" title="İsteğe bağlı; sonra dosyada da yazabilirsiniz" autocomplete="off">' : '') + '</div>';
+      }).join('');
+    }
+    ciz();
+    v.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t.dataset.ti != null) satir[+t.dataset.ti].on = t.checked;
+      if (t.id === 'tko-rol') { $('#tko-adf', v).hidden = !t.value; }
+    });
+    /* Ad yazılınca talimat kendiliğinden işaretlenir */
+    v.addEventListener('input', function (e) {
+      var i = e.target.dataset.tad; if (i == null) return;
+      satir[+i].ad = e.target.value;
+      if (U.trim(e.target.value)) { satir[+i].on = true; $('[data-ti="' + i + '"]', v).checked = true; }
+    });
+    v.addEventListener('keydown', function (e) { if (e.key === 'Enter' && /^tko-/.test(e.target.id)) { e.preventDefault(); $('[data-tko]', v).click(); } });
     v.addEventListener('click', function (e) {
       if (e.target.closest('[data-geri]')) { tahkikatSuc(); return; }
+      if (e.target.closest('[data-tko]')) {
+        var r = $('#tko-rol', v).value, kay = $('#tko-kaydet', v).checked;
+        var h = T.Dosya.ozelTalimat($('#tko-metin', v).value, r, kay);
+        if (!h) { App.toast('Talimatı yazın.', 'err'); $('#tko-metin', v).focus(); return; }
+        if (kay) { var st = S.data.settings; st.sucTalimat = st.sucTalimat || {}; var l = st.sucTalimat[suc.id] = st.sucTalimat[suc.id] || []; if (l.indexOf(h.id) < 0) l.push(h.id); saveSettings(); }
+        var ad = r ? $('#tko-ad', v).value : '', var_ = satir.filter(function (x) { return x.h === h && (!h.rol || !U.trim(x.ad) || x.ad === ad); })[0];
+        if (var_) { var_.on = true; if (ad) var_.ad = ad; } else satir.push({ h: h, on: true, ad: ad, sizin: true });
+        ciz();
+        $('#tko-metin', v).value = ''; $('#tko-ad', v).value = ''; $('#tko-metin', v).focus();
+        App.toast('Talimat listeye eklendi.', 'ok');
+        return;
+      }
       if (!e.target.closest('[data-tac]')) return;
-      var secim = [];
-      satir.forEach(function (x, i) {
-        if (!$('[data-ti="' + i + '"]', v).checked) return;
-        var ai = $('[data-tad="' + i + '"]', v);
-        secim.push({ h: x.h.id, ad: ai ? ai.value : '' });
-      });
+      var secim = satir.filter(function (x) { return x.on; }).map(function (x) { return { h: x.h.id, ad: x.ad }; });
       if (!secim.length) { App.toast('En az bir talimat işaretleyin.', 'err'); return; }
       var d = S.newDosya();
       d.savci.gorusme = U.now();
@@ -1341,8 +1373,6 @@
       go('dosya', d);
       App.toast(secim.length + ' talimat dosyaya yazıldı. Savcının adını ve olay bilgilerini tamamlayın.', 'ok');
     });
-    /* Ad yazılınca talimat kendiliğinden işaretlenir */
-    v.addEventListener('input', function (e) { var i = e.target.dataset.tad; if (i != null && U.trim(e.target.value)) $('[data-ti="' + i + '"]', v).checked = true; });
   }
 
   var VIEWS = {

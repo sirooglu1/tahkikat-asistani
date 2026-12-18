@@ -22,7 +22,8 @@
     { id: 'cdoktor', ad: 'Çıkış Adli Muayene İstem Yazısı', ek: 'Çıkış Adli Doktor Raporu', tur: ['mevcutlu'], dosya: true },
     { id: 'kroki', ad: 'Olay Yeri Krokisi', ek: 'Olay Yeri Krokisi', tur: ['mevcutlu'], dosya: true },
     { id: 'sevk', ad: 'Sevk / Serbest Bırakma Tutanağı', ek: 'Sevk ve Serbest Bırakma Tutanağı', tur: ['mevcutlu'] },
-    { id: 'ustyazi', ad: 'Üst Yazı', ek: null, tur: ['taahhut', 'mevcutlu'] }
+    { id: 'ustyazi', ad: 'Üst Yazı', ek: null, tur: ['taahhut', 'mevcutlu'] },
+    { id: 'tutanak', ad: 'Tutanak', ek: null, tur: [], dosya: true }
   ];
   D.DEFAULT_SET = {
     taahhut: { savci: 1, taahhut: 1, teblig: 1, ustyazi: 1 },
@@ -449,6 +450,27 @@
     return doc('elkoyma', b, { margins: m });
   };
   /* Olay yeri krokisi (tahkikat dosyası): boş çizim alanı olay yerinde elle doldurulur; açıklamalar dosyadan ya da noktalı satır */
+  /* Matbu tutanak (tahkikat dosyası talimatları): başlık, olay bilgisi, maddeler, kapanış, imzalar. Boş madde noktalı kalır, elle doldurulur. */
+  D.build.tutanak = function (x) {
+    var m = { t: 2.0, r: 2.0, b: 2.0, l: 2.5 }, cw = W - 4.5, c = x.c, t = c._tut || {}, z = x.olayZ;
+    var NOK = new Array(39).join('…');
+    var mad = [];
+    (t.maddeler || []).forEach(function (md) {
+      mad.push(P('**' + md[0] + ':**', { before: 4, after: 1 }));
+      var sat = String(md[1] || '').split(/\r?\n/).map(U.trim).filter(Boolean);
+      if (!sat.length) sat = [NOK, NOK];
+      sat.forEach(function (s) { mad.push(P(s, { align: 'justify', indent: 1.25, line: 1.3 })); });
+    });
+    var b = [].concat(SP(1), [P('**' + (t.baslik || 'TUTANAK') + '**', { align: 'center' })], SP(1), [
+      KV([['Olay Tarihi ve Saati', z ? U.dt(z) : BOS], ['Olay Yeri', x.yer], ['Suç', x.sucAd], U.trim(c.emir.dosya) ? ['Soruşturma No', x.dosya] : null], 4.5, cw)
+    ], SP(1), [P(t.giris || '', { align: 'justify', indent: 1.25, line: 1.3, after: 2 })], mad, [
+      P(t.kapanis || '', { align: 'justify', indent: 1.25, line: 1.3, before: 8 }),
+      P(t.zaman ? U.d(t.zaman) + ' Saat: ' + U.t(t.zaman) : BOS, { align: 'right', before: 6 })
+    ], SP(3), [
+      SIGN([[x.p1.ad, x.p1.rutbe, x.p1.sicil], [x.p2.ad, x.p2.rutbe, x.p2.sicil]].concat(t.imza ? [t.imza] : []), cw)
+    ]);
+    return doc('tutanak', b, { margins: m });
+  };
   D.build.kroki = function (x) {
     var m = { t: 1.8, r: 2.0, b: 1.8, l: 2.5 }, cw = W - 4.5, c = x.c, k = c._kroki || {}, z = x.olayZ, kz = k.zaman || x.elZ;
     var ack = (k.aciklama || []).map(U.safe);
