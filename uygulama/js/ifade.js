@@ -349,13 +349,20 @@
     var A = App(), main = $('#main');
     var L = S.data.ifadeler.slice().sort(function (a, b) { return ((b.tarih || '') + (b.saat || '')).localeCompare((a.tarih || '') + (a.saat || '')); });
     main.innerHTML = '<div class="view"><h1>İfade Tutanakları</h1><p class="lead">Şüpheli, müşteki, mağdur ve bilgi sahibi ifadeleri, kendi matbu kalıplarınızla. Kimlik bir yakalama kaydından veya UYAP/KPS metninden gelebilir; yazdırın ya da Word olarak alın.</p>' +
-      '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:18px"><button class="btn primary" data-if="yeni">+ Yeni ifade</button><button class="btn" data-if="bos">Boş matbu yazdır</button></div>' +
-      (L.length ? '<div class="bn-list">' + L.map(function (f) {
-        var t = TUR[f.tur] || TUR.supheli;
-        return '<div class="bn-item" data-ifac="' + f.id + '"><div class="bn-main"><b>' + esc(I.kisiAd(f) || '(isimsiz)') + '</b> <span class="tag auto">' + esc(t.ad) + '</span>' +
-          '<div class="hint">' + esc([trTarih(f.tarih) + ' ' + (f.saat || ''), tr(f.beyan.metin) ? '' : 'beyan yok'].filter(Boolean).join(' · ')) + '</div></div>' +
-          '<div class="acts"><button class="btn sm" data-ifword="' + f.id + '">Word</button><button class="btn sm danger" data-ifsil="' + f.id + '">Sil</button></div></div>';
-      }).join('') + '</div>' : '<div class="empty bn-empty">Henüz ifade tutanağı yok. “+ Yeni ifade” ile başlayın.</div>') + '</div>';
+      '<div class="if-ust"><button class="btn primary tk-btn" data-if="yeni">+ Yeni ifade</button><button class="btn tk-btn tk-ikincil" data-if="bos">Boş matbu yazdır</button></div>' +
+      (L.length ? (function () {
+        function eks(f) { var E = I.bolumEksik(f); return Object.keys(E).reduce(function (n, k) { return n + E[k].length; }, 0); }
+        function satir(f) {
+          var t = TUR[f.tur] || TUR.supheli, n = eks(f);
+          return '<div class="if-satir' + (n ? '' : ' bitti') + '" data-ifac="' + f.id + '" role="button" tabindex="0"><div class="if-s-m"><b>' + esc(I.kisiAd(f) || '(isimsiz)') + '</b>' +
+            '<small>' + esc([t.ad, U.trim(trTarih(f.tarih) + ' ' + (f.saat || ''))].filter(Boolean).join(' · ')) + '</small></div>' +
+            (n ? '<span class="tag bad">' + n + ' eksik</span>' : '<span class="tag ok">tamam</span>') +
+            '<span class="if-s-acts"><button class="btn sm" data-ifword="' + f.id + '">Word</button><button class="btn sm danger" data-ifsil="' + f.id + '">Sil</button></span><span class="sb-ok" aria-hidden="true">›</span></div>';
+        }
+        var Y = L.filter(function (f) { return eks(f); }), B = L.filter(function (f) { return !eks(f); });
+        return (Y.length ? '<h2 class="tk-h2">Devam eden <span class="if-say">' + Y.length + '</span></h2><div class="if-liste">' + Y.map(satir).join('') + '</div>' : '') +
+          (B.length ? '<details class="if-bitenler"' + (Y.length ? '' : ' open') + '><summary>Tamamlanan ifadeler <span class="if-say">' + B.length + '</span><span class="sb-ok" aria-hidden="true">›</span></summary><div class="if-liste">' + B.map(satir).join('') + '</div></details>' : '');
+      })() : '<div class="empty bn-empty">Henüz ifade tutanağı yok. “+ Yeni ifade” ile başlayın.</div>') + '</div>';
     main.querySelector('.view').addEventListener('click', function (e) {
       var b;
       if (e.target.closest('[data-if=yeni]')) { I.yeniSor(); return; }
@@ -373,6 +380,7 @@
       }
       if ((b = e.target.closest('[data-ifac]'))) I.ac(b.dataset.ifac);
     });
+    main.querySelector('.view').addEventListener('keydown', function (e) { var b = e.target.closest && e.target.closest('[data-ifac]'); if (b && e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); I.ac(b.dataset.ifac); } });
   };
 
   /* Bağlanabilecek evrak dosyaları: son kayıtlar, bağlı olan her zaman listede */
@@ -382,6 +390,37 @@
     return L;
   }
   /* Düzenleyici */
+  /* ---------- İfade formu: bölüm bölüm açılır kartlar; biten bölüm özet satırına küçülür ---------- */
+  var IF_BOL = [['tutanak', 'Tutanak'], ['alan', 'İfadeyi alan'], ['kimlik', 'Kimlik'], ['avukat', 'Avukat'], ['beyan', 'Beyan']];
+  var ifAcik = {};
+  I.bolumEksik = function (f) {
+    var k = f.kisi, E = { tutanak: [], alan: [], kimlik: [], avukat: [], beyan: [] }, p = function (b, yol, ad) { E[b].push([yol, ad]); };
+    if (!f.tarih) p('tutanak', 'tarih', 'Tarih'); if (!f.saat) p('tutanak', 'saat', 'Saat');
+    if (!tr(f.alan.ad)) p('alan', 'alan.ad', 'İfadeyi alanın adı'); if (!tr(f.yer)) p('alan', 'yer', 'Alındığı yer');
+    if (!tr(k.ad)) p('kimlik', 'kisi.ad', 'Adı'); if (!tr(k.soyad)) p('kimlik', 'kisi.soyad', 'Soyadı');
+    if (k.elle) { if (!tr(k.metin)) p('kimlik', 'kisi.metin', 'Kimlik cümlesi'); }
+    else {
+      if (!tr(k.tc)) p('kimlik', 'kisi.tc', 'T.C. no'); else if (!U.tcValid(tr(k.tc))) p('kimlik', 'kisi.tc', 'T.C. no hatalı');
+      if (k.cins !== 'E' && k.cins !== 'K') p('kimlik', '#if-cins', 'Cinsiyet');
+      if (!tr(k.baba)) p('kimlik', 'kisi.baba', 'Baba adı'); if (!tr(k.anne)) p('kimlik', 'kisi.anne', 'Anne adı');
+      if (!tr(k.adres)) p('kimlik', 'kisi.adres', 'Adres');
+    }
+    if (TUR[f.tur].av) {
+      if (avVarMi(f) && !tr(f.av.ad)) p('avukat', 'av.ad', 'Avukatın adı');
+      if (!f.av.var && I.kontrol(f).some(function (x) { return /^18 yaşından küçük/.test(x[1]); })) p('avukat', 'av.var', 'Avukat gerekli (18 yaş altı)');
+    }
+    if (!tr(f.beyan.metin)) p('beyan', 'beyan.metin', 'Beyan');
+    return E;
+  };
+  function bolAlt(f, b) {
+    var k = f.kisi, s;
+    if (b === 'tutanak') { s = f.suc && T.Kontrol.bul(f.suc); return [TUR[f.tur].ad, U.trim(trTarih(f.tarih) + ' ' + (f.saat || '')), s && s.ad].filter(Boolean).join(' · '); }
+    if (b === 'alan') return [U.trim(adFmt(f.alan.ad) + ' ' + (f.alan.rutbe || '')), f.yer].filter(Boolean).join(' · ') || 'Yazılmadı';
+    if (b === 'kimlik') return (I.kisiAd(f) || 'Adı soyadı yazılmadı') + (tr(k.tc) ? ' · T.C. ' + tr(k.tc) : '');
+    if (b === 'avukat') return f.av.var ? 'Avukat eşliğinde' + (tr(f.av.ad) ? ': Av. ' + adFmt(f.av.ad) : '') : 'Avukatsız';
+    var n = (tr(f.beyan.metin).match(/\S+/g) || []).length; return n ? n + ' kelime' : 'Henüz yazılmadı';
+  }
+  function bolGorunur(f) { return IF_BOL.filter(function (b) { return b[0] !== 'avukat' || TUR[f.tur].av; }); }
   var mob = 'form';
   I.duzenle = function (arg) {
     var A = App(), st = S.data.settings, main = $('#main');
@@ -404,53 +443,63 @@
     function fld(lbl, inner, cls, hint) { return '<div class="f' + (cls ? ' ' + cls : '') + '"><label>' + lbl + '</label>' + inner + (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>'; }
     function inp(p, v, ek) { return '<input data-f="' + p + '" value="' + esc(v == null ? '' : v) + '"' + (ek || '') + '>'; }
     function persSec(k) { return '<select data-pers="' + k + '"><option value="">Listeden seç…</option>' + st.personel.map(function (p) { return '<option value="' + p.id + '">' + esc(p.ad + (p.rutbe ? ' · ' + p.rutbe : '')) + '</option>'; }).join('') + '</select>'; }
-    var K = f.kisi;
+    var K = f.kisi, acik = ifAcik[f.id];
+    if (!acik) { var E0 = I.bolumEksik(f), ilk = bolGorunur(f).filter(function (b) { return E0[b[0]].length; })[0]; acik = ifAcik[f.id] = {}; if (ilk) acik[ilk[0]] = true; }
+    function bol(k, body) {
+      var ad = IF_BOL.filter(function (b) { return b[0] === k; })[0][1], son = k === 'beyan';
+      return '<details class="card sb-bol if-bol" data-ifb="' + k + '"' + (acik[k] ? ' open' : '') + (k === 'avukat' && !t.av ? ' hidden' : '') + '><summary>' +
+        '<span class="sb-no" id="if-no-' + k + '"></span><span class="sb-bb"><b>' + (k === 'kimlik' ? '<span id="if-kimlik-bas">' + esc(U.cap(t.kimlik)) + '</span>' : ad) + '</b><small id="if-alt-' + k + '"></small></span>' +
+        '<span id="if-tag-' + k + '"></span><span class="sb-ok" aria-hidden="true">›</span></summary><div class="body">' + body +
+        (son ? '' : '<button type="button" class="btn tk-btn tk-ikincil if-devam" data-ifdevam="' + k + '">Tamam, sonraki bölüm ›</button>') + '</div></details>';
+    }
     var html = '<div class="editor ifade-ed" data-mob="form">' +
       '<div class="ed-switch"><button type="button" data-m="form" class="on">Form</button><button type="button" data-m="prev">Önizleme <span class="cnt" id="if-cnt" hidden></span></button></div>' +
       '<div class="form-col" id="iform">' +
       (f.dosyaId && S.al('dosyalar', f.dosyaId) ? '<div class="bn-top"><button type="button" class="btn sm" data-if="dosya">← Tahkikat dosyasına dön</button></div>' : '') +
       '<div class="ed-head"><h1 id="if-baslik">' + esc(t.ad) + ' İfade Tutanağı</h1><span class="meta" id="if-meta">' + (S.al('ifadeler', f.id) ? 'Kayıtlı · ' + U.dt(f.guncelleme) : 'Yazmaya başlayınca kendiliğinden kaydedilir') + '</span></div>' +
-      '<div class="card"><h3><span class="num">1</span> Tutanak</h3><div class="body">' +
+      '<div class="tk-kart sb-ozet if-ozet" id="if-ozet"></div>' +
+      bol('tutanak',
       '<div class="if-turler">' + I.SIRA.map(function (k) { return '<button type="button" class="chip' + (f.tur === k ? ' on' : '') + '" data-tur="' + k + '">' + esc(TUR[k].ad) + '</button>'; }).join('') + '</div>' +
       '<div class="grid g3" style="margin-top:12px">' + fld('Tarih', '<input type="date" data-f="tarih" value="' + esc(f.tarih) + '">') +
       fld('Saat', '<div class="row"><input type="time" data-f="saat" value="' + esc(f.saat) + '"><button type="button" class="btn sm" data-if="simdi">Şimdi</button></div>') +
       fld('Suç tipi (sorular için)', '<select data-f="suc"><option value="">Seçilmedi</option>' + T.Kontrol.SUCLAR.map(function (s) { return '<option value="' + s.id + '"' + (f.suc === s.id ? ' selected' : '') + '>' + esc(s.ad) + '</option>'; }).join('') + '</select>') + '</div>' +
       fld('Evrak dosyası (üst yazının ek listesine girer)', '<select data-f="caseId"><option value="">Bağlı değil</option>' + dosyalar(f.caseId).map(function (c) {
         return '<option value="' + c.id + '"' + (f.caseId === c.id ? ' selected' : '') + '>' + esc([U.formatName(c.kisi.ad) || '(isimsiz)', c.emir.suc, U.d(c.olay.yakalama)].filter(Boolean).join(' · ')) + '</option>';
-      }).join('') + '</select>', 'full', 'Kimliği bir kayıttan aldığınızda o kayda kendiliğinden bağlanır.') + '</div></div>' +
-      '<div class="card"><h3><span class="num">2</span> İfadeyi Alan</h3><div class="body"><div class="grid">' +
+      }).join('') + '</select>', 'full', 'Kimliği bir kayıttan aldığınızda o kayda kendiliğinden bağlanır.')) +
+      bol('alan', '<div class="grid">' +
       fld('İfadeyi alan', persSec('alan'), 'full') + fld('Adı Soyadı', inp('alan.ad', f.alan.ad)) + fld('Rütbesi', inp('alan.rutbe', f.alan.rutbe)) +
       fld('Görevi (imzada)', inp('alan.gorev', f.alan.gorev, ' placeholder="Ör. Karakol Komutan Yrd."')) + fld('İfadenin alındığı yer', inp('yer', f.yer, ' placeholder="Ör. Kaş Merkez Jandarma Karakol Komutanlığı"')) +
-      fld('Hazır bulunan (isteğe bağlı)', persSec('hazir'), 'full') + fld('Adı Soyadı', inp('hazir.ad', f.hazir.ad)) + fld('Rütbesi', inp('hazir.rutbe', f.hazir.rutbe)) + fld('Görevi', inp('hazir.gorev', f.hazir.gorev)) +
-      '</div></div></div>' +
-      '<div class="card"><h3><span class="num">3</span> <span id="if-kimlik-bas">' + esc(U.cap(t.kimlik)) + '</span></h3><div class="body">' +
-      '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px"><button type="button" class="btn sm blue" data-if="kps">UYAP / KPS metninden doldur</button>' + (S.data.cases.length ? '<button type="button" class="btn sm" data-if="kayit">Yakalama kaydından al</button>' : '') + '</div>' +
+      '</div><h4 class="sb-ara">Hazır bulunan (isteğe bağlı)</h4><div class="grid">' +
+      fld('Listeden seç', persSec('hazir'), 'full') + fld('Adı Soyadı', inp('hazir.ad', f.hazir.ad)) + fld('Rütbesi', inp('hazir.rutbe', f.hazir.rutbe)) + fld('Görevi', inp('hazir.gorev', f.hazir.gorev)) +
+      '</div>') +
+      bol('kimlik',
+      '<div class="if-kaynak"><button type="button" class="btn tk-btn tk-ikincil" data-if="kps">UYAP / KPS metninden doldur</button>' + (S.data.cases.length ? '<button type="button" class="btn tk-btn tk-ikincil" data-if="kayit">Yakalama kaydından al</button>' : '') + '</div>' +
       '<div class="grid">' + fld('Adı', inp('kisi.ad', K.ad, ' autocomplete="off"')) + fld('Soyadı', inp('kisi.soyad', K.soyad, ' autocomplete="off"')) +
       fld('T.C. Kimlik No <span id="if-tc"></span>', inp('kisi.tc', K.tc, ' inputmode="numeric" maxlength="11"')) +
-      fld('Cinsiyeti', '<div class="seg" id="if-cins"><button type="button" data-cins="E" class="' + (K.cins === 'E' ? 'on' : '') + '">Erkek (oğlu)</button><button type="button" data-cins="K" class="' + (K.cins === 'K' ? 'on' : '') + '">Kadın (kızı)</button></div>') +
+      fld('Cinsiyeti', '<div class="seg" id="if-cins" tabindex="-1"><button type="button" data-cins="E" class="' + (K.cins === 'E' ? 'on' : '') + '">Erkek (oğlu)</button><button type="button" data-cins="K" class="' + (K.cins === 'K' ? 'on' : '') + '">Kadın (kızı)</button></div>') +
       '</div><label class="chk" style="margin-top:10px"><input type="checkbox" data-f="kisi.elle"' + (K.elle ? ' checked' : '') + '> Kimlik cümlesini elle yazacağım (yabancı uyruklu vb.)</label>' +
       '<div id="if-elle"' + (K.elle ? '' : ' hidden') + '>' + fld('Kimlik cümlesi', '<textarea data-f="kisi.metin" rows="3" placeholder="Ör. (Pasaport No: …) Suriye uyruklu, 01.01.1990 doğumlu…">' + esc(K.metin) + '</textarea>') + '</div>' +
-      '<div class="grid" id="if-kimlik"' + (K.elle ? ' hidden' : '') + ' style="margin-top:10px">' +
+      '<div id="if-kimlik"' + (K.elle ? ' hidden' : '') + '><h4 class="sb-ara">Nüfus bilgileri</h4><div class="grid">' +
       fld('Baba adı', inp('kisi.baba', K.baba)) + fld('Anne adı', inp('kisi.anne', K.anne)) + fld('Doğum yeri', inp('kisi.dyer', K.dyer)) + fld('Doğum tarihi', inp('kisi.dtar', K.dtar, ' placeholder="gg.aa.yyyy"')) +
       fld('Nüfus ili', inp('kisi.nil', K.nil)) + fld('Nüfus ilçesi', inp('kisi.nilce', K.nilce)) + fld('Nüfus mahalle/köyü', inp('kisi.nmah', K.nmah, ' placeholder="Ör. Andifli Mahallesi"'), 'full') +
+      '</div><h4 class="sb-ara">Adres ve durum</h4><div class="grid">' +
       fld('İkamet adresi', '<textarea data-f="kisi.adres" rows="2">' + esc(K.adres) + '</textarea>', 'full') +
       fld('Medeni hâli', '<select data-f="kisi.medeni"><option value="">—</option>' + I.MEDENI.map(function (x) { return '<option' + (K.medeni === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>') +
       fld('Çocuk sayısı', inp('kisi.cocuk', K.cocuk, ' inputmode="numeric"')) +
       fld('Öğrenimi', '<select data-f="kisi.egitim"><option value="">—</option>' + I.EGITIM.map(function (x) { return '<option' + (K.egitim === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>') +
-      '</div><div class="grid" style="margin-top:10px">' + fld('İşi', inp('kisi.is', K.is)) + fld('Telefonu', inp('kisi.tel', K.tel, ' inputmode="tel"')) + fld(esc(t.isyeri ? 'İş ve yerleşim yeri' : 'İş yeri adresi'), inp('kisi.isadres', K.isadres), 'full') + '</div>' +
-      '</div></div>' +
-      '<div class="card" id="if-avk"' + (t.av ? '' : ' hidden') + '><h3><span class="num">4</span> Avukat</h3><div class="body">' +
+      '</div></div><h4 class="sb-ara">İş ve iletişim</h4><div class="grid">' + fld('İşi', inp('kisi.is', K.is)) + fld('Telefonu', inp('kisi.tel', K.tel, ' inputmode="tel"')) + fld(esc(t.isyeri ? 'İş ve yerleşim yeri' : 'İş yeri adresi'), inp('kisi.isadres', K.isadres), 'full') + '</div>') +
+      bol('avukat',
       '<label class="chk"><input type="checkbox" data-f="av.var"' + (f.av.var ? ' checked' : '') + '> İfade avukat eşliğinde alınıyor</label>' +
       '<div class="grid" id="if-av"' + (f.av.var ? '' : ' hidden') + ' style="margin-top:10px">' + fld('Avukatın adı soyadı', inp('av.ad', f.av.ad)) + fld('Barosu', inp('av.baro', f.av.baro)) + fld('Baro sicil no', inp('av.sicil', f.av.sicil)) +
-      fld('Avukatın beyanı (boşsa kalıp yazılır)', '<textarea data-f="av.beyan" rows="2" placeholder="' + esc(avBeyanVars(t)) + '">' + esc(f.av.beyan) + '</textarea>', 'full') + '</div></div></div>' +
-      '<div class="card"><h3><span class="num">5</span> Beyan</h3><div class="body">' +
+      fld('Avukatın beyanı (boşsa kalıp yazılır)', '<textarea data-f="av.beyan" rows="2" placeholder="' + esc(avBeyanVars(t)) + '">' + esc(f.av.beyan) + '</textarea>', 'full') + '</div>') +
+      bol('beyan',
       '<label class="chk"><input type="checkbox" data-f="beyan.giris"' + (f.beyan.giris ? ' checked' : '') + '> Başa “Yukarıda vermiş olduğum kimlik bilgileri doğrudur…” cümlesini ekle</label>' +
       '<label class="chk"><input type="checkbox" data-f="beyan.dedi"' + (f.beyan.dedi ? ' checked' : '') + '> Sonuna “dedi.” ekle</label>' +
       '<div id="if-sorular"></div>' +
       fld('Beyan <span class="hint" id="if-say"></span>' + (T.YZ && T.YZ.acik() ? ' <button type="button" class="linkbtn" data-if="yz">Yazımı düzelt (yapay zekâ)</button>' : ''),
-        '<textarea data-f="beyan.metin" id="if-beyan" rows="12" placeholder="İfadeyi verenin anlatımı. Klavyedeki mikrofona basarak konuşarak da yazabilirsiniz.">' + esc(f.beyan.metin) + '</textarea>') +
-      '</div></div>' +
-      '<div class="row ed-actions" style="gap:8px;margin-top:6px"><button class="btn primary" data-if="yazdir">Yazdır</button><button class="btn" data-if="word">Word indir</button><span style="flex:1"></span><button class="btn danger" data-if="sil">Sil</button></div>' +
+        '<textarea data-f="beyan.metin" id="if-beyan" rows="12" placeholder="İfadeyi verenin anlatımı. Klavyedeki mikrofona basarak konuşarak da yazabilirsiniz.">' + esc(f.beyan.metin) + '</textarea>')) +
+      '<div class="if-sil"><button type="button" class="linkbtn" data-if="sil">Bu ifadeyi sil</button></div>' +
+      '<div class="tk-alt yan if-alt"><button type="button" class="btn tk-btn tk-ikincil" data-if="word">Word indir</button><button type="button" class="btn primary tk-btn" data-if="yazdir">Yazdır</button></div>' +
       '</div>' +
       '<div class="prev-col"><div class="prev-bar"><button class="btn primary" data-if="yazdir">Yazdır</button><button class="btn" data-if="word">Word indir</button><span class="spacer"></span><button class="btn sm" data-if="bosyaz">Boş matbu yazdır</button></div>' +
       '<div class="issues" id="if-issues"></div><div class="prev-scroll" id="if-scroll"><div class="prev-pages" id="if-prev"></div></div></div></div>';
@@ -478,13 +527,29 @@
         return '<div class="if-sor-g"><b>' + esc(T.Kontrol.GRUP_AD[g]) + '</b>' + (s.sorular[g] || []).map(function (q) { return '<button type="button" class="if-q" data-q="' + esc(q) + '"><span>+</span>' + esc(q) + '</button>'; }).join('') + '</div>';
       }).join('') + '<div class="hint">Soruya dokunun: beyana “SORULDU: … CEVABEN:” olarak eklenir.</div></details>';
     }
-    function degisti(yeniden) { kaydet(f); if (yeniden) { sorular(); } onizle(); $('#if-meta').textContent = 'Değişiklikler kaydediliyor…'; setTimeout(function () { if ($('#if-meta')) $('#if-meta').textContent = 'Otomatik kaydedildi · ' + U.t(U.now()); }, 700); }
+    function bolTazele() {
+      var E = I.bolumEksik(f), G = bolGorunur(f), tm = 0, L = [];
+      G.forEach(function (b, i) {
+        var k = b[0], n = E[k].length, d = $('details[data-ifb="' + k + '"]', root);
+        if (!n) tm++; E[k].forEach(function (x) { L.push([k, x]); });
+        if (d) d.classList.toggle('bitti', !n);
+        var no = $('#if-no-' + k); if (no) { no.textContent = n ? i + 1 : '✓'; no.classList.toggle('tamam', !n); }
+        var tg = $('#if-tag-' + k); if (tg) tg.innerHTML = n ? '<span class="tag bad">' + n + ' eksik</span>' : k === 'avukat' && !f.av.var ? '<span class="tag bekle">avukatsız</span>' : '<span class="tag ok">tamam</span>';
+        var al = $('#if-alt-' + k); if (al) al.textContent = bolAlt(f, k);
+      });
+      var oz = $('#if-ozet'), hep = tm === G.length;
+      if (oz) oz.innerHTML = '<div class="sb-oz-bas"><b>' + (hep ? 'Tutanak hazır' : 'Doldurulacaklar') + '</b><span class="' + (hep ? 'ds-bitti' : 'ds-oran') + '">' + (hep ? '✓ Hepsi tamam' : tm + '/' + G.length + ' bölüm tamam') + '</span></div>' +
+        '<div class="ds-bar" aria-hidden="true"><i style="width:' + Math.round(tm * 100 / G.length) + '%"></i></div>' +
+        (L.length ? '<div class="sb-cipler"><span class="hint">Eksik:</span>' + L.map(function (x) { return '<button type="button" class="sb-cip" data-ifgit="' + esc(x[1][0]) + '" data-ifbol="' + x[0] + '">' + esc(x[1][1]) + '</button>'; }).join('') + '</div>'
+          : '<p class="hint" style="margin:0">Önizlemeyi kontrol edip yazdırın veya Word olarak alın.</p>');
+    }
+    function degisti(yeniden) { kaydet(f); bolTazele(); if (yeniden) { sorular(); } onizle(); $('#if-meta').textContent = 'Değişiklikler kaydediliyor…'; setTimeout(function () { if ($('#if-meta')) $('#if-meta').textContent = 'Otomatik kaydedildi · ' + U.t(U.now()); }, 700); }
     function turAyarla(k) {
       f.tur = k; t = TUR[k];
       $$('.if-turler [data-tur]', root).forEach(function (b) { b.classList.toggle('on', b.dataset.tur === k); });
       $('#if-baslik').textContent = t.ad + ' İfade Tutanağı';
       $('#if-kimlik-bas').textContent = U.cap(t.kimlik);
-      $('#if-avk').hidden = !t.av;
+      $('details[data-ifb="avukat"]', root).hidden = !t.av;
       degisti(true);
     }
     /* Sabit Bilgiler’de yazılı olanı değiştirmez; bu ifade açıldığında boş olan alanları öğrenir (ilk kullanım) */
@@ -496,7 +561,21 @@
       Object.keys(ogren).forEach(function (k) { if (v[k] !== yeni[k]) { v[k] = yeni[k]; dg = true; } });
       if (dg) A.saveSettings();
     }
-    onizle(); sorular();
+    onizle(); sorular(); bolTazele();
+    root.addEventListener('toggle', function (e) { var d = e.target; if (d.dataset && d.dataset.ifb) acik[d.dataset.ifb] = d.open; }, true);
+    root.addEventListener('click', function (e) {
+      var g = e.target.closest('[data-ifgit],[data-ifdevam]'); if (!g) return;
+      var hedefBol, hedef;
+      if (g.dataset.ifdevam) {
+        var E = I.bolumEksik(f), L = bolGorunur(f).map(function (b) { return b[0]; }), i = L.indexOf(g.dataset.ifdevam);
+        var su = $('details[data-ifb="' + g.dataset.ifdevam + '"]', root); su.open = false; acik[g.dataset.ifdevam] = false;
+        hedefBol = L.slice(i + 1).filter(function (b) { return E[b].length; })[0] || L[i + 1];
+      } else { hedefBol = g.dataset.ifbol; hedef = g.dataset.ifgit.charAt(0) === '#' ? $(g.dataset.ifgit, root) : $('[data-f="' + g.dataset.ifgit + '"]', root); }
+      var d = hedefBol && $('details[data-ifb="' + hedefBol + '"]', root); if (!d) return;
+      d.open = true; acik[hedefBol] = true;
+      (hedef || d).scrollIntoView({ block: hedef ? 'center' : 'start', behavior: 'smooth' });
+      if (hedef) setTimeout(function () { hedef.focus({ preventScroll: true }); }, 250);
+    });
 
     root.addEventListener('input', function (e) {
       var el = e.target, p = el.dataset.f; if (!p || el.type === 'checkbox') return;
