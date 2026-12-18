@@ -315,7 +315,7 @@
     return d;
   };
   S.yeniKisi = function (rol) {
-    var k = { id: U.uid(), rol: rol, ad: '', tc: '', baba: '', anne: '', dogumYeri: '', dogumTarihi: '', nufus: '', adres: '', telefon: '', cins: 'E',
+    var k = { id: U.uid(), rol: rol, ad: '', tc: '', baba: '', anne: '', dogumYeri: '', dogumTarihi: '', nufus: '', adres: '', telefon: '', cins: '',
       ifade: true, av: false, deliller: '', doktor: false, raporNo: '' };
     if (rol === 'supheli') {
       k.haklar = true; k.sevk = true; k.yakalama = false; k.yakZaman = ''; k.mukavemet = false;

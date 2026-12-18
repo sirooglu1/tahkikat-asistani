@@ -45,7 +45,7 @@
   function CIZ(n) { return ['', 0, 0, n]; }
 
   /* ---------- Yeni kayıt ---------- */
-  I.bosKisi = function () { return { ad: '', soyad: '', tc: '', cins: 'E', baba: '', anne: '', dyer: '', dtar: '', nil: '', nilce: '', nmah: '', adres: '', medeni: '', cocuk: '', egitim: '', is: '', isadres: '', tel: '', elle: false, metin: '' }; };
+  I.bosKisi = function () { return { ad: '', soyad: '', tc: '', cins: '', baba: '', anne: '', dyer: '', dtar: '', nil: '', nilce: '', nmah: '', adres: '', medeni: '', cocuk: '', egitim: '', is: '', isadres: '', tel: '', elle: false, metin: '' }; };
   I.yeni = function (tur) {
     var st = S.data.settings, v = st.ifade || {}, d = new Date();
     var f = {
@@ -103,7 +103,7 @@
     var K = f.kisi, ad = I.kisiAd(f) || NOK;
     if (K.elle) return [[ad, 1], [' ' + (tr(K.metin) || NOK)]];
     var v = function (x) { return (x && tr(String(x))) || '.........'; };
-    var s = ' (T.C. No: ' + v(K.tc) + ') kimlik numaralı, ' + v(cap(K.baba)) + ' ve ' + v(cap(K.anne)) + ' ' + (K.cins === 'K' ? 'kızı' : 'oğlu') + ', ' +
+    var s = ' (T.C. No: ' + v(K.tc) + ') kimlik numaralı, ' + v(cap(K.baba)) + ' ve ' + v(cap(K.anne)) + ' ' + (K.cins === 'K' ? 'kızı' : K.cins === 'E' ? 'oğlu' : 'oğlu/kızı') + ', ' +
       v(U.normDate(K.dtar)) + ' ' + v(cap(K.dyer)) + ' doğumlu, ' + v(cap(K.nil)) + ' İli ' + v(cap(K.nilce)) + ' İlçesi ' + v(K.nmah) +
       ' nüfusuna kayıtlı olup halen ' + v(String(K.adres || '').replace(/\s*\n\s*/g, ' ')) + ' adresinde ikamet eder.';
     var ek = [];
@@ -293,6 +293,7 @@
       else if (!U.tcValid(tr(k.tc))) out.push(['err', 'T.C. kimlik no hatalı görünüyor (kontrol hanesi tutmuyor).']);
       if (!tr(k.baba) || !tr(k.anne)) out.push(['warn', 'Baba ve anne adı tutanakta “.........” olarak kalacak.']);
       if (!tr(k.adres)) out.push(['warn', 'İkamet adresi boş.']);
+      if (k.cins !== 'E' && k.cins !== 'K') out.push(['warn', 'Cinsiyet seçilmedi; tutanakta “oğlu/kızı” diye çıkar.']);
     }
     if (!tr(f.alan.ad)) out.push(['warn', 'İfadeyi alanın adı boş.']);
     if (!tr(f.yer)) out.push(['warn', 'İfadenin alındığı yer boş.']);
@@ -426,7 +427,7 @@
       '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px"><button type="button" class="btn sm blue" data-if="kps">UYAP / KPS metninden doldur</button>' + (S.data.cases.length ? '<button type="button" class="btn sm" data-if="kayit">Yakalama kaydından al</button>' : '') + '</div>' +
       '<div class="grid">' + fld('Adı', inp('kisi.ad', K.ad, ' autocomplete="off"')) + fld('Soyadı', inp('kisi.soyad', K.soyad, ' autocomplete="off"')) +
       fld('T.C. Kimlik No <span id="if-tc"></span>', inp('kisi.tc', K.tc, ' inputmode="numeric" maxlength="11"')) +
-      fld('Cinsiyeti', '<div class="seg" id="if-cins"><button type="button" data-cins="E" class="' + (K.cins !== 'K' ? 'on' : '') + '">Erkek (oğlu)</button><button type="button" data-cins="K" class="' + (K.cins === 'K' ? 'on' : '') + '">Kadın (kızı)</button></div>') +
+      fld('Cinsiyeti', '<div class="seg" id="if-cins"><button type="button" data-cins="E" class="' + (K.cins === 'E' ? 'on' : '') + '">Erkek (oğlu)</button><button type="button" data-cins="K" class="' + (K.cins === 'K' ? 'on' : '') + '">Kadın (kızı)</button></div>') +
       '</div><label class="chk" style="margin-top:10px"><input type="checkbox" data-f="kisi.elle"' + (K.elle ? ' checked' : '') + '> Kimlik cümlesini elle yazacağım (yabancı uyruklu vb.)</label>' +
       '<div id="if-elle"' + (K.elle ? '' : ' hidden') + '>' + fld('Kimlik cümlesi', '<textarea data-f="kisi.metin" rows="3" placeholder="Ör. (Pasaport No: …) Suriye uyruklu, 01.01.1990 doğumlu…">' + esc(K.metin) + '</textarea>') + '</div>' +
       '<div class="grid" id="if-kimlik"' + (K.elle ? ' hidden' : '') + ' style="margin-top:10px">' +

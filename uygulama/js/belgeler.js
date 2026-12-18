@@ -216,7 +216,7 @@
     x.il = v(b.il); x.ilce = v(b.ilce);
     x.karakolKisa = v(b.karakolKisa); x.karakolImza = v(b.karakolImza || b.karakolKisa);
     x.sayi = b.sayi || '';
-    x.komutan = { ad: v(st.komutan.ad), rutbe: U.safe(st.komutan.rutbe) };
+    x.komutan = { ad: v(U.formatName(st.komutan.ad || '')), rutbe: U.safe(st.komutan.rutbe) };
     x.hastane = v(g.rapor || st.varsayilan.hastane);
     /* Metinler */
     x.ozet = c.olay.ozet != null ? c.olay.ozet : D.autoOzet(x);

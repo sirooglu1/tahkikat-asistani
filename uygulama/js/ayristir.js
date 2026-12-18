@@ -30,14 +30,29 @@
     telefon: ['telefon', 'telefon no', 'tel', 'gsm', 'cep telefonu', 'cep tel', 'iletisim'],
     mahkeme: ['karar veren mahkeme', 'karar veren birim', 'birim', 'mahkeme', 'birim adi', 'arayan birim', 'talep eden birim', 'yakalama karari veren', 'karari veren', 'karar veren', 'dosya birimi'],
     dosya: ['dosya no', 'dosya numarasi', 'karar no', 'karar numarasi', 'esas no', 'sorusturma no', 'dosya', 'esas karar no', 'karar'],
-    suc: ['suc', 'suc adi', 'suc turu', 'sucu', 'suc tipi', 'suc bilgisi']
+    suc: ['suc', 'suc adi', 'suc turu', 'sucu', 'suc tipi', 'suc bilgisi'],
+    cins: ['cinsiyet', 'cinsiyeti', 'cins']
   };
   var ALL = {};
   Object.keys(LABELS).forEach(function (k) { LABELS[k].forEach(function (l) { ALL[l] = k; }); });
 
+  /* Bir satırda tek boşlukla yan yana yazılmış etiketleri ayırır: "İl: ANTALYA İlçe: KAŞ" → "İl: ANTALYA<TAB>İlçe: KAŞ" */
+  function satirBol(line) {
+    if ((line.match(/:/g) || []).length < 2) return line;
+    var re = /:/g, m, kes = [];
+    while ((m = re.exec(line))) {
+      var once = line.slice(0, m.index).replace(/\s+$/, ''), w = once.split(/\s+/);
+      for (var n = Math.min(4, w.length); n >= 1; n--) {
+        var lbl = w.slice(w.length - n).join(' ');
+        if (ALL[norm(lbl)]) { var c = once.length - lbl.length; if (c > 0 && /\s/.test(once.charAt(c - 1))) kes.push(c); break; }
+      }
+    }
+    kes.sort(function (a, b) { return b - a; }).forEach(function (c) { line = line.slice(0, c).replace(/\s+$/, '') + '\t' + line.slice(c); });
+    return line;
+  }
   function pairs(text) {
     var out = [];
-    var lines = String(text || '').replace(/\r/g, '').split('\n');
+    var lines = String(text || '').replace(/\r/g, '').split('\n').map(satirBol);
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
       /* "Etiket : Değer" veya "Etiket<TAB>Değer" (bir satırda birden çok olabilir) */
@@ -118,6 +133,7 @@
     var dn = (r.dosya || '').match(/(19|20)\d{2}\s*\/\s*[\w.-]+/);
     if (!dn) dn = flat.match(/\b(?:19|20)\d{2}\s*\/\s*\d+\b/);
     if (dn) out.dosya = dn[0].replace(/\s+/g, '');
+    if (r.cins) { var cn = norm(r.cins); if (/^(k|kadin|kiz)/.test(cn)) out.cins = 'K'; else if (/^(e|erkek)/.test(cn)) out.cins = 'E'; }
     if (r.suc) out.suc = U.titleCase(r.suc.replace(/\s*suçu?(ndan)?\s*$/i, ''));
     return out;
   };

@@ -1297,17 +1297,22 @@
     });
   }
   /* Evet → suç tasnifi: suça göre savcının olağan talimatları önerilir */
+  var tkSavci = '';   /* Tahkikat akışında yazılan, görüşülen savcının adı */
+  function tkSavciYaz(d) { if (U.trim(tkSavci)) d.savci.ad = U.formatName(tkSavci); }
   function tahkikatSuc() {
     var SUC = T.Kontrol.SUCLAR.filter(function (s) { return s.talimatlar; });
+    var adlar = st().savcilar.map(function (x) { return x.ad; }).concat(S.data.dosyalar.map(function (x) { return x.savci.ad; })).filter(function (x, i, a) { return U.trim(x) && a.indexOf(x) === i; });
     main.innerHTML = '<div class="view tk-soru"><h1>Tahkikat</h1><p class="lead">Savcı ile görüşüldü. Suçun türünü seçin; o suçta savcının olağan talimatları gelsin.</p>' +
-      '<section class="card"><div class="body"><h2 style="margin:0;font-size:22px">Suç tasnifi</h2>' +
+      '<section class="card"><div class="body"><div class="f" style="max-width:420px;margin-bottom:14px"><label>Görüştüğün Cumhuriyet savcısı</label><input id="tk-savci" list="tk-savci-l" autocomplete="off" placeholder="Adı SOYADI (isteğe bağlı)" value="' + esc(tkSavci) + '"><datalist id="tk-savci-l">' + adlar.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></div>' +
+      '<h2 style="margin:0;font-size:22px">Suç tasnifi</h2>' +
       '<div class="as-tiles">' + SUC.map(function (s) { return '<button type="button" class="as-tile" data-suc="' + s.id + '"><b>' + esc(s.ad) + '</b><span>' + esc(s.kanun) + '</span></button>'; }).join('') +
       '<button type="button" class="as-tile" data-suc=""><b>Diğer suç</b><span>Talimatları havuzdan tek tek seç</span></button></div>' +
       '<div class="row" style="margin-top:14px"><button type="button" class="linkbtn" data-geri="1">← Geri</button></div></div></section></div>';
+    main.querySelector('#tk-savci').addEventListener('input', function (e) { tkSavci = e.target.value; });
     main.querySelector('.tk-soru').addEventListener('click', function (e) {
       if (e.target.closest('[data-geri]')) { tahkikatSoru(false); return; }
       var b = e.target.closest('[data-suc]'); if (!b) return;
-      if (!b.dataset.suc) { var d = S.newDosya(); d.savci.gorusme = U.now(); T.Dosya.havuzAcilsin = true; go('dosya', d); return; }
+      if (!b.dataset.suc) { var d = S.newDosya(); d.savci.gorusme = U.now(); tkSavciYaz(d); tkSavci = ''; T.Dosya.havuzAcilsin = true; go('dosya', d); return; }
       tahkikatTalimat(T.Kontrol.bul(b.dataset.suc));
     });
   }
@@ -1367,6 +1372,7 @@
       if (!secim.length) { App.toast('En az bir talimat işaretleyin.', 'err'); return; }
       var d = S.newDosya();
       d.savci.gorusme = U.now();
+      tkSavciYaz(d); tkSavci = '';
       d.olay.suc = suc.ad;
       T.Dosya.hazirla(d, secim);
       S.yaz('dosyalar', d);
@@ -1779,7 +1785,9 @@
   function renderHelp() {
     main.innerHTML = '<div class="view help"><h1>Kullanım Kılavuzu</h1><p class="lead">Bir olayda ya da yakalamada yapılacaklar, en az adımla.</p>' +
       '<h2>1. İlk kurulum (bir kez)</h2><p><b>Sabit Bilgiler</b> sayfasında birim (Kaş Merkez için tek düğme var), komutan, sayı kodu, personel listesi ve <b>timinizi</b> (1. imza, 2. imza, hazır bulunan) girip <b>Kaydet</b>’e basın. Yeni yakalama evrakı, tahkikat dosyası, ifade ve bilgi notu bu bilgilerle açılır; bir kayıtta imzayı değiştirirseniz yalnız o kayıt değişir. Bilgileri ana ekrandaki uygulamaya veya bilgisayara taşımak için aynı sayfadaki <b>dışa aktar / içe aktar</b> düğmelerini kullanın.</p>' +
-      '<h2>Tahkikat düğmesi</h2><p>Soldaki <b>Tahkikat</b> düğmesi önce <b>Savcı ile görüştün mü?</b> diye sorar. <b>Evet</b> derseniz suç tasnifi sorulur. <b>Hakaret</b> veya <b>Tehdit</b> seçilirse o suçta savcının olağan talimatları işaretli olarak gelir; savcının vermediklerinin işaretini kaldırır, kişilerin adını yazar ve <b>Tahkikat dosyasını aç</b> dersiniz. <b>Diğer suç</b> seçilirse talimatlar havuzdan tek tek seçilir. <b>Hayır</b> derseniz savcıyı arayıp talimat almanız ve görüşmede bildirmeniz gerekenler hatırlatılır; görüştükten sonra aynı ekrandan devam edersiniz.</p>' +
+      '<h2>Tahkikat düğmesi</h2><p>Soldaki <b>Tahkikat</b> düğmesi önce <b>Savcı ile görüştün mü?</b> diye sorar. <b>Evet</b> derseniz suç tasnifi sorulur. <b>Hakaret</b> veya <b>Tehdit</b> seçilirse o suçta savcının olağan talimatları işaretli olarak gelir; savcının vermediklerinin işaretini kaldırır, kişilerin adını yazar ve <b>Tahkikat dosyasını aç</b> dersiniz. <b>Diğer suç</b> seçilirse talimatlar havuzdan tek tek seçilir. <b>Hayır</b> derseniz savcıyı arayıp talimat almanız ve görüşmede bildirmeniz gerekenler hatırlatılır; görüştükten sonra aynı ekrandan devam edersiniz. Suç tasnifi ekranında görüştüğünüz savcının adını da yazabilirsiniz; dosyaya kendiliğinden geçer.</p>' +
+      '<h2>Listede olmayan talimat</h2><p>Savcı önerilen listede olmayan bir talimat verirse, suç tasnifinden sonraki listenin altındaki <b>+ Listede olmayan talimat ekle</b> ile yazın; kime ait olduğunu (olay, şüpheli, mağdur, müşteki, tanık) seçin. <b>Sonraki … dosyalarında da çıksın</b> işaretliyse o suçu bir dahaki seçişinizde listede hazır gelir. Dosyanın içinde de talimat listesinin altındaki <b>+ Listede olmayan talimat yaz</b> düğmesiyle eklenir; <b>Havuza da kaydet</b> derseniz sonraki dosyalarda “Benim talimatlarım” altında çıkar.</p>' +
+      '<h2>Talimat sayfası ve matbu tutanaklar</h2><p>Dosyanın ana ekranı savcının talimatlarıdır. Talimata dokununca kendi sayfası açılır: üstte <b>Sırasıyla yapılacaklar</b> (biten adım yeşil, eksik olanın altında neyin eksik olduğu yazar), altında doldurulacak alanlar. İfade talimatlarında ifade tutanağının, olay tutanaklarında ve matbu tutanaklarda tutanağın <b>önizlemesi</b> ve eksikleri görünür; bilgisayarda form solda, önizleme sağdadır. Kamera ve tanık araştırması, araştırma, ekran görüntüsü, telefon inceleme, ses/video ve belge teslimi, 6284 bilgilendirme, arama ve el koyma ile kendi yazdığınız talimatlar için <b>matbu tutanak</b> vardır: doldurduğunuz alanlar tutanağa yazılır, boş bıraktıklarınız noktalı kalır. Doldurulan tutanak evraka ve üst yazının ek listesine girer; <b>Bu tutanağı yazdır</b> ile tek başına da basılır. <b>Sonraki talimat →</b> ile talimatlar arasında sırayla gezilir.</p>' +
       '<h2>2. Olayda şüpheli yakaladıysanız (suçüstü)</h2><ol><li>Soldan <b>Suçüstü Yakalama</b>’yı ya da Asistan’da <b>Olayda şüpheli yakaladım</b>’ı seçin. Asistan önce savcının talimatını sorar.</li>' +
       '<li>Şüphelinin kimliğini KPS metniyle doldurun. Suçu, olay yerini ve olayın kısa anlatımını yazın; birden fazla suçu virgülle ayırın (“Kasten Yaralama, Tehdit” → “Kasten Yaralama ve Tehdit suçlarından”). İhbar ya da olay yakalamadan önceyse <b>Olay / ihbar saati</b>ni girin: metinler olayı bu saatle, yakalamayı kendi saatiyle yazar.</li>' +
       '<li>Mağdurun kimliğini adıyla ya da <b>KPS metninden doldur</b> ile girin. Mağdur için adli muayene istem yazısı hazırlanır; mağdur ifadesinde doğum, nüfus ve adres bilgisi dahil kimlik bu kayıttan gelir.</li>' +
