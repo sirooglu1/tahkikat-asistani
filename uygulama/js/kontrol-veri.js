@@ -43,7 +43,8 @@
         bilgi: ['Olayla ilgili ne biliyor, ne gördü?', 'Olay nerede, ne zaman, kim tarafından yapıldı, nasıl başladı? Tarafları tanıyor mu? Olay yerinde başka kimler vardı?', 'Suça konu sözler tam olarak neler?'],
         supheli: ['Hakkındaki iddia ve delillere karşı ne diyor?', 'Müştekiye hakaret etti mi, ettiyse neden?', 'Delilleri neler, olayın tanıkları kimler?']
       },
-      internet: true
+      internet: true,
+      talimatlar: [['msbeyan', 1], ['sbeyan', 1], ['tbeyan', 0], ['kamera', 1], ['ekran', 1], ['telinc', 0], ['seskayit', 0], ['aleniyet', 1], ['muzekkere', 0], ['tedbir', 0], ['ikmalen', 1]]
     },
     {
       id: 'tehdit', ad: 'Tehdit', kanun: 'TCK 106', anahtar: ['tehdit'],
@@ -74,7 +75,8 @@
         bilgi: ['Olayla ilgili ne gördü, ne duydu?', 'Olay nerede, ne zaman, kimler tarafından yapıldı, nasıl başladı? Tarafları tanıyor mu? Olay yerinde başka kimler vardı?', 'Suça konu sözler tam olarak neler?', 'Olayda bir alet ya da silah kullanıldı mı?'],
         supheli: ['Hakkındaki iddia ve delillere karşı ne diyor?', 'Müştekiyi tehdit etti mi, ettiyse neden?', 'Delilleri neler, olayın tanıkları kimler?']
       },
-      internet: true
+      internet: true,
+      talimatlar: [['msbeyan', 1], ['sbeyan', 1], ['tbeyan', 0], ['kamera', 1], ['ekran', 1], ['telinc', 0], ['seskayit', 0], ['aramael', 0], ['kriminal', 0], ['muzekkere', 0], ['tedbir', 0], ['ikmalen', 1]]
     }
   ];
 

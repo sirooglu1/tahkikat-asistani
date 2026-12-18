@@ -1293,11 +1293,56 @@
     main.querySelector('.tk-soru').addEventListener('click', function (e) {
       var b = e.target.closest('[data-tk]'); if (!b) return;
       if (b.dataset.tk === 'hayir') { tahkikatSoru(true); var k = $('.tk-ara'); if (k) k.scrollIntoView({ block: 'nearest' }); return; }
+      tahkikatSuc();
+    });
+  }
+  /* Evet → suç tasnifi: suça göre savcının olağan talimatları önerilir */
+  function tahkikatSuc() {
+    var SUC = T.Kontrol.SUCLAR.filter(function (s) { return s.talimatlar; });
+    main.innerHTML = '<div class="view tk-soru"><h1>Tahkikat</h1><p class="lead">Savcı ile görüşüldü. Suçun türünü seçin; o suçta savcının olağan talimatları gelsin.</p>' +
+      '<section class="card"><div class="body"><h2 style="margin:0;font-size:22px">Suç tasnifi</h2>' +
+      '<div class="as-tiles">' + SUC.map(function (s) { return '<button type="button" class="as-tile" data-suc="' + s.id + '"><b>' + esc(s.ad) + '</b><span>' + esc(s.kanun) + '</span></button>'; }).join('') +
+      '<button type="button" class="as-tile" data-suc=""><b>Diğer suç</b><span>Talimatları havuzdan tek tek seç</span></button></div>' +
+      '<div class="row" style="margin-top:14px"><button type="button" class="linkbtn" data-geri="1">← Geri</button></div></div></section></div>';
+    main.querySelector('.tk-soru').addEventListener('click', function (e) {
+      if (e.target.closest('[data-geri]')) { tahkikatSoru(false); return; }
+      var b = e.target.closest('[data-suc]'); if (!b) return;
+      if (!b.dataset.suc) { var d = S.newDosya(); d.savci.gorusme = U.now(); T.Dosya.havuzAcilsin = true; go('dosya', d); return; }
+      tahkikatTalimat(T.Kontrol.bul(b.dataset.suc));
+    });
+  }
+  /* Suça göre talimat listesi: savcının verdikleri işaretli bırakılır; kişiye ait talimatta ad yazılabilir */
+  function tahkikatTalimat(suc) {
+    var ROLAD = { supheli: 'Şüphelinin', magdur: 'Mağdurun', musteki: 'Müştekinin', tanik: 'Tanığın' };
+    var satir = suc.talimatlar.map(function (x) { return { h: T.Dosya.havuzBul(x[0]), on: !!x[1] }; }).filter(function (x) { return x.h; });
+    main.innerHTML = '<div class="view tk-soru"><h1>Tahkikat · ' + esc(suc.ad) + '</h1><p class="lead">' + esc(suc.ad) + ' (' + esc(suc.kanun) + ') suçunda savcının olağan talimatları aşağıda. <b>Savcının verdiği talimatlar işaretli kalsın</b>, vermediklerinin işaretini kaldırın. Başka talimat varsa dosyada <b>Havuzdan talimat seç</b> ile eklersiniz.</p>' +
+      (suc.ozet ? '<div class="banner">' + esc(suc.ozet) + '</div>' : '') +
+      '<section class="card"><h3>Savcının talimatları</h3><div class="body"><div class="tk-tl">' + satir.map(function (x, i) {
+        return '<div class="tk-ti"><label class="chk"><input type="checkbox" data-ti="' + i + '"' + (x.on ? ' checked' : '') + '> ' + esc(x.h.ad) + '</label>' +
+          (x.h.rol ? '<input class="inp" data-tad="' + i + '" placeholder="' + ROLAD[x.h.rol[0]] + ' adı soyadı" title="İsteğe bağlı; sonra dosyada da yazabilirsiniz" autocomplete="off">' : '') + '</div>';
+      }).join('') + '</div>' +
+      '<div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn primary" data-tac="1">Tahkikat dosyasını aç</button><button type="button" class="linkbtn" data-geri="1">← Suç tasnifine dön</button></div></div></section></div>';
+    var v = main.querySelector('.tk-soru');
+    v.addEventListener('click', function (e) {
+      if (e.target.closest('[data-geri]')) { tahkikatSuc(); return; }
+      if (!e.target.closest('[data-tac]')) return;
+      var secim = [];
+      satir.forEach(function (x, i) {
+        if (!$('[data-ti="' + i + '"]', v).checked) return;
+        var ai = $('[data-tad="' + i + '"]', v);
+        secim.push({ h: x.h.id, ad: ai ? ai.value : '' });
+      });
+      if (!secim.length) { App.toast('En az bir talimat işaretleyin.', 'err'); return; }
       var d = S.newDosya();
       d.savci.gorusme = U.now();
-      T.Dosya.havuzAcilsin = true;
+      d.olay.suc = suc.ad;
+      T.Dosya.hazirla(d, secim);
+      S.yaz('dosyalar', d);
       go('dosya', d);
+      App.toast(secim.length + ' talimat dosyaya yazıldı. Savcının adını ve olay bilgilerini tamamlayın.', 'ok');
     });
+    /* Ad yazılınca talimat kendiliğinden işaretlenir */
+    v.addEventListener('input', function (e) { var i = e.target.dataset.tad; if (i != null && U.trim(e.target.value)) $('[data-ti="' + i + '"]', v).checked = true; });
   }
 
   var VIEWS = {
@@ -1704,7 +1749,7 @@
   function renderHelp() {
     main.innerHTML = '<div class="view help"><h1>Kullanım Kılavuzu</h1><p class="lead">Bir olayda ya da yakalamada yapılacaklar, en az adımla.</p>' +
       '<h2>1. İlk kurulum (bir kez)</h2><p><b>Sabit Bilgiler</b> sayfasında birim (Kaş Merkez için tek düğme var), komutan, sayı kodu, personel listesi ve <b>timinizi</b> (1. imza, 2. imza, hazır bulunan) girip <b>Kaydet</b>’e basın. Yeni yakalama evrakı, tahkikat dosyası, ifade ve bilgi notu bu bilgilerle açılır; bir kayıtta imzayı değiştirirseniz yalnız o kayıt değişir. Bilgileri ana ekrandaki uygulamaya veya bilgisayara taşımak için aynı sayfadaki <b>dışa aktar / içe aktar</b> düğmelerini kullanın.</p>' +
-      '<h2>Tahkikat düğmesi</h2><p>Soldaki <b>Tahkikat</b> düğmesi önce <b>Savcı ile görüştün mü?</b> diye sorar. <b>Evet</b> derseniz yeni bir tahkikat dosyası açılır ve talimat havuzu gelir; savcının verdiği talimatları sırayla seçersiniz. <b>Hayır</b> derseniz savcıyı arayıp talimat almanız ve görüşmede bildirmeniz gerekenler hatırlatılır; görüştükten sonra aynı ekrandan devam edersiniz.</p>' +
+      '<h2>Tahkikat düğmesi</h2><p>Soldaki <b>Tahkikat</b> düğmesi önce <b>Savcı ile görüştün mü?</b> diye sorar. <b>Evet</b> derseniz suç tasnifi sorulur. <b>Hakaret</b> veya <b>Tehdit</b> seçilirse o suçta savcının olağan talimatları işaretli olarak gelir; savcının vermediklerinin işaretini kaldırır, kişilerin adını yazar ve <b>Tahkikat dosyasını aç</b> dersiniz. <b>Diğer suç</b> seçilirse talimatlar havuzdan tek tek seçilir. <b>Hayır</b> derseniz savcıyı arayıp talimat almanız ve görüşmede bildirmeniz gerekenler hatırlatılır; görüştükten sonra aynı ekrandan devam edersiniz.</p>' +
       '<h2>2. Olayda şüpheli yakaladıysanız (suçüstü)</h2><ol><li>Soldan <b>Suçüstü Yakalama</b>’yı ya da Asistan’da <b>Olayda şüpheli yakaladım</b>’ı seçin. Asistan önce savcının talimatını sorar.</li>' +
       '<li>Şüphelinin kimliğini KPS metniyle doldurun. Suçu, olay yerini ve olayın kısa anlatımını yazın; birden fazla suçu virgülle ayırın (“Kasten Yaralama, Tehdit” → “Kasten Yaralama ve Tehdit suçlarından”). İhbar ya da olay yakalamadan önceyse <b>Olay / ihbar saati</b>ni girin: metinler olayı bu saatle, yakalamayı kendi saatiyle yazar.</li>' +
       '<li>Mağdurun kimliğini adıyla ya da <b>KPS metninden doldur</b> ile girin. Mağdur için adli muayene istem yazısı hazırlanır; mağdur ifadesinde doğum, nüfus ve adres bilgisi dahil kimlik bu kayıttan gelir.</li>' +

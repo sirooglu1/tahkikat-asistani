@@ -120,6 +120,15 @@
     { id: 'foto', grup: 'Dosyaya eklenecekler', ad: 'Olay yeri fotoğrafları çekilsin', metin: 'Olay yeri fotoğrafları çekilerek dosyaya eklensin', is: true, ek: 'Olay Yeri Fotoğrafları' },
     { id: 'kayit', grup: 'Dosyaya eklenecekler', ad: 'Belge ve kamera kayıtları eklensin', metin: 'Olayla ilgili belge ve kamera kayıtları varsa dosyaya eklensin', is: true },
     { id: 'kaza', grup: 'Dosyaya eklenecekler', ad: 'Kaza tespit raporu eklensin', metin: 'Kaza tespit raporu dosyaya eklensin', is: true, ek: 'Kaza Tespit Raporu' },
+    /* Hakaret / tehdit (Suç Tipi Kontrol Listesi'ndeki yapılacak işlemlerden) */
+    { id: 'ekran', grup: 'Hakaret / tehdit', ad: 'Yazışmaların ekran görüntüleri eklensin', metin: 'Suça konu yazışma ve mesajların ekran görüntüleri alınarak dosyaya eklensin', is: true, ek: 'Ekran Görüntüleri' },
+    { id: 'telinc', grup: 'Hakaret / tehdit', ad: 'Müştekinin rızasıyla telefonu incelensin', metin: 'Müştekinin rızasıyla telefonu/bilgisayarı incelenerek suça konu yazışmalar tutanağa bağlansın', is: true },
+    { id: 'seskayit', grup: 'Hakaret / tehdit', ad: 'Ses / video kayıtları incelensin', metin: 'Müştekinin sunduğu ses ve video kayıtları incelenerek tutanağa bağlansın', is: true },
+    { id: 'aleniyet', grup: 'Hakaret / tehdit', ad: 'Olay yerinin herkese açık olup olmadığı yazılsın', metin: 'Olay yerinin herkese açık bir yer olup olmadığı ifade ve tutanaklarda açıkça belirtilsin' },
+    { id: 'aramael', grup: 'Hakaret / tehdit', ad: 'Arama ve elkoyma kararı talep edilsin', metin: 'Suç delillerinin tespiti için arama ve elkoyma kararı talep edilsin, bulunan suç unsurlarına el konulsun', is: true },
+    { id: 'kriminal', grup: 'Hakaret / tehdit', ad: 'Silah ve svaplar kriminale gönderilsin', metin: 'Olay yerinde sistematik inceleme yapılsın; şüphelinin el-yüz svapları, ele geçen silah ve deliller kriminal incelemeye gönderilsin', is: true },
+    { id: 'muzekkere', grup: 'Hakaret / tehdit', ad: 'Yer sağlayıcıya ve BTK’ya müzekkere yazılsın', metin: 'Suç internet ortamında işlendiğinden yer sağlayıcıya ve BTK’ya müzekkere yazılsın', is: true },
+    { id: 'tedbir', grup: 'Hakaret / tehdit', ad: '6284 s. Kanun tedbirleri uygulansın', metin: '6284 sayılı Kanun kapsamında koruyucu ve önleyici tedbirlere ilişkin işlemler yapılsın', is: true },
     { id: 'ikmalen', grup: 'Evrak', ad: 'Evrak ikmalen gönderilsin', metin: 'Tahkikat evrakı ikmalen gönderilsin' }
   ];
   DS.HAVUZ = HAVUZ;
@@ -127,6 +136,30 @@
   function havuzTum() { return HAVUZ.concat(ozelHavuz()); }
   function havuzBul(id) { return havuzTum().filter(function (h) { return h.id === id; })[0] || null; }
   function kisiBul(d, id) { return d.kisiler.filter(function (k) { return k.id === id; })[0] || null; }
+  /* Talimatı dosyaya yazar: kişiye aitse kişinin evrakı (etki), olay işiyse olay tutanağı işaretlenir */
+  function talimatKoy(d, h, k) {
+    var t = { id: U.uid(), h: h.id, k: k ? k.id : null };
+    liste_t(d).push(t);
+    if (k && h.etki) Object.keys(h.etki).forEach(function (x) { if (x === 'sekil') { if (k.gz) k.gz.sekil = h.etki[x]; } else k[x] = h.etki[x]; });
+    if (k && (k.gozalti || k.yakalama) && !k.yakZaman) k.yakZaman = d.olay.zaman || '';
+    if (h.olay) d.olayIs[h.olay] = true;
+    return t;
+  }
+  /* Suç tasnifinden seçilen talimatlarla dosyayı hazırlar. secim: [{ h: havuz id, ad: kişinin adı (kişiye aitse) }] */
+  DS.hazirla = function (d, secim) {
+    secim.forEach(function (s) {
+      var h = havuzBul(s.h); if (!h) return;
+      var k = null;
+      if (h.rol) {
+        k = S.yeniKisi(h.rol[0]); k.ad = U.formatName(s.ad || ''); k.ifade = false;
+        if (k.rol === 'supheli') { k.haklar = false; k.sevk = false; }
+        d.kisiler.push(k);
+      }
+      talimatKoy(d, h, k);
+    });
+    return d;
+  };
+  DS.havuzBul = function (id) { return havuzBul(id); };
   DS.talimatYaz = function (d, t) {
     var h = havuzBul(t.h), k = t.k ? kisiBul(d, t.k) : null;
     return String((h && h.metin) || t.metin || '').split('{AD}').join(k ? ad(k) : BOS).split('{SIFAT}').join(k ? ROL[k.rol].ad : '').split('{SAVCILIK}').join(savcilik(d)).replace(/\s+/g, ' ').trim();
@@ -517,11 +550,7 @@
     }
     /* Havuzdan talimat ekle; kişiye aitse kişi sorulur. Pencere açık kalır, sırayla birden fazla talimat eklenir. */
     function talimatEkle(h, k) {
-      var t = { id: U.uid(), h: h.id, k: k ? k.id : null };
-      liste_t(d).push(t);
-      if (k && h.etki) Object.keys(h.etki).forEach(function (x) { if (x === 'sekil') { if (k.gz) k.gz.sekil = h.etki[x]; } else k[x] = h.etki[x]; });
-      if (k && (k.gozalti || k.yakalama) && !k.yakZaman) k.yakZaman = d.olay.zaman || '';
-      if (h.olay) d.olayIs[h.olay] = true;
+      var t = talimatKoy(d, h, k);
       degisti(true); havuzAc(DS.talimatYaz(d, t));
     }
     function havuzAc(son) {
