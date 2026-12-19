@@ -256,7 +256,7 @@ Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek i
 - Suç tasnifinden sonra talimatlar artık **kendiliğinden işaretli gelmez**; sık verilenler üstte ve “sık” etiketli gelir (kullanıcının kapsamlı geliştirme isteği gereği).
 
 ## Değişiklik günlüğü
-- 20.12.2026: Aşama Y (kişi yok / başka adreste tutanağı) tamamlandı, yayınlanmadı (`tahkikat-v23`); testler 58/58.
+- 20.12.2026: Aşama Y (kişi yok / başka adreste tutanağı) tamamlandı ve canlı sitede (commit 4c5421d, `tahkikat-v23`; sonraki yayında `tahkikat-v24`); testler 58/58.
 - 20.12.2026: Aşama M (fotoğraf, delil teslimi, svap, adres araştırması tutanakları; imzadan imtina) tamamlandı ve canlı sitede (commit e4b5513, `tahkikat-v22`; sonraki yayında `tahkikat-v23`); testler 55/55.
 - 20.12.2026: Aşama K (bozuk kayıt koruması) tamamlandı ve canlı sitede (commit 1896bf5, `tahkikat-v21`; sonraki yayında `tahkikat-v22`); testler 52/52.
 - 20.12.2026: Aşama U tamamlandı (5 başlıklı menü, sade Ana Sayfa, geri dönüş, kısa başlıklar, kapalı otomatik bölümler); testler 49/49.
