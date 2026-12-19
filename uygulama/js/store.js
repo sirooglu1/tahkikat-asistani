@@ -5,6 +5,7 @@
   var T = root.T = root.T || {};
   var U = T.U;
   var KEY = 'tahkikat.v1';
+  var KEY_BOZUK = 'tahkikat.v1.bozuk';   /* okunamayan eski kaydın el değmemiş kopyası */
   var S = T.Store = {};
 
   S.DEFAULT_HOLIDAYS = [
@@ -135,13 +136,39 @@
     S.data.cases.forEach(function (c) { S.tamamla(c); });
   }
 
+  /* ---------- Bozuk kayıt koruması ----------
+     Depodaki veri okunamazsa uygulama boş açılır; ama eski veri silinmez:
+     önce ayrı bir anahtara aynen kopyalanır. Kopyalanamazsa (yer yoksa) kaydetme kapatılır,
+     böylece eski verinin üzerine yazılmaz. Kullanıcı uyarılır ve eski veriyi indirebilir. */
+  S.bozuk = null;         /* { saklandi: bool, hata: '...' } */
+  S.saltOku = false;      /* true iken S.save depoya yazmaz */
+  function bozukSakla(r) {
+    try {
+      var eski = localStorage.getItem(KEY_BOZUK), yeni = JSON.stringify({ tarih: new Date().toISOString(), ham: r });
+      if (eski && JSON.parse(eski).ham === r) return true;
+      if (eski) localStorage.setItem(KEY_BOZUK + '.' + Date.now(), eski);   /* önceki kopyayı da kaybetme */
+      localStorage.setItem(KEY_BOZUK, yeni);
+      return true;
+    } catch (e) { return false; }
+  }
+  S.yuklemeHatasi = function (hata) {
+    var r = S.raw();
+    S.bozuk = { saklandi: r ? bozukSakla(r) : true, hata: String(hata && hata.message || hata || '') };
+    if (!S.bozuk.saklandi) S.saltOku = true;
+    S.envelope = null;
+    S.data = S.bosVeri();
+  };
+  S.bozukKopya = function () { try { return localStorage.getItem(KEY_BOZUK); } catch (e) { return null; } };
+  S.bozukSil = function () { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(KEY_BOZUK) === 0) localStorage.removeItem(k); }); } catch (e) { /* yok */ } };
+
   /* Şifresiz yükleme. Şifreliyse false döner (önce unlock gerekir). */
   S.load = function () {
     var r = S.raw();
     if (!r) { fromPlain(null); return true; }
-    var obj; try { obj = JSON.parse(r); } catch (e) { obj = null; }
-    if (obj && obj.enc) { S.envelope = obj; return false; }
-    fromPlain(obj);
+    var obj; try { obj = JSON.parse(r); } catch (e) { S.yuklemeHatasi('Kayıt dosyası okunamadı (' + e.message + ')'); return true; }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) { S.yuklemeHatasi('Kayıt beklenen biçimde değil'); return true; }
+    if (obj.enc) { S.envelope = obj; return false; }
+    try { fromPlain(obj); } catch (e) { S.yuklemeHatasi(e); }
     return true;
   };
 
@@ -179,6 +206,10 @@
 
   var saving = Promise.resolve();
   S.save = function () {
+    if (S.saltOku) {
+      if (root.T.App && T.App.toast) T.App.toast('Kaydedilmedi: okunamayan eski kayıt korunuyor. Önce onu indirin (uyarı penceresi).', 'err');
+      return Promise.resolve();
+    }
     var snapshot = anlik();
     saving = saving.then(function () {
       if (S.key) {
@@ -226,7 +257,7 @@
       return S.save();
     });
   };
-  S.wipe = function () { localStorage.removeItem(KEY); S.key = null; fromPlain(null); };
+  S.wipe = function () { localStorage.removeItem(KEY); S.bozukSil(); S.bozuk = null; S.saltOku = false; S.key = null; fromPlain(null); };
 
   /* Otomatik silme: belirtilen günden eski kayıtları temizler. Silinen sayısını döndürür. */
   S.purgeOld = function () {

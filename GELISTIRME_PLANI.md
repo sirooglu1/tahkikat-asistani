@@ -181,6 +181,13 @@ Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek i
 - [x] U11 Test: otomatik testler 49/49; tarayıcıda telefon ve masaüstünde kurgusal dosya (2 suç, müşteki + şüpheli, savcı, 3 talimat, ifade, taslak tutanak, evraklar, üst yazı ve ek listesi, kontrol, yenileme sonrası kayıt) denendi. Önceki tutarsızlıklar (oran, taslak tutanağın ek listesine girmesi, adım işaretleri, eksik sayıları, sayaçlar, geri dönüş, savcı eksik) yeniden doğrulandı.
 - Yapılmayan: koyu tema yok (yeni özellik olurdu); emojiler yalnız menü, Ana Sayfa, Tahkikat ve Görevler’den kaldırıldı.
 
+## Aşama K – Bozuk kayıt koruması (20.12.2026)
+- [x] K1 Depodaki kayıt okunamazsa (bozuk JSON, beklenmeyen biçim, taşıma hatası) uygulama boş açılır ama eski veri silinmez: önce `tahkikat.v1.bozuk` anahtarına aynen kopyalanır (önceki kopya varsa o da korunur)
+- [x] K2 Kopya alınamazsa (cihazda yer yok) kaydetme kapanır; eski verinin üzerine yazılmaz. Kullanıcı eski kaydı indirince açılır
+- [x] K3 Açılışta “Kayıtlar okunamadı” penceresi: Eski kaydı indir, yedekten geri yükleme yönlendirmesi
+- [x] K4 Yedek ve Gizlilik’te saklanan eski kayıt için İndir / Sil (silme onaylı); Tüm verileri sil bu kopyayı da siler
+- [x] K5 Test: 3 yeni otomatik test (bellekte sahte depo; test sayfası gerçek depoya yazmaz) → 52/52; tarayıcıda uydurma bozuk kayıtla pencere, Tamam sonrası kaydetme, İndir/Sil bandı ve sağlam kayıtla uyarısız açılış denendi
+
 ## Sonraki aşamalar (henüz başlanmadı)
 ### Aşama 5 – Dosya kontrolü ve toplu hazırlama
 - [ ] “Dosyayı Kontrol Et”: hatalar / uyarılar / tamamlananlar ayrı; tıklayınca ilgili alana gider (mevcut `DS.uyarilar` genişletilir)
@@ -230,6 +237,7 @@ Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek i
 - Suç tasnifinden sonra talimatlar artık **kendiliğinden işaretli gelmez**; sık verilenler üstte ve “sık” etiketli gelir (kullanıcının kapsamlı geliştirme isteği gereği).
 
 ## Değişiklik günlüğü
+- 20.12.2026: Aşama K (bozuk kayıt koruması) tamamlandı, yayınlanmadı (`tahkikat-v21`); testler 52/52.
 - 20.12.2026: Aşama U tamamlandı (5 başlıklı menü, sade Ana Sayfa, geri dönüş, kısa başlıklar, kapalı otomatik bölümler); testler 49/49.
 - 20.12.2026: Aşama D tamamlandı (4 sekme, Yapılacaklar, ＋ Yeni işlem, evrak durumları, merkezi eksik kontrolü, tek ilerleme, savcı doğrulama, veriye göre adım işaretleri); testler 49/49.
 - 19.12.2026: Aşama T tamamlandı (Tahkikatlarım, 4 adımlı yeni tahkikat, sekmeli dosya ekranı, kontrol, ek görüşme, bağsız ifadeyi bağlama); testler 36/36.

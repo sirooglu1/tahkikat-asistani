@@ -276,4 +276,62 @@
     var ad2 = D.evrak(d).ekTum.map(function (l) { return l.split('|')[0]; });
     E().dogru(ad2.indexOf('Araştırma Tutanağı') < ad2.indexOf('Kamera ve Tanık Araştırma Tutanağı'), 'sıra uygulanmadı');
   });
+  /* ---------- Bozuk kayıt koruması ----------
+     Test sayfası tarayıcı deposuna yazmayı kapatır; bu testler bellekte duran sahte bir depo kullanır. */
+  function sahteDepoIle(fn) {
+    var o = {}, ozel = { dolu: false };
+    Object.defineProperties(o, {
+      getItem: { value: function (k) { return Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null; } },
+      setItem: { value: function (k, v) { if (ozel.dolu) throw new Error('QuotaExceededError'); o[k] = String(v); } },
+      removeItem: { value: function (k) { delete o[k]; } }
+    });
+    var S = T.Store, eski = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', { value: o, configurable: true, writable: true });
+    S.bozuk = null; S.saltOku = false; S.envelope = null;
+    try { fn(o, ozel); } finally {
+      if (eski) Object.defineProperty(window, 'localStorage', eski); else delete window.localStorage;
+      S.bozuk = null; S.saltOku = false; S.envelope = null;
+    }
+  }
+  t('Bozuk kayıt: uygulama boş açılır, eski veri silinmez ve ayrıca saklanır', function () {
+    sahteDepoIle(function (depo) {
+      var S = T.Store, ham = '{"settings":{"kurulumTamam":true,"birim":{"tam":"Kurgusal Karakol"}},"cases":[{"id":"x"'; /* yarım kalmış JSON */
+      depo.setItem('tahkikat.v1', ham);
+      E().esit(S.load(), true, 'açılış');
+      E().dogru(S.bozuk && S.bozuk.saklandi, 'bozuk kayıt işaretlenmedi');
+      E().esit(S.data.cases.length, 0, 'boş veri');
+      E().esit(depo.getItem('tahkikat.v1'), ham, 'eski kayıt yerinde');
+      E().esit(JSON.parse(S.bozukKopya()).ham, ham, 'kopya');
+      E().esit(S.saltOku, false, 'kopya alındıysa kaydetme açık');
+      S.load(); /* ikinci açılış aynı kopyayı çoğaltmaz */
+      E().esit(Object.keys(depo).filter(function (k) { return k.indexOf('tahkikat.v1.bozuk') === 0; }).length, 1, 'tek kopya');
+      S.bozukSil();
+      E().esit(S.bozukKopya(), null, 'kopya silindi');
+      E().esit(depo.getItem('tahkikat.v1'), ham, 'kopyayı silmek asıl kayda dokunmaz');
+    });
+  });
+  t('Bozuk kayıt: kopya alınamazsa kaydetme kapanır, eski verinin üzerine yazılmaz', function () {
+    sahteDepoIle(function (depo, ozel) {
+      var S = T.Store, ham = 'bozuk{';
+      depo.setItem('tahkikat.v1', ham);
+      ozel.dolu = true;
+      S.load();
+      ozel.dolu = false;
+      E().dogru(S.bozuk && !S.bozuk.saklandi, 'saklanamadı işaretlenmedi');
+      E().esit(S.saltOku, true, 'kaydetme kapalı');
+      S.data.settings.kurulumTamam = true;
+      E().kaydetAsil.call(S);
+      E().esit(depo.getItem('tahkikat.v1'), ham, 'üzerine yazılmadı');
+    });
+  });
+  t('Sağlam kayıt: normal açılır, uyarı yok', function () {
+    sahteDepoIle(function (depo) {
+      var S = T.Store;
+      depo.setItem('tahkikat.v1', JSON.stringify({ settings: { kurulumTamam: true }, cases: [{ id: 'k1', tip: 'taahhut', kisi: {} }] }));
+      S.load();
+      E().esit(S.bozuk, null, 'uyarı');
+      E().esit(S.data.cases.length, 1, 'kayıt');
+      E().esit(S.data.settings.kurulumTamam, true, 'sabit bilgiler');
+    });
+  });
 })();

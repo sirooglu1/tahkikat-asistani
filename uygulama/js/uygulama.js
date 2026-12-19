@@ -1684,6 +1684,7 @@
   function renderSecurity() {
     var s = st(), enc = !!S.key, cok = S.cryptoOk();
     var html = '<div class="view"><h1>Yedek ve Gizlilik</h1><p class="lead">Kişisel veriler bu bilgisayardan dışarı gönderilmez. Aşağıdaki ayarlarla yerel depolamayı da koruma altına alabilirsiniz.</p>';
+    if (S.bozukKopya()) html += '<div class="banner warn">Daha önce okunamayan eski bir kayıt bu cihazda saklanıyor. <button class="linkbtn" id="bz-g-indir">İndir</button> · <button class="linkbtn" id="bz-g-sil">Sil</button></div>';
     html += scard('Uygulama nasıl korunuyor?', '<ul style="margin:0;padding-left:18px">' +
       '<li>Uygulama sunucu veya bulut kullanmaz. Sayfanın güvenlik politikası (CSP) dış adreslere <b>her türlü veri bağlantısını engeller</b>; internet yalnızca uygulamanın kendi dosyalarını indirmek için kullanılır, ana ekrana eklenince internetsiz de açılır.</li>' +
       '<li>Kayıtlar yalnızca bu cihazdaki tarayıcı deposunda tutulur.</li>' +
@@ -1716,6 +1717,11 @@
     });
     v.addEventListener('click', function (e) {
       var t = e.target;
+      if (t.id === 'bz-g-indir') { App.bozukIndir(); return; }
+      if (t.id === 'bz-g-sil') {
+        confirmBox('Eski kaydı sil', '<p style="margin-top:0">Okunamayan eski kaydın bu cihazdaki kopyası silinecek. Bu işlem geri alınamaz. İndirmediyseniz önce <b>İndir</b>’e basın.</p>', 'Sil').then(function (ok) { if (ok) { S.bozukSil(); App.toast('Eski kayıt silindi.'); renderSecurity(); } });
+        return;
+      }
       if (t.id === 'pinset') {
         var p1 = $('#pin1').value, p2 = $('#pin2').value;
         if (p1.length < 4) { App.toast('PIN en az 4 karakter olmalı.', 'err'); return; }
@@ -1842,12 +1848,36 @@
   function lockNow() { S.save().then(function () { location.reload(); }); }
   $('#btn-lock').addEventListener('click', lockNow);
 
+  /* Depodaki kayıt okunamadıysa: eski veri saklandı (ya da kaydetme kapatıldı); kullanıcıya söyle */
+  function bozukIndir() {
+    var k = S.bozukKopya() || S.raw() || '';
+    download(k, 'tahkikat-okunamayan-kayit-' + U.toDateStr(new Date()) + '.json', 'application/json');
+  }
+  function bozukUyari() {
+    if (!S.bozuk) return;
+    if (S.bozuk.hata) console.warn('Kayıtlar okunamadı:', S.bozuk.hata);
+    var ro = S.saltOku;
+    modal('<h3>Kayıtlar okunamadı</h3>' +
+      '<p>Bu tarayıcıdaki kayıtlar bozulmuş, açılamadı. Uygulama boş açıldı.</p>' +
+      (ro ? '<p class="issue warn">Cihazda yer olmadığı için eski veri ayrıca saklanamadı. Üzerine yazılmasın diye <b>kaydetme kapatıldı</b>. Önce <b>Eski kaydı indir</b>’e basın; dosya İndirilenler klasörüne iner.</p>'
+        : '<p><b>Eski veri silinmedi</b>, ayrıca saklandı. <b>Eski kaydı indir</b> ile dosya olarak alabilirsiniz; varsa son yedeğinizi <b>Ayarlar → Yedek ve gizlilik → Yedekten yükle</b> ile geri yükleyin.</p>') +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">' +
+      (ro ? '<button class="btn" id="bz-ac" disabled>İndirdim, kaydetmeyi aç</button>' : '<button class="btn" id="bz-tamam">Tamam</button>') +
+      '<button class="btn primary" id="bz-indir">Eski kaydı indir</button></div>', function (m) {
+        m.querySelector('#bz-indir').addEventListener('click', function () { bozukIndir(); var a = m.querySelector('#bz-ac'); if (a) a.disabled = false; });
+        var t = m.querySelector('#bz-tamam'); if (t) t.addEventListener('click', function () { modalSticky = false; closeModal(); });
+        var a = m.querySelector('#bz-ac'); if (a) a.addEventListener('click', function () { S.saltOku = false; modalSticky = false; closeModal(); App.toast('Kaydetme açıldı.', 'ok'); });
+      }, true);
+    modalSticky = true;
+  }
+  App.bozukIndir = bozukIndir;
   function start() {
     $('#lock').hidden = true;
     var n = S.purgeOld();
     if (n) App.toast(n + ' eski kayıt otomatik silme ayarı gereği silindi.');
     setupIdle();
     go(!st().kurulumTamam ? 'sabit' : ({ asistan: 1, kayitlar: 1 })[st().varsayilan.acilis] ? st().varsayilan.acilis : 'ana');
+    bozukUyari();
     var tl = takipList().filter(function (r) { return r.c.taahhut.takip === 'bekliyor' && r.kalan != null && r.kalan <= 0; });
     var gecen = tl.filter(function (r) { return r.kalan < 0; }).length, bugun = tl.length - gecen;
     if (tl.length) App.toast((gecen ? gecen + ' taahhüdün süresi geçti' : '') + (gecen && bugun ? ', ' : '') + (bugun ? bugun + ' taahhüdün son günü bugün' : '') + '. Taahhüt Takibi ekranından kontrol edin.', 'err');
@@ -1860,7 +1890,7 @@
   function anaEkrandanMi() { return !!(window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); }
   function boot() {
     var ok;
-    try { ok = S.load(); } catch (e) { ok = true; S.data = S.bosVeri(); }
+    try { ok = S.load(); } catch (e) { ok = true; S.yuklemeHatasi(e); }
     if (ok) { start(); return; }
     $('#lock').hidden = false;
     if (!S.cryptoOk()) { $('#lock-err').textContent = 'Bu tarayıcı şifre çözmeyi desteklemiyor. Edge veya Chrome ile açın.'; }

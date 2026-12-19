@@ -3,6 +3,7 @@
   var T = window.T, U = T.U, S = T.Store, sonuc = [], hata = 0;
   /* Uygulama ekranı (uygulama.js) yüklenmez; modüllerin çağırdığı kısımlar taklit edilir */
   T.App = { takipOzet: function () { return { gecen: 0, bugun: 0 }; }, saveSettings: function () {}, toast: function () {}, go: function () {}, modal: function () {}, closeModal: function () {} };
+  var kaydetAsil = S.save;
   S.save = function () { return Promise.resolve(); };
   function sifirla() { S.data = S.bosVeri(); }
   function esit(a, b, ne) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((ne ? ne + ': ' : '') + 'beklenen ' + JSON.stringify(b) + ', gelen ' + JSON.stringify(a)); }
@@ -11,7 +12,7 @@
     sifirla();
     try { fn(); sonuc.push(['ok', ad]); } catch (e) { hata++; sonuc.push(['bad', ad + ' → ' + e.message]); }
   }
-  window.TEST = { test: test, esit: esit, dogru: dogru, sifirla: sifirla };
+  window.TEST = { test: test, esit: esit, dogru: dogru, sifirla: sifirla, kaydetAsil: kaydetAsil };
 
   /* ---------- Yardımcılar ---------- */
   test('T.C. kimlik no doğrulama', function () {
