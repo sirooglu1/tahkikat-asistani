@@ -371,4 +371,40 @@
     m = metin(D.matbuDoc(d, t2));
     E().dogru(m.indexOf('İmzadan imtina etti') >= 0 && m.indexOf('imzalamaktan imtina') >= 0, 'imtina yazılmadı');
   });
+  /* ---------- Kişi yok / başka yerde tutanağı ---------- */
+  function yokDosya(rol, h) {
+    var S = T.Store, D = T.Dosya, d = S.newDosya(); d.olay.suc = 'Tehdit';
+    var k = D.yeniSahis(rol); d.kisiler.push(k);
+    d.talimatlar = [{ id: 'ty1', h: h, k: k.id }]; S.data.dosyalar.push(d);
+    return { d: d, k: k, t: d.talimatlar[0] };
+  }
+  t('Tanık yok: tutanak tamamlanınca talimat tamam, ifade eksik sayılmaz', function () {
+    var D = T.Dosya, x = yokDosya('tanik', 'tbeyan'), d = x.d, t1 = x.t;
+    E().esit(D.gorevDurum(d, t1), 'yapılacak', 'başlangıç');
+    d.tutanak = { ty1: { yok: 'yok' } };
+    E().esit(D.gorevDurum(d, t1), 'yarım', 'araştırma yazılmadan');
+    E().esit(D.evrakDurum(d, t1).durum, 'taslak');
+    d.tutanak.ty1.arastirma = 'Olay yeri çevresinde soruldu, olayı gören çıkmadı.';
+    E().esit(D.gorevDurum(d, t1), 'tamam', 'tutanak tamam');
+    var m = JSON.stringify(D.matbuDoc(d, t1).blocks);
+    E().dogru(m.indexOf('TANIK BULUNMADIĞINA DAİR TUTANAK') >= 0, 'başlık');
+    E().dogru(m.indexOf('tanığın bulunmadığı') >= 0, 'giriş');
+    E().dogru(!D.kontrol(d).L.some(function (u) { return u[0] === 'err' && /ifadesi|adı soyadı yazılmadı/.test(u[1]); }), 'kontrol yok kişiden ifade istememeli');
+  });
+  t('Şahıs başka yerde: ad ve yer yazılınca cevap bekleniyor, imza satırı yok', function () {
+    var D = T.Dosya, x = yokDosya('musteki', 'msbeyan'), d = x.d, t1 = x.t;
+    d.tutanak = { ty1: { yok: 'yer', nerede: 'İstanbul Kadıköy’de ikamet ediyor', kaynak: 'Annesinin beyanı' } };
+    E().esit(D.gorevDurum(d, t1), 'yarım', 'ad yokken');
+    x.k.ad = 'Ayşe Kaya';
+    E().esit(D.gorevDurum(d, t1), 'cevap', 'ad yazılınca');
+    var doc = D.matbuDoc(d, t1), m = JSON.stringify(doc.blocks);
+    E().dogru(m.indexOf('Ayşe KAYA isimli şahıs') >= 0 && m.indexOf('Kadıköy') >= 0, 'metin');
+    E().dogru(m.indexOf('(İmzadan imtina') < 0, 'imtina olmamalı');
+    E().esit(D.evrakDahil(d, t1), true, 'ek listesine girer');
+  });
+  t('Kişi durumu seçilmezse eski davranış sürer', function () {
+    var D = T.Dosya, x = yokDosya('tanik', 'tbeyan');
+    E().esit(D.yokSpec(x.d, x.t), null);
+    E().esit(D.evrakVar(x.t, x.d), false, 'ifade talimatında tutanak yok');
+  });
 })();

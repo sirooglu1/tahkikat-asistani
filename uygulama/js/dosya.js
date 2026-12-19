@@ -280,6 +280,37 @@
   };
   var OZEL_MATBU = { ad: 'Tutanak', alan: [['sonuc', 'Yapılan işlem ve sonucu', '']] };
   function matbuSpec(h) { return h ? MATBU[h.id] || (h.ozel ? OZEL_MATBU : null) : null; }
+  /* Kişiye bağlı talimatta kişi yoksa ya da şu an bölgede değilse tutulan tutanak.
+     yok: böyle bir kişi bulunmadığı / tespit edilemediği; yer: kişi aranmış, başka yerde olduğu öğrenilmiş. */
+  var YOK_GIRIS = {
+    supheli: 'Olayla ilgili yapılan araştırmada olayın şüphelisinin kim olduğu tespit edilememiştir.',
+    musteki: 'Olayla ilgili yapılan araştırmada olaydan dolayı şikâyetçi olan bir şahsın bulunmadığı tespit edilmiştir.',
+    magdur: 'Olayla ilgili yapılan araştırmada olayın mağduru olan bir şahsın bulunmadığı tespit edilmiştir.',
+    tanik: 'Olayla ilgili yapılan araştırmada olayı gören veya olay hakkında bilgisi olan bir tanığın bulunmadığı tespit edilmiştir.'
+  };
+  var YOK_BASLIK = { supheli: 'Şüphelinin Tespit Edilemediğine Dair Tutanak', musteki: 'Müşteki Bulunmadığına Dair Tutanak', magdur: 'Mağdur Bulunmadığına Dair Tutanak', tanik: 'Tanık Bulunmadığına Dair Tutanak' };
+  function yokRol(d, t, h) { var k = t.k ? kisiBul(d, t.k) : null; return (k && ROL[k.rol] && k.rol) || (h.rol && h.rol[0]) || 'tanik'; }
+  function yokSpec(d, t, h) {
+    var v = ((d.tutanak || {})[t.id]) || {};
+    if (!h || !h.rol || h.id === 'adres' || (v.yok !== 'yok' && v.yok !== 'yer')) return null;
+    if (v.yok === 'yok') {
+      var r = yokRol(d, t, h);
+      return { yok: 'yok', imzasiz: true, ad: YOK_BASLIK[r], giris: YOK_GIRIS[r],
+        alan: [['arastirma', 'Yapılan araştırma', 'Ör. Olay yeri çevresindeki işyeri ve konutlarda soruldu, olayı gören kimse çıkmadı']],
+        kapanis: 'Bu nedenle talimat gereği yerine getirilememiş olup iş bu tutanak müştereken imza altına alınmıştır.' };
+    }
+    return { yok: 'yer', imzasiz: true, kisiGerek: true, ad: 'Şahsın Bulunamadığına Dair Tutanak',
+      giris: '{KISI} isimli şahıs talimat gereği işlem yapılmak üzere aranmış, ancak birlik bölgesinde bulunmadığı tespit edilmiştir.',
+      alan: [['nerede', 'Şahsın bulunduğu yer / adres', 'Ör. İstanbul ili Kadıköy ilçesi … Mahallesi … Sokak No: … adresinde ikamet ettiği'], ['kaynak', 'Bilginin kaynağı', 'Ör. Annesi Fatma KAYA’nın beyanı'], ['iletisim', 'İletişim bilgisi', 'Ör. 05xx xxx xx xx']],
+      istege: ['iletisim'],
+      kapanis: 'Şahsın bulunduğu yer bilgisi Cumhuriyet Savcılığına bildirilmek üzere iş bu tutanak müştereken imza altına alınmıştır.' };
+  }
+  /* Talimatın tutanağı: kişi yok/bulunamadı seçildiyse o tutanak, yoksa talimatın matbusu */
+  function tutSpec(d, t, h) { h = h || havuzBul(t.h); return yokSpec(d, t, h) || matbuSpec(h); }
+  DS.yokSpec = function (d, t) { return yokSpec(d, t, havuzBul(t.h)); };
+  /* Kişi bir talimatta “yok” ya da “başka yerde” diye tutanağa bağlandıysa: 'yok' | 'yer' | '' */
+  function kisiYok(d, k) { var r = ''; (d.talimatlar || []).forEach(function (t) { if (t.k === k.id) { var y = yokSpec(d, t, havuzBul(t.h)); if (y && (!r || y.yok === 'yok')) r = y.yok; } }); return r; }
+  DS.kisiYok = kisiYok;
   function tutVeri(d, t) { if (!d.tutanak) d.tutanak = {}; return d.tutanak[t.id] || (d.tutanak[t.id] = {}); }
   function tutKisi(d, t, sp) {
     var v = tutVeri(d, t), k = v.kisi ? kisiBul(d, v.kisi) : null;
@@ -292,38 +323,38 @@
     var v = tutVeri(d, t); if (U.trim(v.disAd || '')) return [U.formatName(v.disAd), U.trim(v.disSifat || '') || 'İlgili'];
     return null;
   }
-  DS.tutKisiAd = function (d, t) { return tutKisiAd(d, t, matbuSpec(havuzBul(t.h))); };
+  DS.tutKisiAd = function (d, t) { return tutKisiAd(d, t, tutSpec(d, t)); };
   function delilYazi(s) { return String(s || '').split(/\r?\n/).map(function (x) { return U.trim(x.split('|')[0]); }).filter(Boolean).join('\n'); }
   function alanDeger(d, t, a) { var v = tutVeri(d, t), x = U.trim(v[a[0]] || ''); return x || (typeof a[3] === 'function' ? U.trim(a[3](d, t) || '') : ''); }
   var IMTINA_KAPANIS = 'İlgili şahıs tutanağı imzalamaktan imtina ettiğinden iş bu tutanak görevlilerce imza altına alınmıştır.';
   /* Kullanıcı tutanağa bir şey yazdı mı (alan, saat ya da imza durumu); kayıttan gelen öneriler sayılmaz */
-  function tutDolu(d, t, sp) { var v = (d.tutanak || {})[t.id] || {}; return !!(v.zaman || v.imtina) || sp.alan.some(function (a) { return U.trim(v[a[0]] || ''); }); }
+  function tutDolu(d, t, sp) { var v = (d.tutanak || {})[t.id] || {}; return !!(v.zaman || v.imtina || (sp.yok && v.yok)) || sp.alan.some(function (a) { return U.trim(v[a[0]] || ''); }); }
   DS.matbu = function (h) { return matbuSpec(h); };
   DS.matbuDoc = function (d, t) {
-    var h = havuzBul(t.h), sp = matbuSpec(h); if (!sp) return null;
+    var h = havuzBul(t.h), sp = tutSpec(d, t, h); if (!sp) return null;
     var v = tutVeri(d, t), ka = sp.kisi || h.rol ? tutKisiAd(d, t, sp) : null, c = bosKayit(d);
     var kAd = ka ? U.safe(ka[0]) : '……………………';
     var giris = sp.giris || ('Cumhuriyet Savcısının “' + U.safe(DS.talimatYaz(d, t)) + '” talimatı doğrultusunda işlem yapılmıştır.');
     c._tut = {
       baslik: U.up(sp.ad), giris: giris.split('{KISI}').join(kAd), zaman: v.zaman || '',
       maddeler: sp.alan.map(function (a) { return [a[1], U.safe(alanDeger(d, t, a))]; }),
-      kapanis: ka && v.imtina ? IMTINA_KAPANIS : sp.kapanis || KAPANIS,
-      imza: ka ? [kAd, ka[1] + (v.imtina ? ' (İmzadan imtina etti)' : '')] : null
+      kapanis: ka && v.imtina && !sp.imzasiz ? IMTINA_KAPANIS : sp.kapanis || KAPANIS,
+      imza: ka && !sp.imzasiz ? [kAd, ka[1] + (v.imtina ? ' (İmzadan imtina etti)' : '')] : null
     };
     var doc = D.buildAll(c, ['tutanak'])[0]; doc.title = sp.ad; return doc;
   };
   /* ---------- Merkezi evrak durumu ve eksik kontrolü ----------
      Talimatın oluşması, evrakın taslağı, evrakın hazır olması ve işin tamamlanması ayrı durumlardır.
      Talimat sayfası, önizleme, Evraklar sekmesi ve dosya kontrolü yalnız bu iki işlevi kullanır. */
-  function evrakTur(h) { return !!h && !!(matbuSpec(h) || ['gorgu', 'elkoyma', 'zarar', 'kroki'].indexOf(h.olay) >= 0 || h.id === 'aleniyet'); }
-  DS.evrakVar = function (t) { return evrakTur(havuzBul(t.h)); };
+  function evrakTur(h, d, t) { return !!h && !!(matbuSpec(h) || (d && t && yokSpec(d, t, h)) || ['gorgu', 'elkoyma', 'zarar', 'kroki'].indexOf(h.olay) >= 0 || h.id === 'aleniyet'); }
+  DS.evrakVar = function (t, d) { return evrakTur(havuzBul(t.h), d, t); };
   /* Eksikler: [{ ad, zorunlu }]. Zorunlu eksik kalan tutanak “taslak”tır; isteğe bağlı eksik (ör. tutanak saati) evrakta noktalı kalır. */
   DS.tutEksik = function (d, t) {
-    var h = havuzBul(t.h), sp = matbuSpec(h), oi = d.olayIs, L = [], z = function (a, zor) { L.push({ ad: a, zorunlu: zor }); };
-    if (!evrakTur(h)) return L;
+    var h = havuzBul(t.h), sp = tutSpec(d, t, h), oi = d.olayIs, L = [], z = function (a, zor) { L.push({ ad: a, zorunlu: zor }); };
+    if (!evrakTur(h, d, t)) return L;
     if (sp) {
       var v = (d.tutanak || {})[t.id] || {};
-      if (sp.kisi && !tutKisiAd(d, t, sp)) z('İlgili kişi (adı ve imzası)', true);
+      if ((sp.kisi || sp.kisiGerek) && !tutKisiAd(d, t, sp)) z(sp.kisiGerek ? 'Şahsın adı soyadı' : 'İlgili kişi (adı ve imzası)', true);
       sp.alan.forEach(function (a) { if (!alanDeger(d, t, a)) z(a[1], !(sp.istege && sp.istege.indexOf(a[0]) >= 0)); });
       if (!v.zaman) z('Tutanak saati', false);
       if (!d.pers || !d.pers.p1) z('Düzenleyen personel (1. imza)', false);
@@ -341,8 +372,8 @@
   };
   DS.EVRAK_DURUM = { baslanmadi: 'Henüz başlanmadı', taslak: 'Taslak', eksik: 'Eksik (onaylı)', hazir: 'Hazır', tamam: 'Tamamlandı' };
   DS.evrakDurum = function (d, t) {
-    var h = havuzBul(t.h); if (!evrakTur(h)) return null;
-    var E = DS.tutEksik(d, t), zor = E.filter(function (x) { return x.zorunlu; }).length, sp = matbuSpec(h), oi = d.olayIs, x = h.olay;
+    var h = havuzBul(t.h); if (!evrakTur(h, d, t)) return null;
+    var E = DS.tutEksik(d, t), zor = E.filter(function (x) { return x.zorunlu; }).length, sp = tutSpec(d, t, h), oi = d.olayIs, x = h.olay;
     var basla = sp ? tutDolu(d, t, sp) || (!!sp.kisi && !!tutKisiAd(d, t, sp)) : x === 'zarar' ? !!U.trim(oi.zararTespit) : x === 'kroki' ? !!(U.trim(oi.krokiAciklama) || (oi.yapildi || {}).kroki) : !!(U.trim(oi.tespit) || U.trim(oi.esya));
     var onay = !!((d.yapildi || {})[t.id] || (x && (oi.yapildi || {})[x]));
     var zorla = !!(d.ekZorla && d.ekZorla[t.id]);
@@ -409,7 +440,7 @@
     }
     /* Doldurulmuş matbu tutanaklar */
     /* Matbu tutanaklar: yalnız hazır, tamamlanan ya da kullanıcının eksikleriyle onayladığı tutanak evraka ve ek listesine girer; taslak girmez */
-    liste_t(d).forEach(function (t) { var sp = matbuSpec(havuzBul(t.h)); if (sp && (o.hepsi ? tutDolu(d, t, sp) : DS.evrakDahil(d, t))) { var md = DS.matbuDoc(d, t); out.push({ doc: md, ek: md.title, tid: t.id }); } });
+    liste_t(d).forEach(function (t) { var sp = tutSpec(d, t); if (sp && (o.hepsi ? tutDolu(d, t, sp) : DS.evrakDahil(d, t))) { var md = DS.matbuDoc(d, t); out.push({ doc: md, ek: md.title, tid: t.id }); } });
     rolde(d, 'supheli').forEach(function (k) {
       var ids = [];
       if (k.yakalama || k.gozalti) ids.push('yakalama');
@@ -530,6 +561,8 @@
     if (!d.yapildi) d.yapildi = {};
     if (!oi.yapildi) oi.yapildi = {};
     if (h && h.rol) {
+      var ys = yokSpec(d, t, h);
+      if (ys) { var ye = DS.evrakDurum(d, t); return ye && !ye.zorunlu ? (ys.yok === 'yok' ? 'tamam' : 'bekliyor') : 'yarım'; }
       if (!k) return 'yapılacak';
       if (h.id === 'gozalti' || h.id === 'sevk') return k.gz && k.gz.cikis ? 'tamam' : k.gozalti && k.yakZaman ? 'devam' : 'yapılacak';
       if (h.id === 'doktor') return U.trim(k.raporNo) ? 'tamam' : 'bekliyor';
@@ -636,6 +669,7 @@
   /* Talimat türüne göre işlem düğmesi */
   DS.eylem = function (d, t) {
     var h = havuzBul(t.h); if (!h) return ['İşlem Sonucu Gir', 'tac'];
+    if (yokSpec(d, t, h)) return ['Tutanak Hazırla', 'tac'];
     if (h.etki && h.etki.ifade) return ['İfade Al', 'tifade'];
     if (h.id === 'doktor') return ['Rapor Ekle', 'tac'];
     if (h.id === 'ikmalen') return ['Üst Yazı Hazırla', 'tevrak'];
@@ -675,14 +709,14 @@
     (d.gorusmeler || []).slice(1).forEach(function (g, j) { if (!U.trim(g.savci) || !g.zaman) e('warn', (j + 2) + '. savcı görüşmesinde ' + (!U.trim(g.savci) ? 'savcının adı' : 'saat') + ' yazılmadı.', { s: 'bilgiler', bol: 'savci' }); });
     var gruplar = [['musteki', 'Müşteki / mağdur'], ['supheli', 'Şüpheli'], ['tanik', 'Tanık / bilgi sahibi']];
     gruplar.forEach(function (g) {
-      var K = d.kisiler.filter(function (k) { return k.ifade && (g[0] === 'musteki' ? (k.rol === 'musteki' || k.rol === 'magdur') : k.rol === g[0]); });
+      var K = d.kisiler.filter(function (k) { return k.ifade && !kisiYok(d, k) && (g[0] === 'musteki' ? (k.rol === 'musteki' || k.rol === 'magdur') : k.rol === g[0]); });
       if (!K.length) return;
       var eks = K.filter(function (k) { var f = DS.ifadeBul(d, k); return !(f && U.trim(f.beyan.metin)); });
       if (!eks.length) e('ok', g[1] + ' ifadeleri tamam.');
       else eks.forEach(function (k) { var f = DS.ifadeBul(d, k); e('err', g[1] + ' ifadesi ' + (f ? 'yarım' : 'alınmadı') + ': ' + DS.kisiAd(k), { dsk: 'ifade', i: d.kisiler.indexOf(k) }, f ? 'İfadeyi Aç' : 'İfade Al'); });
     });
-    d.kisiler.filter(function (k) { return !U.trim(k.ad); }).forEach(function (k) { e('err', DS.sifatAd(k) + ' kaydının adı soyadı yazılmadı.', { s: 'sahislar', duz: k.id }); });
-    d.kisiler.filter(function (k) { return U.trim(k.ad) && k.ifade && !U.trim(k.tc); }).forEach(function (k) { e('warn', 'Kimlik bilgileri eksik: ' + DS.kisiAd(k) + ' (T.C. kimlik no).', { s: 'sahislar', duz: k.id }); });
+    d.kisiler.filter(function (k) { return !U.trim(k.ad) && kisiYok(d, k) !== 'yok'; }).forEach(function (k) { e('err', DS.sifatAd(k) + ' kaydının adı soyadı yazılmadı.', { s: 'sahislar', duz: k.id }); });
+    d.kisiler.filter(function (k) { return U.trim(k.ad) && k.ifade && !kisiYok(d, k) && !U.trim(k.tc); }).forEach(function (k) { e('warn', 'Kimlik bilgileri eksik: ' + DS.kisiAd(k) + ' (T.C. kimlik no).', { s: 'sahislar', duz: k.id }); });
     d.kisiler.filter(function (k) { return k.doktor && !U.trim(k.raporNo); }).forEach(function (k) { e('warn', 'Doktor raporu bekleniyor: ' + DS.kisiAd(k), { s: 'sahislar', ac: k.id }, 'Rapor Ekle'); });
     var T_ = liste_t(d).filter(function (t) { return !t.iptal; });
     T_.forEach(function (t) {
@@ -1009,13 +1043,13 @@
       if (du === 'cevap bekleniyor' || du === 'bekliyor') return [h && h.id === 'doktor' ? 'Rapor Ekle' : 'Cevap Ekle', 'tac'];
       if (e[1] === 'tifade') { var k = t.k ? kisiBul(d, t.k) : null, f0 = k && DS.ifadeBul(d, k); if (f0 && U.trim(f0.beyan.metin) && h.id === 'serbest') return ['Saati Yaz', 'tac']; return [f0 ? 'İfadeye Devam' : 'İfade Al', 'tifade']; }
       if (e[0] === 'İnceleme Tutanağı') return ['Tutanak Hazırla', 'tac'];
-      if (e[1] === 'tac' && DS.evrakVar(t)) { var ev = DS.evrakDurum(d, t); if (ev && ev.durum !== 'baslanmadi') return ['Devam Et', 'tac']; }
+      if (e[1] === 'tac' && DS.evrakVar(t, d)) { var ev = DS.evrakDurum(d, t); if (ev && ev.durum !== 'baslanmadi') return ['Devam Et', 'tac']; }
       return e;
     }
     function ypSatir(t) {
       var i = liste_t(d).indexOf(t), du = tDurum(t), k = t.k ? kisiBul(d, t.k) : null, h = havuzBul(t.h), G = DS.gorusmeler(d), bit = du === 'tamam';
       var gi = -1; G.forEach(function (g, j) { if (g.id === t.g) gi = j; });
-      var ev = !bit && DS.evrakVar(t) ? DS.evrakDurum(d, t) : null, e = isEtiket(t, du);
+      var ev = !bit && DS.evrakVar(t, d) ? DS.evrakDurum(d, t) : null, e = isEtiket(t, du);
       var alt = [k ? DS.kisiAd(k) : h && h.rol ? 'Şahıs seçilmedi' : 'Olaya ait', G.length > 1 && gi >= 0 ? (gi + 1) + '. görüşme' : '', t.gorevli ? persAd(t.gorevli) : ''].filter(Boolean).join(' · ');
       var etiket = du === 'yarım' ? '<span class="tag edit">yarım</span>' : ev && ev.durum === 'taslak' ? '<span class="tag edit">tutanak taslak</span>' : ev && ev.durum === 'hazir' ? '<span class="tag auto">tutanak hazır</span>' : '';
       var ik = bit ? IK.ok : du === 'yarım' || (ev && ev.durum !== 'baslanmadi') ? IK.yarim : du === 'cevap bekleniyor' || du === 'bekliyor' ? IK.saat : IK.bos;
@@ -1069,7 +1103,8 @@
     function sKart(k, i) {
       var f0 = DS.ifadeBul(d, k), eksK = ['tc', 'baba', 'anne', 'dogumTarihi', 'adres'].filter(function (x) { return !U.trim(k[x]); }).length;
       var kim = !U.trim(k.ad) ? ['bad', 'Adı bilinmiyor'] : eksK ? ['edit', 'Eksik (' + eksK + ')'] : ['ok', 'Tamam'];
-      var ifd = !k.ifade && !f0 ? ['bekle', 'İstenmedi'] : f0 && U.trim(f0.beyan.metin) ? ['ok', 'Alındı'] : f0 ? ['edit', 'Yarım'] : ['bad', 'Alınmadı'];
+      var kyk = kisiYok(d, k);
+      var ifd = kyk && !(f0 && U.trim(f0.beyan.metin)) ? ['bekle', kyk === 'yok' ? 'Kişi yok (tutanak)' : 'Başka yerde (tutanak)'] : !k.ifade && !f0 ? ['bekle', 'İstenmedi'] : f0 && U.trim(f0.beyan.metin) ? ['ok', 'Alındı'] : f0 ? ['edit', 'Yarım'] : ['bad', 'Alınmadı'];
       var rapG = k.doktor || (k.rol === 'supheli' && k.gozalti), rap = rapG ? (U.trim(k.raporNo) ? ['ok', 'Geldi'] : ['bekle', 'Bekleniyor']) : null;
       var T_ = liste_t(d).filter(function (t) { return t.k === k.id && !t.iptal; }), gz = k.rol === 'supheli' && k.gozalti ? (k.gz && k.gz.cikis ? ['ok', 'Çıkış ' + U.dt(k.gz.cikis, ' ')] : ['bad', 'Gözaltında']) : null;
       var sat = function (a, x) { return '<div><dt>' + a + '</dt><dd><span class="tag ' + x[0] + '">' + esc(x[1]) + '</span></dd></div>'; };
@@ -1097,7 +1132,7 @@
       EV = [];
       var hz = [], ts = [], TL = liste_t(d).filter(function (t) { return !t.iptal; });
       TL.forEach(function (t) {
-        if (!DS.evrakVar(t)) return;
+        if (!DS.evrakVar(t, d)) return;
         var e = DS.evrakDurum(d, t), i = liste_t(d).indexOf(t);
         if (e.durum === 'baslanmadi') hz.push('<div class="ds-ev"><span class="ds-ev-a"><b>' + esc(tBaslik(t)) + '</b><small>Henüz başlanmadı</small></span><span class="ds-ev-b"><button type="button" class="btn primary" data-dsk="tac" data-i="' + i + '">Hazırla</button></span></div>');
         else if (e.durum === 'taslak') ts.push('<div class="ds-ev"><span class="ds-ev-a"><b>' + esc(tBaslik(t)) + '</b><small><span class="tag edit">Taslak</span> ' + e.zorunlu + ' zorunlu bilgi eksik · ek listesine girmez</small></span><span class="ds-ev-b"><button type="button" class="btn primary" data-dsk="tac" data-i="' + i + '">Devam Et</button>' +
@@ -1316,6 +1351,14 @@
     function adimlar(t) {
       var h = havuzBul(t.h), k = t.k ? kisiBul(d, t.k) : null, oi = d.olayIs, A2 = [];
       function a(ad, ok, not) { A2.push({ ad: ad, ok: ok, not: not || '' }); }
+      var ysA = yokSpec(d, t, h);
+      if (ysA) {
+        var evY = DS.evrakDurum(d, t);
+        if (ysA.yok === 'yer') a('Şahsın adı soyadı', !!(k && dolu(k.ad)), 'Kişi kartından yazın.');
+        a(ysA.yok === 'yok' ? 'Yapılan araştırmayı yazın' : 'Bulunduğu yeri ve bilginin kaynağını yazın', !!evY && !evY.zorunlu, evY && evY.zorunlu ? evY.zorunlu + ' zorunlu bilgi boş.' : '');
+        a('Tutanağı yazdırıp imzalayın', undefined, ysA.yok === 'yok' ? 'Tutanak tamamlanınca talimat yerine getirilemedi olarak kapanır.' : 'Talimat “cevap bekleniyor” olur; savcıya bildirin, gelen talimata göre devam edin.');
+        return A2;
+      }
       if (h && h.rol && k) {
         var tc = U.trim(k.tc), kim = dolu(k.ad) && !!tc && U.tcValid(tc);
         a('Adı soyadı ve T.C. kimlik no', kim, !dolu(k.ad) ? 'Adı yazılmadı.' : !tc ? 'T.C. kimlik no boş. “KPS metninden doldur” ile yapıştırabilirsiniz.' : !U.tcValid(tc) ? 'T.C. kimlik no hatalı görünüyor.' : '');
@@ -1357,7 +1400,7 @@
         if (h && ADIM[h.id]) ADIM[h.id].forEach(function (s) { a(s); });
         a('İşlemi Tamamla ile onaylayın', !!(d.yapildi && d.yapildi[t.id]));
       }
-      var spA = matbuSpec(h);
+      var spA = tutSpec(d, t, h);
       if (spA && !(h.rol && !k)) {
         var son = A2.length && /^İşlemi Tamamla/.test(A2[A2.length - 1].ad) ? A2.pop() : null;
         var evA = DS.evrakDurum(d, t);
@@ -1376,7 +1419,7 @@
     /* Eksik bilgiler: adımlardaki eksikler + tutanağın merkezi eksik listesi (aynı alan iki kez sayılmaz) */
     var VERI_ADIM = ['Olay yerinde yapılan tespitler', 'El konulan eşya listesi', 'Zarar tespiti', 'Kroki açıklamaları', 'Tutanak saati', 'Tutanağın zorunlu bilgileri'];
     function eksikler(t) {
-      var ev = DS.evrakVar(t) ? DS.evrakDurum(d, t) : null, L = [];
+      var ev = DS.evrakVar(t, d) ? DS.evrakDurum(d, t) : null, L = [];
       adimlar(t).forEach(function (s) { if (s.ok === false && s.ad !== 'İşlemi Tamamla ile onaylayın' && !(ev && VERI_ADIM.indexOf(s.ad) >= 0)) L.push({ ad: s.ad, not: s.not, zorunlu: true }); });
       if (ev) ev.eksik.forEach(function (x) { L.push({ ad: 'Tutanak: ' + x.ad, not: x.zorunlu ? 'Zorunlu; dolmadan tutanak taslak kalır.' : 'İsteğe bağlı; boşsa tutanakta noktalı kalır.', zorunlu: x.zorunlu }); });
       return L;
@@ -1403,6 +1446,15 @@
         '<div class="issues">' + (ks.length ? ks.map(function (u) { return '<div class="issue ' + u[0] + '"><b>' + LB[u[0]] + '</b><span>' + esc(u[1]) + '</span></div>'; }).join('') : '<div class="issue ok"><b>Tamam</b><span>Eksik görünmüyor.</span></div>') + '</div>' +
         '<div class="prev-scroll ds-prev"><div class="prev-pages" id="ds-ifprev">' + T.Ifade.sayfa(f, false) + '</div></div></div>';
     }
+    /* Kişiye bağlı talimat: kişi yoksa ya da şu an burada değilse tutanak tutulur */
+    function yokSecim(t, h) {
+      var v = tutVeri(d, t), r = yokRol(d, t, h), rad = ROL[r] ? ROL[r].ad.toLocaleLowerCase('tr') : 'kişi';
+      return '<div class="grid ds-yok"><div class="f full"><label>Kişi durumu</label><select data-d="tutanak.' + t.id + '.yok">' +
+        '<option value="">Kişi var</option>' +
+        '<option value="yok"' + (v.yok === 'yok' ? ' selected' : '') + '>Böyle bir ' + esc(rad) + ' yok</option>' +
+        '<option value="yer"' + (v.yok === 'yer' ? ' selected' : '') + '>Burada değil, başka adreste</option></select>' +
+        '<div class="hint">' + (v.yok ? 'Bu durumu tutanağa bağlayın; tutanak aşağıda.' : 'Kişi yoksa ya da başka adresteyse seçin; buna dair tutanak tutulur.') + '</div></div></div>';
+    }
     /* Matbu tutanak alanları (talimat sayfasında) */
     function matbuForm(t, sp) {
       var v = tutVeri(d, t), yol = 'tutanak.' + t.id + '.', sec = '';
@@ -1414,13 +1466,13 @@
           f('Sıfatı', yol + 'disSifat', { ph: 'Ör. İşyeri Sahibi' });
       }
       var hh = havuzBul(t.h);
-      if (sp.kisi || (hh && hh.rol)) sec += '<div class="f"><label>İlgilinin imzası</label><select data-d="' + yol + 'imtina"><option value="">İmzalayacak</option><option value="1"' + (v.imtina ? ' selected' : '') + '>İmzadan imtina etti</option></select></div>';
+      if (!sp.imzasiz && (sp.kisi || (hh && hh.rol))) sec += '<div class="f"><label>İlgilinin imzası</label><select data-d="' + yol + 'imtina"><option value="">İmzalayacak</option><option value="1"' + (v.imtina ? ' selected' : '') + '>İmzadan imtina etti</option></select></div>';
       return '<h4 class="sub-h ds-mt-h">Matbu tutanak: ' + esc(sp.ad) + '</h4><p class="hint" style="margin:0 0 8px">Doldurduğunuz alanlar tutanağa yazılır; boş bıraktıklarınız noktalı kalır, elle doldurursunuz. Doldurulan tutanak evraka ve ek listesine girer.</p><div class="grid">' + sec +
         sp.alan.map(function (a) { return f(a[1], yol + a[0], { ta: 1, cls: 'full', rows: 2, ph: a[2] || '' }); }).join('') +
         '<div class="f"><label>Tutanak saati</label><div class="row"><input type="datetime-local" data-d="' + yol + 'zaman" value="' + esc(v.zaman || '') + '"><button type="button" class="btn sm" data-simdi="' + yol + 'zaman">Şimdi</button></div></div></div>';
     }
     function tutDocs(t) {
-      var h = havuzBul(t.h), sp = matbuSpec(h);
+      var h = havuzBul(t.h), sp = tutSpec(d, t, h);
       if (sp) return [DS.matbuDoc(d, t)];
       if (h && h.id === 'aleniyet') return olayDoc('gorgu');
       return h && h.olay ? olayDoc(h.olay) : [];
@@ -1467,11 +1519,18 @@
       var L = liste_t(d), i = L.indexOf(t), h = havuzBul(t.h), k = t.k ? kisiBul(d, t.k) : null, du = tDurum(t), oi = 'olayIs.';
       var ne = '', govde = '', onz = '';
       if (h && h.rol) {
-        if (!k) govde = '<div class="issue warn"><b>Uyarı</b><span>Bu talimatın kişisi dosyadan çıkarılmış. Talimatı listeden silebilirsiniz.</span></div>';
+        if (!k && yokSpec(d, t, h)) { govde = yokSecim(t, h) + matbuForm(t, yokSpec(d, t, h)); onz = '<section class="card ds-oniz" id="ds-oniz" data-tur="tut">' + tutOnizIc(t) + '</section>'; }
+        else if (!k) govde = '<div class="issue warn"><b>Uyarı</b><span>Bu talimatın kişisi dosyadan çıkarılmış. Talimatı listeden silebilirsiniz.</span></div>';
         else {
-          var ki = d.kisiler.indexOf(k);
+          var ki = d.kisiler.indexOf(k), ysD = yokSpec(d, t, h);
           if (acik[k.id] == null) acik[k.id] = true;
-          if (h.etki && h.etki.ifade) {
+          if (h.id !== 'adres') govde += yokSecim(t, h);
+          if (ysD) {
+            ne = ysD.yok === 'yok' ? 'Böyle bir kişi bulunmadığını tutanağa bağlayın: yaptığınız araştırmayı yazın.' : 'Şahıs aranmış, başka yerde olduğu öğrenilmişse nerede olduğunu ve bilgiyi kimden aldığınızı yazın. Talimat “cevap bekleniyor” olur.';
+            govde += matbuForm(t, ysD); onz = '<section class="card ds-oniz" id="ds-oniz" data-tur="tut">' + tutOnizIc(t) + '</section>';
+            if (ysD.yok === 'yer') govde += kisiKart(k, ki);
+          }
+          else if (h.etki && h.etki.ifade) {
             var fx = DS.ifadeBul(d, k);
             ne = 'Kişinin kimliğini doldurun (KPS metninden doldurabilirsiniz), sonra ifadesini alın.';
             if (fx) govde += '<div class="ds-dt-eylem"><button type="button" class="btn" data-dsk="ifade" data-i="' + ki + '">İfadeyi aç</button></div>';
@@ -1491,7 +1550,7 @@
             var spk = matbuSpec(h);
             if (spk) { govde += matbuForm(t, spk); onz = '<section class="card ds-oniz" id="ds-oniz" data-tur="tut">' + tutOnizIc(t) + '</section>'; }
           }
-          govde += kisiKart(k, ki);
+          if (!ysD) govde += kisiKart(k, ki);
         }
       } else if (h && h.olay) {
         var x = h.olay, doc = olayDoc(x);
@@ -1572,6 +1631,7 @@
     function tmBilgi(t) {
       var h = havuzBul(t.h), k = t.k ? kisiBul(d, t.k) : null, du = tDurum(t);
       if (du === 'tamam') return elleVar(t) ? { ad: 'Tamamlandı · geri al', bitti: true } : { ad: 'Tamamlandı', bitti: true, kapali: true };
+      if (h && yokSpec(d, t, h)) return { ad: 'Tutanağı Kontrol Et' };
       if (h && h.etki && h.etki.ifade && k) { var f0 = DS.ifadeBul(d, k); if (!(f0 && U.trim(f0.beyan.metin))) return { ad: f0 ? 'İfadeye Devam' : 'İfade Al' }; }
       return { ad: 'İşlemi Tamamla' };
     }
@@ -1582,6 +1642,13 @@
         if (y[0] === 'o') d.olayIs.yapildi[y[1]] = false; else d.yapildi[y[1]] = false;
         DS.log(d, 'Tamamlandı işareti kaldırıldı: ' + DS.talimatYaz(d, t)); degisti(true); A_.toast('Tamamlandı işareti kaldırıldı.', ''); return;
       }
+      var ysT = h && yokSpec(d, t, h);
+      if (ysT) {
+        var evT = DS.evrakDurum(d, t);
+        if (evT && evT.zorunlu) { A_.toast('Tutanakta ' + evT.zorunlu + ' zorunlu bilgi boş; önizlemede kırmızıyla gösterildi.', 'err'); var oz = $('#ds-oniz'); if (oz) oz.scrollIntoView({ block: 'start' }); return; }
+        A_.toast(ysT.yok === 'yok' ? 'Tutanak hazır; talimat yerine getirilemedi olarak kapandı. Yazdırıp imzalayın.' : 'Tutanak hazır; talimat “cevap bekleniyor” olarak duruyor. Savcıya bildirin.', 'ok');
+        return;
+      }
       if (h && h.rol && !k) { A_.toast('Bu talimatın şahsı yok. Talimatı silip yeniden ekleyin.', 'err'); return; }
       if (h && h.etki && h.etki.ifade) {
         var f0 = DS.ifadeBul(d, k);
@@ -1590,7 +1657,7 @@
       }
       if (h && (h.id === 'gozalti' || h.id === 'sevk')) { A_.toast('Gözaltından çıkış saati yazılınca işlem kendiliğinden tamamlanır.', 'err'); odakla('[data-d="kisiler.' + ki + '.gz.cikis"]'); return; }
       if (h && h.id === 'doktor') { A_.toast('Rapor numarası yazılınca işlem kendiliğinden tamamlanır.', 'err'); odakla('[data-d="kisiler.' + ki + '.raporNo"]'); return; }
-      var ev = DS.evrakVar(t) ? DS.evrakDurum(d, t) : null;
+      var ev = DS.evrakVar(t, d) ? DS.evrakDurum(d, t) : null;
       if (!y) {   /* görgü, el koyma, zarar: tespit yazılınca tamamlanır */
         var e1 = ev && ev.eksik.filter(function (x) { return x.zorunlu; })[0];
         A_.toast(e1 ? 'Önce şunu doldurun: ' + e1.ad + '.' : 'Bu işlem bilgiler girilince kendiliğinden tamamlanır.', 'err'); return;
@@ -1742,7 +1809,7 @@
           if (k && t.checked) { var kk = d.kisiler[+k[1]]; kk.yakalama = true; if (!kk.yakZaman) kk.yakZaman = d.olay.zaman || ''; }
           degisti(true); return;
         }
-        if (t.tagName === 'SELECT') { U.set(d, t.dataset.d, /uzatma$/.test(t.dataset.d) ? +t.value : t.value); degisti(/sekil$/.test(t.dataset.d)); }
+        if (t.tagName === 'SELECT') { U.set(d, t.dataset.d, /uzatma$/.test(t.dataset.d) ? +t.value : t.value); degisti(/sekil$|^tutanak\.[^.]+\.yok$/.test(t.dataset.d)); }
       });
       v.addEventListener('click', function (e) {
         var b = e.target.closest('[data-nav],[data-dsk],[data-simdi]'); if (!b) return;

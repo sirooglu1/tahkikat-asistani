@@ -198,6 +198,15 @@ Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek i
 - [x] M7 Test: 3 yeni otomatik test → 55/55; tarayıcıda uydurma dosyada dört tutanak, imtina, otomatik adres ve telefon görünümü denendi
 - Not: Tutanak metinleri örnek alınmadan yazıldı; kullanıcı birliğinin matbularıyla karşılaştırmalı.
 
+## Aşama Y – Kişi yok / başka adreste tutanağı (20.12.2026)
+- [x] Y1 Kişiye bağlı talimat sayfasında “Kişi durumu”: Kişi var / Böyle bir [sıfat] yok / Burada değil, başka adreste (adres araştırması talimatı hariç)
+- [x] Y2 “Yok” → sıfata göre tutanak (Tanık Bulunmadığına Dair, Müşteki/Mağdur Bulunmadığına Dair, Şüphelinin Tespit Edilemediğine Dair); zorunlu alan: yapılan araştırma; imza satırında kişi yok
+- [x] Y3 “Başka adreste” → Şahsın Bulunamadığına Dair Tutanak; zorunlu: şahsın adı, bulunduğu yer, bilginin kaynağı; iletişim isteğe bağlı
+- [x] Y4 Talimat durumu: “yok” tutanağı tamamlanınca tamam; “başka adreste” tutanağı tamamlanınca cevap bekleniyor; tutanak eksikken yarım
+- [x] Y5 Dosya kontrolü bu kişilerden ifade/kimlik istemez; kişi kartında “Kişi yok (tutanak)” / “Başka yerde (tutanak)”; tutanaklar evrak ve ek listesine girer; alt düğme “Tutanağı Kontrol Et”
+- [x] Y6 Test: 3 yeni otomatik test → 58/58; tarayıcıda telefon görünümünde tanık yok ve müşteki başka adreste denendi (seçenek metinleri kısaltıldı, alt düğme düzeltildi)
+- Not: Tutanak metinleri örnek alınmadan yazıldı; kullanıcı birliğinin matbularıyla karşılaştırmalı.
+
 ## Sonraki aşamalar (henüz başlanmadı)
 ### Aşama 5 – Dosya kontrolü ve toplu hazırlama
 - [ ] “Dosyayı Kontrol Et”: hatalar / uyarılar / tamamlananlar ayrı; tıklayınca ilgili alana gider (mevcut `DS.uyarilar` genişletilir)
@@ -247,6 +256,7 @@ Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek i
 - Suç tasnifinden sonra talimatlar artık **kendiliğinden işaretli gelmez**; sık verilenler üstte ve “sık” etiketli gelir (kullanıcının kapsamlı geliştirme isteği gereği).
 
 ## Değişiklik günlüğü
+- 20.12.2026: Aşama Y (kişi yok / başka adreste tutanağı) tamamlandı, yayınlanmadı (`tahkikat-v23`); testler 58/58.
 - 20.12.2026: Aşama M (fotoğraf, delil teslimi, svap, adres araştırması tutanakları; imzadan imtina) tamamlandı ve canlı sitede (commit e4b5513, `tahkikat-v22`; sonraki yayında `tahkikat-v23`); testler 55/55.
 - 20.12.2026: Aşama K (bozuk kayıt koruması) tamamlandı ve canlı sitede (commit 1896bf5, `tahkikat-v21`; sonraki yayında `tahkikat-v22`); testler 52/52.
 - 20.12.2026: Aşama U tamamlandı (5 başlıklı menü, sade Ana Sayfa, geri dönüş, kısa başlıklar, kapalı otomatik bölümler); testler 49/49.
