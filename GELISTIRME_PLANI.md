@@ -237,7 +237,7 @@ Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek i
 - Suç tasnifinden sonra talimatlar artık **kendiliğinden işaretli gelmez**; sık verilenler üstte ve “sık” etiketli gelir (kullanıcının kapsamlı geliştirme isteği gereği).
 
 ## Değişiklik günlüğü
-- 20.12.2026: Aşama K (bozuk kayıt koruması) tamamlandı, yayınlanmadı (`tahkikat-v21`); testler 52/52.
+- 20.12.2026: Aşama K (bozuk kayıt koruması) tamamlandı ve canlı sitede (commit 1896bf5, `tahkikat-v21`; sonraki yayında `tahkikat-v22`); testler 52/52.
 - 20.12.2026: Aşama U tamamlandı (5 başlıklı menü, sade Ana Sayfa, geri dönüş, kısa başlıklar, kapalı otomatik bölümler); testler 49/49.
 - 20.12.2026: Aşama D tamamlandı (4 sekme, Yapılacaklar, ＋ Yeni işlem, evrak durumları, merkezi eksik kontrolü, tek ilerleme, savcı doğrulama, veriye göre adım işaretleri); testler 49/49.
 - 19.12.2026: Aşama T tamamlandı (Tahkikatlarım, 4 adımlı yeni tahkikat, sekmeli dosya ekranı, kontrol, ek görüşme, bağsız ifadeyi bağlama); testler 36/36.
