@@ -49,13 +49,15 @@
   };
 
   function talimataGit(dId, tId) { T.Dosya.donus = { d: dId, t: tId }; App().go('dosya', dId); }
+  function dKisa(d) { return [U.trim(d.no), T.Docs.sucBirlestir(d.olay.suc).ad].filter(Boolean).join(' · ') || T.Dosya.baslik(d); }
   function satir(x) {
     var du = DUR[x.durum] || DUR['yapılacak'], alt = [];
-    alt.push(esc(T.Dosya.baslik(x.d)));
-    if (x.gorevli) alt.push('👤 ' + esc(persAd(x.gorevli) || 'personel'));
-    if (x.hatirlat) alt.push((x.grup === 'gecti' ? '⏰ ' : '🕑 ') + esc(zamanYaz(x.hatirlat)));
+    if (x.kisi) alt.push(esc(x.kisi));
+    alt.push(esc(dKisa(x.d)));
+    if (x.gorevli) alt.push('Görevli: ' + esc(persAd(x.gorevli) || 'personel'));
+    if (x.hatirlat) alt.push((x.grup === 'gecti' ? 'Süre: ' : 'Hatırlatma: ') + esc(zamanYaz(x.hatirlat)));
     return '<button type="button" class="an-is g-' + x.grup + '" data-dsid="' + x.d.id + '" data-tid="' + x.t.id + '"><span class="an-is-ust"><b>' + esc(x.ad) + '</b>' +
-      '<span class="ds-dur ' + du[1] + '">' + du[0] + '</span></span><span class="an-is-alt">' + alt.join(' · ') + '</span></button>';
+      (x.durum === 'yapılacak' ? '' : '<span class="ds-dur ' + du[1] + '">' + du[0] + '</span>') + '</span><span class="an-is-alt">' + alt.join(' · ') + '</span></button>';
   }
   function sureSatir(y) {
     return '<button type="button" class="an-is g-' + y.grup + '"' + (y.nav ? ' data-nav="' + y.nav + '"' : '') + (y.ifade ? ' data-ift="' + y.ifade + '"' : '') +
@@ -64,7 +66,7 @@
   function tikla(e) {
     var b = e.target.closest('[data-dsid],[data-nav],[data-ift],[data-dsac]'); if (!b) return false;
     if (b.dataset.dsid) talimataGit(b.dataset.dsid, b.dataset.tid);
-    else if (b.dataset.dsac) { var d = S.al('dosyalar', b.dataset.dsac); App().go(d && d.taslak ? 'olay' : 'dosya', b.dataset.dsac); }
+    else if (b.dataset.dsac) T.Tahkikat.ac(b.dataset.dsac);
     else if (b.dataset.ift) T.Ifade.ac(b.dataset.ift);
     else App().go(b.dataset.nav);
     return true;
@@ -73,58 +75,48 @@
   /* ---------- Ana Sayfa ---------- */
   A.sayfa = function () {
     var main = document.querySelector('#main'), o = A.ozet(), simdi = new Date();
-    var taslak = (S.data.dosyalar || []).filter(function (d) { return d.taslak; }).map(function (d) {
-      return '<button type="button" class="an-is g-bugun" data-olay="' + d.id + '"><span class="an-is-ust"><b>' + esc(T.Dosya.baslik(d)) + '</b><span class="ds-dur edit">Savcıya arz bekliyor</span></span><span class="an-is-alt">Olay taslağı · ' + esc(zamanYaz(d.olay.ihbar || d.olusturma)) + '</span></button>';
+    var SIRA = { gecti: 0, bugun: 1, cevap: 2, acik: 3 }, ETK = { gecti: ['Acil', 'bad'], bugun: ['Bugün', 'warn'], cevap: ['Cevap bekleniyor', 'bekle'], acik: ['', ''] };
+    var taslak = (S.data.dosyalar || []).filter(function (d) { return d.taslak || d.sihirbaz; }).map(function (d) {
+      return { s: 1, h: '<button type="button" class="an-is g-bugun" data-dsac="' + d.id + '"><span class="an-is-ust"><b>' + esc(T.Dosya.baslik(d)) + '</b><span class="tag warn">Taslak</span></span><span class="an-is-alt">' + (d.taslak ? 'Savcıya arz bekliyor' : 'Yeni tahkikat yarım kaldı') + '</span></button>' };
     });
-    var dikkat = taslak.concat(o.Y.filter(function (y) { return y.grup === 'gecti' || y.grup === 'bugun'; }).map(sureSatir)
-      .concat(o.G.filter(function (x) { return x.grup === 'gecti' || x.grup === 'bugun'; }).map(satir)));
-    var son = (S.data.dosyalar || []).slice().sort(function (a, b) { return (b.guncelleme || b.olusturma || '').localeCompare(a.guncelleme || a.olusturma || ''); }).slice(0, 4);
+    var isler = taslak
+      .concat(o.Y.map(function (y) { return { s: SIRA[y.grup], h: sureSatir(y) }; }))
+      .concat(o.G.map(function (x) { return { s: SIRA[x.grup], h: satir(x) }; }))
+      .sort(function (a, b) { return a.s - b.s; });
+    var son = (S.data.dosyalar || []).filter(function (d) { return !d.taslak && !d.sihirbaz && T.Tahkikat.durum(d) !== 'tamam'; })
+      .sort(function (a, b) { return (b.guncelleme || b.olusturma || '').localeCompare(a.guncelleme || a.olusturma || ''); }).slice(0, 3);
     var yd = st().sonYedek, ydGun = yd ? Math.floor((Date.now() - U.parse(yd).getTime()) / 864e5) : null;
-    var kayitVar = S.data.cases.length || S.data.dosyalar.length || S.data.ifadeler.length;
-    var KART = [['gecti', 'Acil', o.acil, 'Süresi geçen veya dolmak üzere'], ['bugun', 'Bugün', o.bugun, 'Bugün yapılacak'], ['cevap', 'Cevap bekleniyor', o.cevap, 'Rapor, yazışma, kayıt'], ['acik', 'Açık görev', o.acik, 'Devam eden talimatlar']];
-    var HIZLI = [
-      ['tahkikat', '⚖', 'Savcı görüşmesi', 'Talimatları seç, dosya aç'],
-      ['ifade', '📝', 'İfade al', 'Şüpheli, müşteki, mağdur, tanık'],
-      ['bilgi', '📄', 'Bilgi notu', '5N1K ile hazırla'],
-      ['sucustu', '🚔', 'Suçüstü yakalama', 'Yakalama ve gözaltı evrakı'],
-      ['gorevler', '✔', 'Görevler', 'Bütün dosyalardaki işler'],
-      ['gozalti', '⏱', 'Gözaltı takibi', 'Süre ve yapılacaklar'],
-      ['devir', '🔁', 'Devir teslim', 'Nöbet özeti hazırla'],
-      ['suclar', '📚', 'Suç tasnifleri', 'Talimat şablonları']
-    ];
-    main.innerHTML = '<div class="view an">' +
-      '<div class="an-bas"><div><h1>Ana Sayfa</h1><p class="lead">' + esc(U.dDay ? U.dDay(simdi) : U.d(simdi)) + ' · ' + esc(st().birim.karakolUzun || '') + '</p></div></div>' +
-      '<button type="button" class="an-yeni" data-h="olay"><span>＋</span><b>Yeni Olay Başlat</b><small>Olay bilgisi → savcıya arz → talimatlar → görevler</small></button>' +
-      '<div class="an-say">' + KART.map(function (k) { return '<button type="button" class="an-k g-' + k[0] + (k[2] ? '' : ' sifir') + '" data-gr="' + k[0] + '"><b>' + k[2] + '</b><span>' + k[1] + '</span><small>' + k[3] + '</small></button>'; }).join('') + '</div>' +
-      (dikkat.length ? '<section class="card an-bol"><h3>Şu an dikkat</h3><div class="an-liste">' + dikkat.slice(0, 6).join('') + '</div>' +
-        (dikkat.length > 6 ? '<button type="button" class="btn sm" data-gr="gecti">Tümünü gör (' + dikkat.length + ')</button>' : '') + '</section>' : '') +
-      '<div class="an-hizli">' + HIZLI.map(function (h) { return '<button type="button" class="an-h" data-h="' + h[0] + '"><i>' + h[1] + '</i><b>' + esc(h[2]) + '</b><span>' + esc(h[3]) + '</span></button>'; }).join('') + '</div>' +
-      '<section class="card an-bol"><h3>Son çalışılan dosyalar</h3>' + (son.length ? '<div class="an-liste">' + son.map(function (d) {
+    var kayitVar = S.data.cases.length || S.data.dosyalar.length || S.data.ifadeler.length, yedekUyar = kayitVar && (ydGun == null || ydGun >= 7);
+    var ozetY = [o.acil ? o.acil + ' acil' : '', o.bugun ? o.bugun + ' bugün' : '', o.cevap ? o.cevap + ' cevap bekleniyor' : ''].filter(Boolean).join(' · ');
+    main.innerHTML = '<div class="view an an2">' +
+      '<h1>Ana Sayfa</h1><p class="lead">' + esc(U.dDay ? U.dDay(simdi) : U.d(simdi)) + (st().birim.karakolKisa || st().birim.karakolUzun ? ' · ' + esc(st().birim.karakolKisa || st().birim.karakolUzun) : '') + '</p>' +
+      '<button type="button" class="an-yeni" data-h="yeni"><span>＋</span><b>Yeni Tahkikat</b><small>Olay, şahıslar, savcı görüşmesi, talimatlar</small></button>' +
+      '<div class="an-ikincil"><button type="button" class="btn" data-h="sucustu">Suçüstü yakalama</button><button type="button" class="btn" data-h="ifade">İfade al</button><button type="button" class="btn" data-h="bilgi">Bilgi notu</button></div>' +
+      '<div class="an-iki"><section class="an-bol2"><div class="an-bh"><h2>Bekleyen işler' + (isler.length ? ' <span class="ds-say' + (o.acil ? '' : ' gri') + '">' + isler.length + '</span>' : '') + '</h2>' + (isler.length ? '<button type="button" class="linkbtn" data-nav="gorevler">Tümü ›</button>' : '') + '</div>' +
+        (ozetY ? '<p class="an-oz">' + esc(ozetY) + '</p>' : '') +
+        (isler.length ? '<div class="an-liste">' + isler.slice(0, 5).map(function (x) { return x.h; }).join('') + '</div>' + (isler.length > 5 ? '<button type="button" class="an-daha" data-nav="gorevler">' + (isler.length - 5) + ' iş daha ›</button>' : '')
+          : '<p class="an-bos">Bekleyen iş yok.</p>') + '</section>' +
+      (son.length ? '<section class="an-bol2"><div class="an-bh"><h2>Son dosyalar</h2><button type="button" class="linkbtn" data-nav="tahkikat">Tahkikatlarım ›</button></div><div class="an-liste">' + son.map(function (d) {
         var p = T.Dosya.ilerleme(d);
-        return '<button type="button" class="an-dosya" data-dsac="' + d.id + '"><span class="an-is-ust"><b>' + esc(T.Dosya.baslik(d)) + '</b><span class="an-yuzde">%' + p.yuzde + '</span></span>' +
-          '<span class="ds-bar"><i style="width:' + p.yuzde + '%"></i></span><span class="an-is-alt">' + p.tamam + '/' + p.toplam + ' iş tamam</span></button>';
-      }).join('') + '</div>' : '<p class="hint" style="margin:0">Henüz tahkikat dosyası yok. “Yeni Olay Başlat” ile başlayın.</p>') + '</section>' +
-      '<section class="card an-bol an-yedek' + (kayitVar && (ydGun == null || ydGun >= 7) ? ' uyar' : '') + '"><div><b>Yedek</b><span class="hint">' +
-        (yd ? 'Son yedek ' + (ydGun === 0 ? 'bugün' : ydGun + ' gün önce') + ' alındı (' + esc(U.d(yd)) + ').' : 'Henüz yedek alınmadı.') +
-        (kayitVar && (ydGun == null || ydGun >= 7) ? ' Telefon kaybolur ya da tarayıcı verisi silinirse kayıtlar geri gelmez.' : '') + '</span></div>' +
-        '<button type="button" class="btn sm" data-nav="guvenlik">Yedek al</button></section>' +
-      '<label class="chk" style="margin-top:6px"><input type="checkbox" id="an-acilis"' + (st().varsayilan.acilis === 'ana' ? ' checked' : '') + '> Uygulama bu ekranla açılsın</label>' +
+        return '<button type="button" class="an-dosya" data-dsac="' + d.id + '"><span class="an-is-ust"><b>' + esc(T.Dosya.baslik(d)) + '</b></span>' +
+          '<span class="ds-bar"><i style="width:' + p.yuzde + '%"></i></span><span class="an-is-alt">' + p.tamam + '/' + p.toplam + ' talimat tamamlandı' + (!T.Dosya.savciTamam(d) ? ' · <span class="ds-kirmizi">savcı bilgisi eksik</span>' : '') + '</span></button>';
+      }).join('') + '</div></section>' : '') + '</div>' +
+      (yedekUyar ? '<div class="banner warn an-yedek2">' + (yd ? 'Son yedek ' + ydGun + ' gün önce alındı.' : 'Henüz yedek alınmadı.') + ' Telefon kaybolur ya da tarayıcı verisi silinirse kayıtlar geri gelmez. <button type="button" class="linkbtn" data-nav="guvenlik">Yedek al ›</button></div>' : '') +
+      (st().varsayilan.acilis !== 'ana' ? '<label class="chk" style="margin-top:10px"><input type="checkbox" id="an-acilis"> Uygulama bu ekranla açılsın</label>' : '') +
       '</div>';
-    var v = main.querySelector('.view');
-    v.querySelector('#an-acilis').addEventListener('change', function (e) { st().varsayilan.acilis = e.target.checked ? 'ana' : 'kayitlar'; S.save(); });
+    var v = main.querySelector('.view'), ac = v.querySelector('#an-acilis');
+    if (ac) ac.addEventListener('change', function (e) { st().varsayilan.acilis = e.target.checked ? 'ana' : 'kayitlar'; S.save(); });
     v.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-gr]'); if (b) { App().go('gorevler', { grup: b.dataset.gr }); return; }
-      b = e.target.closest('[data-olay]'); if (b) { App().go('olay', b.dataset.olay); return; }
-      b = e.target.closest('[data-h]');
+      var b = e.target.closest('[data-h]');
       if (b) {
         var h = b.dataset.h;
-        if (h === 'olay') App().go(T.Olay ? 'yeni-olay' : 'tahkikat');
+        if (h === 'yeni') App().go('tahkikat-yeni', {});
         else if (h === 'ifade') T.Ifade.yeniSor();
         else if (h === 'bilgi') App().go('bilgi-sihirbaz');
         else if (h === 'sucustu') T.Asistan.sucustuSor();
-        else App().go(h);
         return;
       }
+      b = e.target.closest('[data-dsac]'); if (b) { T.Tahkikat.ac(b.dataset.dsac); return; }
       tikla(e);
     });
   };
@@ -145,7 +137,7 @@
       if (!y.length && !g.length) return '';
       return '<section class="an-grup g-' + gr + '"><h3>' + BASLIK[gr] + ' <span class="hint">' + (y.length + g.length) + '</span></h3><div class="an-liste">' + y.map(sureSatir).join('') + g.map(satir).join('') + '</div></section>';
     }).join('');
-    main.innerHTML = '<div class="view an"><h1>Görevler</h1><p class="lead">Bütün tahkikat dosyalarındaki savcı talimatları ve yasal süreler. Göreve dokununca ilgili talimat sayfası açılır; görevli personel ve hatırlatma orada atanır.</p>' +
+    main.innerHTML = '<div class="view an"><h1>Görevler</h1><p class="lead">Bütün dosyalardaki işler ve süreler. Dokununca ilgili iş açılır.</p>' +
       '<div class="an-filtre"><div class="an-cipler">' + CIP.map(function (c) { return '<button type="button" class="sb-cip' + (gfiltre.grup === c[0] ? ' secili' : '') + '" data-f="' + c[0] + '">' + c[1] + (c[2] != null ? ' <b>' + c[2] + '</b>' : '') + '</button>'; }).join('') + '</div>' +
       (pers.length ? '<label class="an-pers">Personel <select id="an-pers"><option value="">Hepsi</option><option value="-"' + (gfiltre.pers === '-' ? ' selected' : '') + '>Atanmamış</option>' +
         pers.map(function (p) { return '<option value="' + p.id + '"' + (gfiltre.pers === p.id ? ' selected' : '') + '>' + esc(U.formatName(p.ad)) + '</option>'; }).join('') + '</select></label>' : '') + '</div>' +

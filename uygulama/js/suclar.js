@@ -63,7 +63,7 @@
     var main = $('#main'), L = D().suclar(), eksikHazir = D().hazirSuclar().filter(function (h) { return !L.some(function (x) { return x.id === h.id; }); });
     var y = window.scrollY;
     main.innerHTML = '<div class="view sabit suclar"><h1>Suç Tasnifleri ve Savcı Talimatları</h1>' +
-      '<p class="lead">Tahkikatta seçilecek suç tasniflerini ve her birinde savcının verebileceği talimatları burada hazırlayın. Tahkikatta yaptığınız değişiklikler bu şablonları değiştirmez. Bilgiler yalnız bu cihazda saklanır.</p>' +
+      '<p class="lead">Tahkikatta seçilen suç tasnifleri ve talimat şablonları. Dosyada yaptığınız değişiklik şablonu değiştirmez.</p>' +
       '<div class="if-ust"><button type="button" class="btn primary tk-btn" data-sy="yeni">+ Yeni suç tasnifi</button></div>' +
       (L.length ? L.map(sucKart).join('') : '<div class="empty bn-empty">Henüz suç tasnifi yok. “+ Yeni suç tasnifi” ile ekleyin.</div>') +
       (eksikHazir.length ? '<div class="if-sil"><button type="button" class="linkbtn" data-sy="hazir">Hazır suç tasniflerini geri ekle (' + esc(eksikHazir.map(function (x) { return x.ad; }).join(', ')) + ')</button></div>' : '') +

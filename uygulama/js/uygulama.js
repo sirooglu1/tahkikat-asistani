@@ -67,11 +67,14 @@
   /* ---------- Gezinme ---------- */
   function setNav(v) {
     $$('.nav-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.nav === v); });
+    $$('.nav-g').forEach(function (g) { var ic = !!g.querySelector('[data-nav="' + v + '"]'); g.classList.toggle('ic', ic); g.open = ic; });
   }
   function go(v, arg) {
     if (pendingCase) flushSave();
     flushNot(); if (T.Ifade) T.Ifade.flush(); if (T.Dosya) T.Dosya.flush(); if (T.Olay) T.Olay.flush(); if (T.Tahkikat) T.Tahkikat.flush();
     var NAV_ES = { 'yeni-olay': 'tahkikat', olay: 'tahkikat', 'tahkikat-yeni': 'tahkikat', dosyalar: 'tahkikat', 'bilgi-notu': 'bilgi-notlari', 'bilgi-sihirbaz': 'bilgi-notlari', ifade: 'ifadeler', 'kontrol-suc': 'kontrol', dosya: 'tahkikat' };
+    /* Dosyaya hangi listeden gelindiğini hatırla: geri düğmesi oraya döner */
+    if ((v === 'dosya' || v === 'tahkikat-yeni' || v === 'olay') && { ana: 1, gorevler: 1, tahkikat: 1, dosyalar: 1 }[view]) App.kaynak = view === 'dosyalar' ? 'tahkikat' : view;
     view = v; setNav(NAV_ES[v] || v);
     if (v !== 'duzenle' && v !== 'yeni-taahhut' && v !== 'yeni-mevcutlu' && v !== 'yeni-sucustu') cur = null;
     (VIEWS[v] || VIEWS.kayitlar)(arg);
@@ -79,6 +82,8 @@
     updateBadge();
   }
   App.go = go;
+  App.kaynak = 'tahkikat';
+  App.kaynakAd = function () { return { ana: 'Ana Sayfa', gorevler: 'Görevler' }[App.kaynak] || 'Tahkikatlarım'; };
   $('#nav').addEventListener('click', function (e) {
     var b = e.target.closest('[data-nav]'); if (b) { setNavOpen(false); go(b.dataset.nav); }
   });
@@ -104,6 +109,7 @@
     var gzAcil = gz.filter(function (g) { return g.kalan != null && g.kalan < 2 * 3600000; }).length;
     gb.hidden = !gz.length; gb.textContent = gz.length; gb.classList.toggle('warn', !gzAcil);
     $('#menu-dot').hidden = !(n || gzAcil);
+    var gt_ = $('#badge-g-takip'); if (gt_) { gt_.hidden = !(n || gzAcil); gt_.textContent = n + gzAcil; }
     $('#nav-foot').innerHTML = S.data.cases.length + ' kayıt · ' + (S.key ? 'şifreli depolama' : 'şifresiz depolama');
     $('#btn-lock').hidden = !S.key;
   }
@@ -142,6 +148,10 @@
       ? '<input data-p="' + path + '" data-auto="1" class="' + (auto ? 'is-auto' : '') + '" value="">'
       : '<textarea data-p="' + path + '" data-auto="1" rows="' + (rows || 4) + '" class="' + (auto ? 'is-auto' : '') + '"></textarea>';
     return '<div class="f full"><label>' + label + ' ' + tag + '</label>' + ctl + '</div>';
+  }
+  /* Kendiliğinden dolan bölüm: kapalı tek satır, özetle; dokununca açılır */
+  function cardKapali(n, title, ozet, body, acik) {
+    return '<details class="card pk"' + (acik ? ' open' : '') + '><summary><span class="num" data-sec="' + n + '">' + n + '</span>' + title + '<span class="pk-ozet">' + ozet + '</span><span class="pk-ac">Değiştir</span></summary><div class="body">' + body + '</div></details>';
   }
   function card(n, title, body, right) {
     return '<section class="card"><h3><span class="num" data-sec="' + n + '">' + n + '</span>' + title + (right ? '<span class="right">' + right + '</span>' : '') + '</h3><div class="body">' + body + '</div></section>';
@@ -340,7 +350,7 @@
         '</div>');
     }
 
-    html += card(++n, 'Üst Yazı', '<div class="grid">' +
+    html += cardKapali(++n, 'Üst Yazı', 'Kayıttaki bilgilerden kendiliğinden hazırlanır', '<div class="grid">' +
       '<div class="f"><label>Yazı Tarihi</label><input type="date" data-p="ust.tarih" value="' + esc(c.ust.tarih ? c.ust.tarih.slice(0, 10) : '') + '"><div class="hint" data-h="usttarih"></div></div>' +
       fi('Alt Birim (isteğe bağlı)', 'ust.alt', { list: 'dl-alt', ph: 'İlamat ve İnfaz Bürosuna' }) +
       fauto('Muhatap', 'ust.muhatap', 1, true) +
@@ -350,7 +360,7 @@
       fta('Ek Belgeler (seçili evraklara ek olarak; “Belge adı|sayfa”)', 'ust.ekler', { rows: 3, hint: 'Seçtiğiniz evraklar ve bu kayda bağlı ifadeler Ek listesine kendiliğinden eklenir. Buraya yalnız KPS çıktısı, rapor gibi dışarıdan eklenecekleri yazın.' }) +
       '</div>');
 
-    html += card(++n, 'Evraklar ve Nüsha Sayısı', '<div class="doclist" id="doclist">' + docListHtml(c) + '</div><div class="hint" style="margin-top:6px">Nüsha sayısı yalnız yazdırmada ve “Tümünü Word” çıktısında kullanılır.</div>');
+    html += cardKapali(++n, 'Evraklar ve Nüsha Sayısı', 'Bu yakalama türünün evrakı seçili', '<div class="doclist" id="doclist">' + docListHtml(c) + '</div><div class="hint" style="margin-top:6px">Nüsha sayısı yalnız yazdırmada ve “Tümünü Word” çıktısında kullanılır.</div>');
 
     html += '<div class="row ed-actions" style="gap:8px;margin-top:6px"><button class="btn primary" data-act="printall">Tümünü Yazdır</button><button class="btn" data-act="wordall">Tümünü Word İndir</button>' +
       '<span style="flex:1"></span><button class="btn danger" data-act="delete">Kaydı Sil</button></div>';
@@ -973,7 +983,7 @@
   function viewBilgiNotlari() {
     var notlar = S.data.notlar.slice().sort(function (a, b) { return (b.tarih || b.olusturma || '').localeCompare(a.tarih || a.olusturma || ''); });
     var kayitlar = S.data.cases.slice().sort(function (a, b) { return (b.olay.yakalama || b.olusturma || '').localeCompare(a.olay.yakalama || a.olusturma || ''); }).slice(0, 30);
-    main.innerHTML = '<div class="view"><h1>Bilgi Notları</h1><p class="lead">Yakalama kayıtlarının bilgi notu kayıttaki bilgilerden kendiliğinden hazırlanır. Kaza, kavga, yangın gibi başka olaylar için yeni bilgi notu yazabilirsiniz. Notu kopyalayıp WhatsApp’a yapıştırın.</p>' +
+    main.innerHTML = '<div class="view"><h1>Bilgi Notları</h1><p class="lead">Olay ve yakalama bilgi notları. Kopyalayıp gönderebilirsiniz.</p>' +
       '<div class="row" style="gap:8px;margin-bottom:20px"><button class="btn primary" data-bnyeni>+ Yeni olay bilgi notu</button></div>' +
       '<h2 class="bn-h">Olay bilgi notları</h2>' +
       (notlar.length ? '<div class="bn-list">' + notlar.map(function (n) {
@@ -1320,12 +1330,11 @@
       var t = takipList();
       var gec = t.filter(function (r) { return r.c.taahhut.takip === 'bekliyor' && r.kalan != null && r.kalan < 0; }).length;
       var bek = t.filter(function (r) { return r.c.taahhut.takip === 'bekliyor'; }).length;
-      main.innerHTML = '<div class="view"><h1>Kayıtlar</h1><p class="lead">Hazırlanan tüm evrak dosyaları. Satıra tıklayarak açın; evraklar her açılışta güncel bilgilerle yeniden üretilir.</p>' +
-        '<div class="m-only m-new"><button class="btn primary" data-nav="yeni-taahhut">+ Taahhütle Serbest</button><button class="btn blue" data-nav="yeni-mevcutlu">+ Mevcutlu Sevk</button><button class="btn suc" data-nav="yeni-sucustu">+ Suçüstü</button></div>' +
+      main.innerHTML = '<div class="view"><h1>Kayıtlar</h1><p class="lead">Yakalama evrakı kayıtları. Açmak için satıra dokunun.</p>' +
+        '<div class="m-only m-new"><button class="btn" data-nav="yeni-sucustu">+ Suçüstü</button><button class="btn" data-nav="yeni-taahhut">+ Taahhüt</button><button class="btn" data-nav="yeni-mevcutlu">+ Mevcutlu</button></div>' +
         (anaEkrandanMi() && !S.data.cases.length && !S.data.notlar.length && !S.data.ifadeler.length ? '<div class="banner">Uygulamayı ana ekrandan açtınız. iPhone’da ana ekrandaki uygulamanın kayıtları Safari’dekinden ayrı tutulur. Safari’de kayıtlarınız varsa orada <b>Yedek ve Gizlilik → Yedek al</b>, sonra burada <button class="linkbtn" data-nav="guvenlik">Yedekten yükle</button>.</div>' : '') +
         (!st().kurulumTamam ? '<div class="banner warn">İlk kullanım: önce <button class="linkbtn" data-nav="sabit">Sabit Bilgiler</button> sayfasını doldurun. Birim, komutan ve timiniz bir kez yazılır, tüm evraklara kendiliğinden gelir.</div>' : '') +
-        backupBanner() +
-        '<div class="stats"><div class="stat"><b>' + S.data.cases.length + '</b><span>Toplam kayıt</span></div><div class="stat"><b>' + bek + '</b><span>Müracaatı beklenen taahhüt</span></div><div class="stat"' + (gec ? ' style="border-color:#f3b8b3"' : '') + '><b style="color:' + (gec ? 'var(--err)' : 'inherit') + '">' + gec + '</b><span>Süresi geçen taahhüt</span></div></div>' +
+        (gec ? '<div class="banner warn">' + gec + ' kişinin taahhüt süresi geçti. <button class="linkbtn" data-nav="takip">Taahhüt Takibi ›</button></div>' : '') +
         '<div class="toolbar"><input class="inp" id="q" placeholder="Ad, T.C., dosya no, suç ara…" value="' + esc(listFilter.q) + '"><div class="seg" id="turf"><button data-v="" class="' + (!listFilter.tur ? 'on' : '') + '">Tümü</button><button data-v="taahhut" class="' + (listFilter.tur === 'taahhut' ? 'on' : '') + '">Taahhüt</button><button data-v="mevcutlu" class="' + (listFilter.tur === 'mevcutlu' ? 'on' : '') + '">Mevcutlu</button><button data-v="sucustu" class="' + (listFilter.tur === 'sucustu' ? 'on' : '') + '">Suçüstü</button></div><span style="flex:1"></span><button class="btn" id="csv" title="Listelenen kayıtları Excel’de açılabilen dosya olarak bu bilgisayara kaydeder">Excel’e aktar</button></div>' +
         '<table class="list"><thead><tr><th>Yakalama</th><th>Adı Soyadı</th><th>T.C.</th><th>Tür</th><th>Suç / Dosya</th><th>Durum</th><th></th></tr></thead><tbody id="list-body"></tbody></table></div>';
       renderList();
@@ -1349,7 +1358,7 @@
 
     takip: function () {
       var rows = takipList().sort(function (a, b) { return (a.x.sonGun || '9').localeCompare(b.x.sonGun || '9'); });
-      main.innerHTML = '<div class="view"><h1>Taahhüt Takibi</h1><p class="lead">CMK 94/3 kapsamında serbest bırakılan şahısların son müracaat günleri. Süresi geçen ve müracaat etmeyenler kırmızı görünür. Durumu yakalama bürosu/UYAP üzerinden teyit ederek güncelleyin.</p>' +
+      main.innerHTML = '<div class="view"><h1>Taahhüt Takibi</h1><p class="lead">CMK 94/3 ile serbest bırakılanların son müracaat günleri. Süresi geçenler kırmızıdır; durumu UYAP üzerinden teyit edin.</p>' +
         '<div class="toolbar"><div class="seg" id="tf"><button data-v="bekliyor" class="on">Bekleyenler</button><button data-v="">Tümü</button></div><span style="flex:1"></span><button class="btn" id="tprint">Listeyi yazdır</button></div>' +
         '<table class="list"><thead><tr><th>Adı Soyadı</th><th>Yakalama Emri</th><th>Serbest Bırakıldı</th><th>Son Müracaat</th><th>Kalan</th><th>Durum</th></tr></thead><tbody id="tk"></tbody></table></div>';
       var flt = 'bekliyor';
@@ -1762,7 +1771,7 @@
   function renderHelp() {
     main.innerHTML = '<div class="view help"><h1>Kullanım Kılavuzu</h1><p class="lead">Bir olayda ya da yakalamada yapılacaklar, en az adımla.</p>' +
       '<h2>1. İlk kurulum (bir kez)</h2><p><b>Sabit Bilgiler</b> sayfasında birim (Kaş Merkez için tek düğme var), komutan, sayı kodu, personel listesi ve <b>timinizi</b> (1. imza, 2. imza, hazır bulunan) girip <b>Kaydet</b>’e basın. Yeni yakalama evrakı, tahkikat dosyası, ifade ve bilgi notu bu bilgilerle açılır; bir kayıtta imzayı değiştirirseniz yalnız o kayıt değişir. Bilgileri ana ekrandaki uygulamaya veya bilgisayara taşımak için aynı sayfadaki <b>dışa aktar / içe aktar</b> düğmelerini kullanın.</p>' +
-      '<h2>Tahkikatlarım</h2><p>Soldaki <b>Tahkikat</b> düğmesi <b>Tahkikatlarım</b> ekranını açar. En üstte <b>＋ Yeni Tahkikat Başlat</b> ve varsa <b>son çalışılan dosya</b> durur. Arama kutusu dosya no, şahıs adı, suç, yer ve tarihte arar. <b>Devam eden / Taslak – cevap bekleyen / Tamamlanan</b> kutuları <b>dosya</b> sayısını gösterir, dokununca liste süzülür; altındaki satır açık dosyalardaki toplam <b>yapılacak işlem</b> sayısını ayrıca yazar. Silinen dosya, hemen ardından çıkan <b>Geri al</b> ile geri gelir; ☆ ile dosyayı favorilere eklersiniz. Dosyalar kart ya da liste olarak görülebilir; kartta talimatların kaçının bittiği, ilerleme çubuğu, yapılacak işlem sayısı ve savcı bilgisi eksikse “Savcı bilgisi eksik” yazar.</p>' +
+      '<h2>Tahkikatlarım</h2><p>Menüdeki <b>Tahkikatlarım</b> dosyalarınızı listeler. En üstte <b>＋ Yeni Tahkikat Başlat</b> ve varsa <b>son çalışılan dosya</b> durur. Arama kutusu dosya no, şahıs adı, suç, yer ve tarihte arar. <b>Devam eden / Taslak – cevap bekleyen / Tamamlanan</b> kutuları <b>dosya</b> sayısını gösterir, dokununca liste süzülür; altındaki satır açık dosyalardaki toplam <b>yapılacak işlem</b> sayısını ayrıca yazar. Silinen dosya, hemen ardından çıkan <b>Geri al</b> ile geri gelir; ☆ ile dosyayı favorilere eklersiniz. Dosyalar kart ya da liste olarak görülebilir; kartta talimatların kaçının bittiği, ilerleme çubuğu, yapılacak işlem sayısı ve savcı bilgisi eksikse “Savcı bilgisi eksik” yazar.</p>' +
       '<h2>Yeni tahkikat: dört adım</h2><p>Adım işaretleri girdiğiniz bilgiye göre değişir: ✓ gerekli bilgiler girildi, sarı bir kısmı girildi, boş hiç girilmedi. Her adım yazdıkça kaydedilir; çıkıp sonra kaldığınız yerden devam edersiniz.</p><p><b>① Olay:</b> olay tarihi ve saati, olay yeri, suç tasnifi ve özet. Tahkikat no, <b>ihbar saati</b>, görevli personel ve özel notlar <b>Ayrıntılı bilgiler</b> altındadır. İhbar saati kendiliğinden yazılmaz; <b>Şimdi</b> düğmesiyle doldurursunuz. Birden fazla suç seçebilir, listede olmayan suçu aynı ekranda eklersiniz. <b>② Şahıslar:</b> üstteki satırda sıfatı seçip adı yazın, <b>Enter</b> ya da <b>Ekle</b>; ad boşsa geçici kayıt açılır (ör. kırmızı montlu şahıs). <b>③ Savcı görüşmesi:</b> <b>Henüz görüşmedim</b> derseniz dosya taslak kalır ve <b>savcıya arz metni</b> hazırlanır. <b>Görüştüm</b> derseniz savcıyı, görüşme saatini, personeli ve notları girersiniz; saat kendiliğinden yazılmaz. <b>④ Talimatlar:</b> Sık kullanılanlar, Şahsa bağlı işlemler, Olaya bağlı işlemler ve Diğer talimatlar başlıkları altında, işaretsiz gelir; arayabilirsiniz. Şahsa bağlı talimatı işaretleyince ilgili şahıslar altında açılır, istemediğinizin işaretini kaldırırsınız. Alttaki çubuk <b>kaç talimat seçildiğini ve kaç görev oluşacağını</b> gösterir. Savcının adı ya da görüşme saati yazılmadan dosyayı oluşturursanız uyarı çıkar; <b>Yine de oluştur</b> derseniz dosya “savcı görüşmesi doğrulanmadı” olarak açılır.</p>' +
       '<h2>Tahkikat dosyası çalışma ekranı</h2><p>Üstte dosya no, suç, tarih, yer, savcı ve <b>“… / … talimat tamamlandı”</b> ilerlemesi durur; bu oran bütün ekranlarda (dosya, kontrol, Tahkikatlarım) aynıdır. ⋯ menüsünde favori, <b>Tahkikatı tamamla</b> ve <b>Dosyayı sil</b> (geri alınabilir) vardır. Dört sekme:</p><ul>' +
       '<li><b>İşlemler</b> (açılış sekmesi): <b>Yapılacaklar</b> listesi. Her satırda işin adı ve kişi, yanında yapılacak işin adıyla bir düğme: İfade Al, Tutanak Hazırla, Rapor Ekle, Cevap Ekle… Altında tek bir <b>＋ Yeni işlem</b> düğmesi (şahıs, ifade, tutanak, savcı görüşmesi, talimat, bilgi notu, rapor, belge, beklenen cevap, hatırlatıcı, not). Cevap beklenenler ve tamamlananlar ayrı, kapalı başlıklarda durur.</li>' +
@@ -1780,7 +1789,8 @@
       '<li><b>Tutanak saati:</b> Görgü tespit, zarar tespit ve kroki tutanaklarında tutanak saati yazılmazsa saat noktalı kalır; olay saati yerine basılmaz.</li>' +
       '<li><b>Word:</b> Dosyada ifade varsa <b>Word</b> düğmesi tek bir ZIP indirir: içinde sırayla evrak (01) ve her ifade tutanağı (02, 03, …) ayrı Word dosyası olarak bulunur.</li></ul>' +
       '<h2>Önceden alınmış ifade</h2><p>Bir kişinin ifadesini İfade Tutanakları’ndan ayrıca aldıysanız, dosyada o kişi için <b>İfade Al</b> dediğinizde T.C. ya da ad soyad tutan ifade bulunur ve <b>bu ifadeyi bağla ve aç</b> önerilir. Bağlanınca kişinin boş kimlik bilgileri ifadeden yazılır; ifadenin metnine dokunulmaz. İsterseniz <b>Yeni ifade al</b> ile boş ifadeye geçersiniz.</p>' +
-      '<h2>Ana Sayfa</h2><p>Uygulama <b>Ana Sayfa</b> ile açılır. Üstteki sayaçlar: <b>Acil</b> (hatırlatma zamanı geçen görevler, dolmak üzere olan gözaltı süresi, süresi geçen taahhüt), <b>Bugün</b>, <b>Cevap bekleniyor</b> ve <b>Açık görev</b>. Sayaca dokununca o işler listelenir. Altta son çalışılan dosyalar tamamlanma oranıyla ve son yedek tarihi görünür.</p>' +
+      '<h2>Menü</h2><p>Menüde beş başlık var: <b>Ana Sayfa</b>, <b>Tahkikatlarım</b>, <b>Evrak İşlemleri</b> (suçüstü, taahhüt, mevcutlu sevk, ifadeler, bilgi notları, yakalama kayıtları, Asistan), <b>Görev ve Takip</b> (görevler, gözaltı ve taahhüt takibi, nöbet devir teslim) ve <b>Ayarlar</b> (sabit bilgiler, suç tasnifleri, kontrol listesi, evrak ayarları, yedek, kılavuz). Başlığa dokununca altı açılır; bulunduğunuz bölüm kendiliğinden açık gelir. Kapalı “Görev ve Takip” başlığındaki kırmızı sayı süresi geçen ya da dolmak üzere olan iş sayısıdır.</p>' +
+      '<h2>Ana Sayfa</h2><p>Uygulama <b>Ana Sayfa</b> ile açılır. En üstte <b>＋ Yeni Tahkikat</b>, altında suçüstü yakalama, ifade ve bilgi notu için birer düğme durur. <b>Bekleyen işler</b> önce acil, sonra bugünkü, cevap bekleyen ve açık işleri sıralar; işe dokununca o iş açılır, tamamı için <b>Tümü</b>. <b>Son dosyalar</b> devam eden tahkikatları “… / … talimat tamamlandı” ile gösterir. Yedek uyarısı yalnız yedek eskiyse çıkar. Bir dosyayı Ana Sayfa’dan açtıysanız dosyadaki geri düğmesi Ana Sayfa’ya döner.</p>' +
       '<h2>Yeni Olay (savcıyla görüşmeden önce)</h2><p>Ana Sayfa’daki <b>Yeni Olay Başlat</b> da aynı dört adımlı yeni tahkikatı açar. Olay bilgilerini ve şahısları girip 3. adımda <b>Henüz görüşmedim</b> derseniz dosya taslak olarak kalır ve savcıya arz metni hazırlanır; görüştükten sonra Tahkikatlarım’da dosyaya dokunup kaldığınız yerden devam edersiniz.</p>' +
       '<h2>Görevler ve tim içi görev dağılımı</h2><p>Her talimat bir görevdir. Talimat sayfasındaki <b>Görev takibi</b> bölümünde görevli personeli (Timim’den), hatırlatma zamanını, <b>Cevap bekleniyor</b> ve <b>İptal edildi</b> durumunu ve sonuç notunu girersiniz. <b>Görevler</b> sayfası bütün dosyalardaki işleri acil, bugün, cevap bekleniyor ve açık diye gruplar; personele göre süzülebilir. Evrakın hazırlanması işi tamamlamaz: tamamlanma, talimatın kendi kontrolüne (ör. ifadede beyan yazılması) veya sizin “Yapıldı” işaretinize dayanır.</p>' +
       '<h2>Nöbet devir teslim</h2><p><b>Nöbet Devir Teslim</b> sayfasında nöbet aralığını seçin; nöbette açılan olaylar ve yakalamalar, savcıya arz bekleyen olaylar, devam eden tahkikatlar, tamamlanmamış görevler, beklenen cevaplar ve takip edilecek süreler kayıtlardan toplanır. Devralana notunuzu ekleyip kopyalayın veya yazdırın. Notlar kaydedilmez.</p>' +

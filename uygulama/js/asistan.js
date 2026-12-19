@@ -214,7 +214,7 @@
       ['kontrol', 'Bu suçta ne yapılır?', 'Kontrol listesi ve sorulacaklar'],
       ['kayitlar', 'Kayıtlar ve evrak', 'Yazdır, Word, taahhüt takibi']
     ];
-    main.innerHTML = '<div class="view as"><h1>Asistan</h1><p class="lead">Ne yapmak istiyorsun? Seçtiğin işe göre adım adım yönlendiririm; evrak, ifade ve bilgi notu kayıttaki bilgilerden hazırlanır.</p>' +
+    main.innerHTML = '<div class="view as"><h1>Asistan</h1><p class="lead">Ne yapmak istiyorsun? Seç, adım adım yönlendireyim.</p>' +
       (isler.length ? '<div class="card as-simdi"><h3>Şu an dikkat</h3><div class="body">' + isler.join('') + '</div></div>' : '') +
       '<div class="as-tiles">' + T_.map(function (x, i) { return '<button type="button" class="as-tile' + (i ? '' : ' one') + '" data-as="' + x[0] + '"><b>' + esc(x[1]) + '</b><span>' + esc(x[2]) + '</span></button>'; }).join('') + '</div>' +
       '<label class="chk" style="margin-top:16px"><input type="checkbox" id="as-acilis"' + (st().varsayilan.acilis === 'asistan' ? ' checked' : '') + '> Uygulama bu ekranla açılsın</label></div>';

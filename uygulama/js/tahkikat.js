@@ -71,14 +71,14 @@
     var gor = st().tkGorunum === 'liste' ? 'liste' : 'kart';
     main.innerHTML = '<div class="view tkl"><h1>Tahkikatlarım</h1>' +
       (sil ? '<div class="banner warn tkl-silb">“' + esc(TK.baslik(sil)) + '” silindi. <button type="button" class="linkbtn" data-geri="1">Geri al</button></div>' : '') +
-      '<button type="button" class="tkl-yeni" data-tl="yeni"><b>＋ Yeni Tahkikat Başlat</b><span>① Olay → ② Şahıslar → ③ Savcı görüşmesi → ④ Talimatlar</span></button>' +
+      '<button type="button" class="tkl-yeni" data-tl="yeni"><b>＋ Yeni Tahkikat</b></button>' +
       (son ? '<button type="button" class="tkl-son" data-ac="' + son.id + '"><span>Son çalışılan dosya</span><b>' + esc(TK.baslik(son)) + '</b><i>Devam et ›</i></button>' : '') +
       '<div class="tkl-ara"><input type="search" id="tkl-q" placeholder="Dosya, şahıs, suç veya tarih ara" value="' + esc(lf.q) + '" autocomplete="off" aria-label="Tahkikat ara"></div>' +
       '<div class="tkl-say">' + [['devam', 'Devam eden', 'yapılacak işi olan dosya'], ['bekleyen', 'Taslak / cevap bekleyen', 'savcıya arz ya da cevap bekleyen dosya'], ['tamam', 'Tamamlanan', 'tamamlanan dosya']].map(function (x) {
         return '<button type="button" class="tkl-s tkl-s-' + x[0] + (lf.f === x[0] ? ' on' : '') + '" data-f="' + x[0] + '" aria-pressed="' + (lf.f === x[0]) + '" title="' + x[2] + '"><span>' + x[1] + '</span><b>' + say[x[0]] + '</b></button>';
       }).join('') + '</div>' +
-      '<p class="tkl-not">Kutulardaki sayılar <b>dosya</b> sayısıdır. Açık dosyalarda toplam <b>' + isN + ' yapılacak işlem</b>' + (cevN ? ' ve <b>' + cevN + ' cevap bekleyen işlem</b>' : '') + ' var.</p>' +
-      '<div class="tkl-arac"><button type="button" class="tkl-cip' + (lf.f === 'fav' ? ' on' : '') + '" data-f="fav">★ Favoriler (' + say.fav + ')</button>' +
+      '<p class="tkl-not">Sayılar dosya sayısıdır' + (isN || cevN ? ' · açık dosyalarda ' + [isN ? isN + ' yapılacak' : '', cevN ? cevN + ' cevap bekleyen' : ''].filter(Boolean).join(', ') + ' işlem' : '') + '</p>' +
+      '<div class="tkl-arac">' + (say.fav || lf.f === 'fav' ? '<button type="button" class="tkl-cip' + (lf.f === 'fav' ? ' on' : '') + '" data-f="fav">★ Favoriler (' + say.fav + ')</button>' : '') +
       (lf.f ? '<button type="button" class="linkbtn" data-f="">Filtreyi kaldır</button>' : '') + '<span class="spacer"></span>' +
       '<div class="tkl-gor" role="group" aria-label="Görünüm"><button type="button" data-gor="kart" class="' + (gor === 'kart' ? 'on' : '') + '">Kart</button><button type="button" data-gor="liste" class="' + (gor === 'liste' ? 'on' : '') + '">Liste</button></div></div>' +
       '<div id="tkl-L" class="tkl-L tkl-' + gor + '"></div></div>';
@@ -111,12 +111,11 @@
     var fav = '<button type="button" class="tkl-fav' + (d.favori ? ' on' : '') + '" data-fav="' + d.id + '" aria-label="' + (d.favori ? 'Favorilerden çıkar' : 'Favorilere ekle') + '">' + (d.favori ? '★' : '☆') + '</button>';
     if (gor === 'liste') {
       return '<div class="tkl-r" data-ac="' + d.id + '" role="button" tabindex="0">' + fav + '<span class="tkl-r-m"><b>' + esc(TK.baslik(d)) + '</b><small>' + esc([z ? U.dt(z, ' ') : '', U.trim(d.olay.yer)].filter(Boolean).join(' · ')) + '</small></span>' +
-        '<span class="tkl-r-d">' + alt + '</span><span class="tkl-r-y">' + (b.L.length ? '%' + b.yuzde : '') + '</span><span class="ds-ok" aria-hidden="true">›</span></div>';
+        '<span class="tkl-r-d">' + alt + '</span><span class="tkl-r-y">' + (b.L.length ? b.tm + '/' + b.L.length : '') + '</span><span class="ds-ok" aria-hidden="true">›</span></div>';
     }
     return '<div class="tkl-k" data-ac="' + d.id + '" role="button" tabindex="0"><div class="tkl-k-u"><b>' + esc(TK.baslik(d)) + '</b>' + fav + '</div>' +
       '<div class="tkl-m">' + esc([z ? U.dt(z, ' ') : '', U.trim(d.olay.yer)].filter(Boolean).join(' · ') || 'Olay bilgisi girilmedi') + '</div>' +
-      '<div class="tkl-m">' + b.sahis + ' şahıs · ' + b.evrak + ' evrak</div>' +
-      (b.L.length ? '<div class="tkl-tl"><span>Talimatlar ' + b.tm + '/' + b.L.length + '</span><span>%' + b.yuzde + '</span></div><div class="ds-bar" aria-hidden="true"><i style="width:' + b.yuzde + '%"></i></div>' : '') +
+      (b.L.length ? '<div class="tkl-tl"><span>' + b.tm + '/' + b.L.length + ' talimat tamamlandı</span><span>' + b.sahis + ' şahıs</span></div><div class="ds-bar" aria-hidden="true"><i style="width:' + b.yuzde + '%"></i></div>' : '') +
       '<div class="tkl-alt">' + alt + '<span class="tkl-git">' + (yarim ? 'Devam et' : 'Dosyayı aç') + ' →</span></div></div>';
   }
 
@@ -154,7 +153,7 @@
     var d = W.d, main = $('#main');
     var A_ = W.ek ? [[3, 'Savcı görüşmesi'], [4, 'Ek talimatlar']] : [[1, 'Olay Bilgileri'], [2, 'Şahıslar'], [3, 'Savcı Görüşmesi'], [4, 'Talimatlar']];
     var ic = W.adim === 1 ? adim1() : W.adim === 2 ? adim2() : W.adim === 3 ? adim3() : adim4();
-    main.innerHTML = '<div class="view tk-v tks' + (W.adim === 4 ? ' tks-4' : '') + '"><div class="bn-top"><button class="btn sm" data-w="cik">← ' + (W.ek ? 'Dosyaya dön' : 'Tahkikatlarım') + '</button><span class="hint" id="tks-meta">' + (W.kayitli ? 'Kaydedildi' : 'Yazdıkça kaydedilir') + '</span></div>' +
+    main.innerHTML = '<div class="view tk-v tks' + (W.adim === 4 ? ' tks-4' : '') + '"><div class="bn-top"><button class="btn sm" data-w="cik">← ' + (W.ek ? 'Dosyaya dön' : App().kaynakAd()) + '</button><span class="hint" id="tks-meta">' + (W.kayitli ? 'Kaydedildi' : 'Yazdıkça kaydedilir') + '</span></div>' +
       '<h1>' + (W.ek ? 'Ek savcı görüşmesi' : 'Yeni Tahkikat') + (U.trim(d.no) ? ' <small class="tks-no">' + esc(d.no) + '</small>' : '') + '</h1>' +
       (W.ek ? '<p class="lead">' + esc(TK.baslik(d)) + '. Önceki ' + (d.talimatlar || []).length + ' talimat korunur; burada seçtikleriniz bu görüşmeye bağlanır.</p>' : '') +
       '<ol class="tks-adim">' + A_.map(function (x, i) { var du = TK.adimDurum(d, x[0]); return '<li><button type="button" data-adim="' + x[0] + '" class="' + (x[0] === W.adim ? 'on ' : '') + (du === 'tamam' ? 'gecti' : du === 'kismi' ? 'kismi' : '') + '"' + (x[0] === W.adim ? ' aria-current="step"' : '') + ' title="' + (du === 'tamam' ? 'Bilgiler girildi' : du === 'kismi' ? 'Bir kısmı girildi' : 'Bilgi girilmedi') + '"><span>' + (du === 'tamam' ? '✓' : W.ek ? i + 1 : x[0]) + '</span>' + x[1] + '</button></li>'; }).join('') + '</ol>' +
@@ -447,7 +446,7 @@
       if (b.dataset.tilk != null) { var r1 = W.rows[+b.dataset.tilk]; r1.metin = r1.sablon; r1.duz = false; secimYaz(); listeCiz(); return; }
       if (b.dataset.ykb != null) { var yi = v.querySelector('[data-yk="' + b.dataset.ykb + '"]'); yeniKisi(+b.dataset.ykb, yi.value); return; }
       var w = b.dataset.w; if (!w) return;
-      if (w === 'cik') { TK.flush(); var dd = d, ek = W.ek; if (ek) { dd.gorusmeTaslak = null; dd.tSecim = null; S.yaz('dosyalar', dd); W = null; App().go('dosya', dd.id); } else { W = null; App().go('tahkikat'); } return; }
+      if (w === 'cik') { TK.flush(); var dd = d, ek = W.ek; if (ek) { dd.gorusmeTaslak = null; dd.tSecim = null; S.yaz('dosyalar', dd); W = null; App().go('dosya', dd.id); } else { W = null; App().go(App().kaynak || 'tahkikat'); } return; }
       if (w === 'sabit') { TK.flush(); App().go('sabit'); return; }
       if (w === 'taslak') {
         if (!W.kayitli) { App().toast('Henüz bir şey yazılmadı; boş taslak kaydedilmedi.', ''); W = null; App().go('tahkikat'); return; }

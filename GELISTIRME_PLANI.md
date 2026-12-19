@@ -167,6 +167,20 @@ Test sonucu (20.12.2026): otomatik testler 49/49 (7'si Aşama D için). Tarayıc
 Test sırasında bulunup düzeltilenler: savcı görüşme saati ve ek görüşme saati kendiliğinden “şimdi” yazılıyordu; yeni dosya önceki dosyanın savcısını alıp görüşülmemiş taslağı görüşülmüş gibi gösteriyordu (artık yalnız öneri: `d.savciOneri`); olay saati girilmeyen taslak kartında oluşturma saati olay saati gibi görünüyordu; talimat sayfasında “İşlemi Tamamla” adımı eksik bilgi sayılıyordu; tutanak hazır ama onaylanmamışsa kontrolde düğme artık “Tamamla”.
 Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek için eklenmedi); emoji kaldırması Tahkikat modülüyle sınırlı.
 
+## Aşama U – Genel arayüz sadeleştirmesi (kullanıcı isteği, 20.12.2026; yeni özellik yok)
+- [x] U1 Menü 20 düğmeden 5 başlığa indi: Ana Sayfa, Tahkikatlarım, Evrak İşlemleri, Görev ve Takip, Ayarlar (açılır gruplar; yalnız bulunulan grup açık; kapalı Görev ve Takip başlığında acil iş sayısı); renkli büyük menü düğmeleri kaldırıldı, tek tip satır ve sade SVG ikon
+- [x] U2 Ana Sayfa: 4 sayaç kartı ve 8 kısayol kaldırıldı; tek büyük “＋ Yeni Tahkikat”, altında 3 ikincil düğme (suçüstü, ifade, bilgi notu); “Bekleyen işler” listesi (acil → bugün → cevap → açık, kısa başlık + kişi + dosya no); “Son dosyalar” (yalnız devam edenler, “X/Y talimat tamamlandı”, savcı eksikse yazılır); yedek uyarısı yalnız gerektiğinde; geniş ekranda iki sütun
+- [x] U3 “Yeni Olay” adı “Yeni Tahkikat” oldu (aynı sihirbaz); taslak dosyalar her yerden sihirbazda açılır
+- [x] U4 Geri düğmesi: dosya ve sihirbaz, gelinen listeye (Ana Sayfa / Görevler / Tahkikatlarım) döner (`App.kaynak`)
+- [x] U5 Tahkikatlarım: adım şeması satırı, boş Favoriler düğmesi ve ayrı yüzde kaldırıldı; kartta “X/Y talimat tamamlandı”; sayaç notu kısaldı
+- [x] U6 Dosya ekranı: 4 sekme telefonda tek satıra sığar (“Bilgileri”)
+- [x] U7 Görevler ve Ana Sayfa’da talimatın kısa başlığı (`DS.tKisa`), emoji yerine düz metin, gereksiz “Yapılacak” etiketi yok
+- [x] U8 Kayıtlar: taahhüt sayaçları kaldırıldı (Taahhüt Takibi’nde var); yalnız süresi geçen varsa uyarı; yedek bandı Ana Sayfa’da
+- [x] U9 Yakalama formu: Üst Yazı ve Evraklar/Nüsha bölümleri kendiliğinden dolduğu için kapalı tek satır (Görevli Personel gibi)
+- [x] U10 Ekran açıklamaları tek kısa cümleye indi (Kayıtlar, İfadeler, Bilgi Notları, Taahhüt Takibi, Asistan, Suç Tasnifleri, Görevler)
+- [x] U11 Test: otomatik testler 49/49; tarayıcıda telefon ve masaüstünde kurgusal dosya (2 suç, müşteki + şüpheli, savcı, 3 talimat, ifade, taslak tutanak, evraklar, üst yazı ve ek listesi, kontrol, yenileme sonrası kayıt) denendi. Önceki tutarsızlıklar (oran, taslak tutanağın ek listesine girmesi, adım işaretleri, eksik sayıları, sayaçlar, geri dönüş, savcı eksik) yeniden doğrulandı.
+- Yapılmayan: koyu tema yok (yeni özellik olurdu); emojiler yalnız menü, Ana Sayfa, Tahkikat ve Görevler’den kaldırıldı.
+
 ## Sonraki aşamalar (henüz başlanmadı)
 ### Aşama 5 – Dosya kontrolü ve toplu hazırlama
 - [ ] “Dosyayı Kontrol Et”: hatalar / uyarılar / tamamlananlar ayrı; tıklayınca ilgili alana gider (mevcut `DS.uyarilar` genişletilir)
@@ -200,7 +214,8 @@ Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek i
 - Kullanıcı onayıyla GitHub'a yüklendi ve canlı sitede (commit 7a91913, önbellek sürümü `tahkikat-v16`). Sonraki yayında sürüm `tahkikat-v17` olmalı.
 - Aşama T (Tahkikat modülü) tamamlandı ve canlı sitede (19.12.2026, commit f12af2a, `tahkikat-v17`).
 - Aşama D (sadeleştirme) tamamlandı ve test edildi ve canlı sitede (20.12.2026, commit 77af248, `tahkikat-v19`). Sonraki yayında sürüm `tahkikat-v20` olmalı.
-- Sıradaki iş: simülasyon bulguları S7–S18 ve Aşama 5’in kalanı (tarih-saat tutarlılığı, evrak sırası) — dosya kontrolü ve çoklu sıfat/suç/görüşme Aşama T ile geldi.
+- Aşama U (genel arayüz sadeleştirmesi) tamamlandı ve test edildi (20.12.2026, yayınlanmadı; `sw.js` önbellek sürümü `tahkikat-v20`).
+- Sıradaki iş: Aşama U’nun yayını; sonra simülasyon bulguları S7–S18 ve Aşama 5’in kalanı (tarih-saat tutarlılığı, evrak sırası) — dosya kontrolü ve çoklu sıfat/suç/görüşme Aşama T ile geldi.
 
 ### Bu oturumda değişen dosyalar
 - Yeni: `uygulama/js/ana.js` (Ana Sayfa, Görevler, Devir Teslim), `uygulama/js/olay.js` (Yeni Olay, arz metni), `testler/` (testler.html, testler.js, testler-asamalar.js, calistir.ps1)
@@ -215,6 +230,7 @@ Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek i
 - Suç tasnifinden sonra talimatlar artık **kendiliğinden işaretli gelmez**; sık verilenler üstte ve “sık” etiketli gelir (kullanıcının kapsamlı geliştirme isteği gereği).
 
 ## Değişiklik günlüğü
+- 20.12.2026: Aşama U tamamlandı (5 başlıklı menü, sade Ana Sayfa, geri dönüş, kısa başlıklar, kapalı otomatik bölümler); testler 49/49.
 - 20.12.2026: Aşama D tamamlandı (4 sekme, Yapılacaklar, ＋ Yeni işlem, evrak durumları, merkezi eksik kontrolü, tek ilerleme, savcı doğrulama, veriye göre adım işaretleri); testler 49/49.
 - 19.12.2026: Aşama T tamamlandı (Tahkikatlarım, 4 adımlı yeni tahkikat, sekmeli dosya ekranı, kontrol, ek görüşme, bağsız ifadeyi bağlama); testler 36/36.
 - 18.12.2026: Plan oluşturuldu. Aşama 0 (testler), 1 (Ana Sayfa), 2 (görevler), 3 (Yeni Olay ve arz metni), 4 (devir teslim) tamamlandı.

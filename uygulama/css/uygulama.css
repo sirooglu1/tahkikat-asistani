@@ -1253,3 +1253,50 @@ ul.ds-eksl li.z b { color: var(--err); }
   .ds-sek button { padding: 10px 10px; font-size: 13.5px; }
   .ds-hk select { max-width: 38%; }
 }
+
+/* ---------- Sade menü (Aşama U): 5 başlık, açılır gruplar, tek tip satırlar ---------- */
+.sidenav { gap: 2px; padding: 12px 8px; }
+.sidenav .nav-btn { font-size: 14.5px; font-weight: 500; color: var(--ink); background: none; min-height: 44px; padding: 8px 12px; border-radius: 8px; display: flex; flex-direction: row; align-items: center; gap: 10px; flex-wrap: nowrap; filter: none; }
+.sidenav .nav-btn:hover { background: var(--panel2); }
+.sidenav .nav-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.sidenav .nav-btn .nv-i { flex: none; color: var(--muted); }
+.sidenav .nav-btn.active .nv-i { color: var(--accent); }
+.sidenav .nav-btn .badge { margin-left: auto; }
+.nav-g > summary { list-style: none; cursor: pointer; user-select: none; }
+.nav-g > summary::-webkit-details-marker { display: none; }
+.nav-g > summary::after { content: ''; margin-left: auto; width: 7px; height: 7px; border-right: 1.8px solid var(--faint); border-bottom: 1.8px solid var(--faint); transform: rotate(-45deg); transition: transform .15s; flex: none; }
+.nav-g[open] > summary::after { transform: rotate(45deg); }
+.nav-g > summary .badge { margin-left: auto; margin-right: 6px; }
+.nav-g[open] > summary .badge { display: none; }
+.nav-g.ic > summary { color: var(--accent); }
+.nav-g.ic > summary .nv-i { color: var(--accent); }
+.sidenav .nav-btn.alt { padding-left: 42px; min-height: 40px; font-size: 14px; color: var(--ink2, var(--ink)); }
+.sidenav .nav-btn.alt.active { color: var(--accent); }
+@media (max-width: 900px) {
+  .sidenav .nav-btn { min-height: 48px; font-size: 15.5px; }
+  .sidenav .nav-btn.alt { min-height: 44px; font-size: 15px; }
+}
+/* Ana sayfa (sade) */
+.an2 .an-yeni { margin-bottom: 10px; }
+.an-ikincil { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
+.an-ikincil .btn { min-height: 44px; justify-content: center; font-weight: 600; }
+.an-bol2 { margin-bottom: 18px; }
+.an-bh { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.an-bh h2 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+.an-bh .linkbtn { font-size: 14px; font-weight: 600; text-decoration: none; min-height: 36px; }
+.an-oz { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; }
+.an-bos { margin: 0; padding: 14px; color: var(--muted); background: var(--panel); border: 1px solid var(--line2); border-radius: 12px; }
+.an-daha { width: 100%; margin-top: 6px; min-height: 44px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.an2 .an-liste { gap: 6px; }
+.an2 .an-is, .an2 .an-dosya { min-height: 52px; }
+@media (max-width: 700px) { .an-ikincil .btn { font-size: 13.5px; padding: 0 6px; } }
+@media (max-width: 700px) {
+  .ds-sek { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+  .ds-sek button { padding: 10px 2px; font-size: 13.5px; text-align: center; white-space: nowrap; }
+  .ds-sek .ds-say { min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; }
+  .m-gizle { display: none; }
+}
+@media (min-width: 1100px) {
+  .an2 { max-width: 1100px; }
+  .an-iki { display: grid; grid-template-columns: 3fr 2fr; gap: 20px; align-items: start; }
+}

@@ -350,7 +350,7 @@
   I.liste = function () {
     var A = App(), main = $('#main');
     var L = S.data.ifadeler.slice().sort(function (a, b) { return ((b.tarih || '') + (b.saat || '')).localeCompare((a.tarih || '') + (a.saat || '')); });
-    main.innerHTML = '<div class="view"><h1>İfade Tutanakları</h1><p class="lead">Şüpheli, müşteki, mağdur ve bilgi sahibi ifadeleri, kendi matbu kalıplarınızla. Kimlik bir yakalama kaydından veya UYAP/KPS metninden gelebilir; yazdırın ya da Word olarak alın.</p>' +
+    main.innerHTML = '<div class="view"><h1>İfade Tutanakları</h1><p class="lead">Şüpheli, müşteki, mağdur ve tanık ifadeleri.</p>' +
       '<div class="if-ust"><button class="btn primary tk-btn" data-if="yeni">+ Yeni ifade</button><button class="btn tk-btn tk-ikincil" data-if="bos">Boş matbu yazdır</button></div>' +
       (L.length ? (function () {
         function eks(f) { var E = I.bolumEksik(f); return Object.keys(E).reduce(function (n, k) { return n + E[k].length; }, 0); }

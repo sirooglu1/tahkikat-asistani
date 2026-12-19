@@ -550,6 +550,8 @@
     return { tamam: tm, toplam: L.length, yuzde: L.length ? Math.round(100 * tm / L.length) : 0 };
   };
   /* Bütün dosyalardaki görevler (talimatlar). grup: gecti | bugun | cevap | acik | tamam | iptal */
+  /* Talimatın kısa başlığı (ör. “Müşteki beyanı alınsın”); metin bu dosyada değiştirildiyse tam metin */
+  DS.tKisa = function (d, t) { var h = havuzBul(t.h); return h && h.ad && h.ad.indexOf('{') < 0 && (!t.metin || t.metin === h.metin) ? h.ad : DS.talimatYaz(d, t); };
   DS.gorevler = function (hepsi) {
     var simdi = Date.now(), bugun = U.toDateStr(new Date()), L = [];
     (S.data.dosyalar || []).forEach(function (d) {
@@ -561,7 +563,8 @@
         else if (hz && U.toDateStr(hz) === bugun) grup = 'bugun';
         else if (du === 'cevap') grup = 'cevap';
         else grup = 'acik';
-        L.push({ d: d, t: t, durum: du, grup: grup, ad: DS.talimatYaz(d, t), gorevli: t.gorevli || '', hatirlat: t.hatirlat || '', zaman: hz ? hz.getTime() : null });
+        var kk = t.k ? kisiBul(d, t.k) : null;
+        L.push({ d: d, t: t, durum: du, grup: grup, ad: DS.tKisa(d, t), kisi: kk ? DS.kisiAd(kk) : '', gorevli: t.gorevli || '', hatirlat: t.hatirlat || '', zaman: hz ? hz.getTime() : null });
       });
     });
     var SIRA = { gecti: 0, bugun: 1, cevap: 2, acik: 3, tamam: 4, iptal: 5 };
@@ -1216,9 +1219,9 @@
       var L = liste_t(d), il = DS.ilerleme(d), top = L.filter(function (t) { return !t.iptal; }).length;
       var acikN = L.filter(function (t) { return !t.iptal && tDurum(t) !== 'tamam'; }).length;
       DS.gorusmeler(d);
-      var SEK = [['isler', 'İşlemler' + (acikN ? ' <span class="ds-say">' + acikN + '</span>' : '')], ['sahislar', 'Şahıslar <span class="ds-say gri">' + d.kisiler.length + '</span>'], ['evraklar', 'Evraklar'], ['bilgiler', 'Dosya Bilgileri']];
+      var SEK = [['isler', 'İşlemler' + (acikN ? ' <span class="ds-say">' + acikN + '</span>' : '')], ['sahislar', 'Şahıslar <span class="ds-say gri">' + d.kisiler.length + '</span>'], ['evraklar', 'Evraklar'], ['bilgiler', '<span class="m-gizle">Dosya </span>Bilgileri']];
       var govde = sekme === 'sahislar' ? sahisHtml() : sekme === 'evraklar' ? evrakHtml() : sekme === 'bilgiler' ? bilgilerHtml() : islerHtml();
-      main.innerHTML = '<div class="view ds ds-cal"><div class="bn-top"><button class="btn sm" data-nav="tahkikat">' + IK.geri + ' Tahkikatlarım</button>' + gecisHtml() + meta +
+      main.innerHTML = '<div class="view ds ds-cal"><div class="bn-top"><button class="btn sm" data-nav="' + (A.kaynak || 'tahkikat') + '">' + IK.geri + ' ' + esc(A.kaynakAd ? A.kaynakAd() : 'Tahkikatlarım') + '</button>' + gecisHtml() + meta +
           menu('Dosya işlemleri', mb('fav', d.favori ? 'Favorilerden çıkar' : 'Favorilere ekle') + mb('tamamla', d.tamamlandi ? 'Tahkikatı yeniden aç' : 'Tahkikatı tamamla') + mb('dsil', S.al('dosyalar', d.id) ? 'Dosyayı sil' : 'Vazgeç', ' class="ds-sil"')) + '</div>' +
         '<div class="ds-bas"><div class="ds-bas-u"><h1>' + esc(basBaslik()) + '</h1><button type="button" class="tkl-fav' + (d.favori ? ' on' : '') + '" data-dsk="fav" aria-pressed="' + !!d.favori + '" title="Favorilere ekle">' + (d.favori ? '★' : '☆') + '</button></div>' +
         '<p class="ds-bas-m ds-ozet">' + esc(basAlt()) + '</p>' +
