@@ -293,7 +293,53 @@
     };
     var doc = D.buildAll(c, ['tutanak'])[0]; doc.title = sp.ad; return doc;
   };
-  DS.evrak = function (d) {
+  /* ---------- Merkezi evrak durumu ve eksik kontrolü ----------
+     Talimatın oluşması, evrakın taslağı, evrakın hazır olması ve işin tamamlanması ayrı durumlardır.
+     Talimat sayfası, önizleme, Evraklar sekmesi ve dosya kontrolü yalnız bu iki işlevi kullanır. */
+  function evrakTur(h) { return !!h && !!(matbuSpec(h) || ['gorgu', 'elkoyma', 'zarar', 'kroki'].indexOf(h.olay) >= 0 || h.id === 'aleniyet'); }
+  DS.evrakVar = function (t) { return evrakTur(havuzBul(t.h)); };
+  /* Eksikler: [{ ad, zorunlu }]. Zorunlu eksik kalan tutanak “taslak”tır; isteğe bağlı eksik (ör. tutanak saati) evrakta noktalı kalır. */
+  DS.tutEksik = function (d, t) {
+    var h = havuzBul(t.h), sp = matbuSpec(h), oi = d.olayIs, L = [], z = function (a, zor) { L.push({ ad: a, zorunlu: zor }); };
+    if (!evrakTur(h)) return L;
+    if (sp) {
+      var v = (d.tutanak || {})[t.id] || {};
+      if (sp.kisi && !tutKisiAd(d, t, sp)) z('İlgili kişi (adı ve imzası)', true);
+      sp.alan.forEach(function (a) { if (!U.trim(v[a[0]] || '')) z(a[1], true); });
+      if (!v.zaman) z('Tutanak saati', false);
+      if (!d.pers || !d.pers.p1) z('Düzenleyen personel (1. imza)', false);
+      return L;
+    }
+    var x = h.id === 'aleniyet' ? 'gorgu' : h.olay;
+    if (x === 'gorgu' || x === 'elkoyma') {
+      if (!U.trim(oi.tespit) && !U.trim(oi.esya)) z('Olay yerinde yapılan tespitler', true);
+      if (x === 'elkoyma' && !U.trim(oi.esya) && !oi.esyaYok) z('El konulan eşya (ya da “eşyaya rastlanmadı”)', true);
+    } else if (x === 'zarar') { if (!U.trim(oi.zararTespit)) z('Zarar tespiti', true); }
+    else if (x === 'kroki') { if (!U.trim(oi.krokiAciklama)) z('Kroki açıklamaları', false); }
+    if (!oi.zaman) z('Tutanak saati', false);
+    if (!d.pers || !d.pers.p1) z('Düzenleyen personel (1. imza)', false);
+    return L;
+  };
+  DS.EVRAK_DURUM = { baslanmadi: 'Henüz başlanmadı', taslak: 'Taslak', eksik: 'Eksik (onaylı)', hazir: 'Hazır', tamam: 'Tamamlandı' };
+  DS.evrakDurum = function (d, t) {
+    var h = havuzBul(t.h); if (!evrakTur(h)) return null;
+    var E = DS.tutEksik(d, t), zor = E.filter(function (x) { return x.zorunlu; }).length, sp = matbuSpec(h), oi = d.olayIs, x = h.olay;
+    var basla = sp ? tutDolu(d, t, sp) || !!tutKisiAd(d, t, sp) : x === 'zarar' ? !!U.trim(oi.zararTespit) : x === 'kroki' ? !!(U.trim(oi.krokiAciklama) || (oi.yapildi || {}).kroki) : !!(U.trim(oi.tespit) || U.trim(oi.esya));
+    var onay = !!((d.yapildi || {})[t.id] || (x && (oi.yapildi || {})[x]));
+    var zorla = !!(d.ekZorla && d.ekZorla[t.id]);
+    var du = onay ? (zor ? 'eksik' : 'tamam') : !basla ? 'baslanmadi' : !zor ? 'hazir' : zorla ? 'eksik' : 'taslak';
+    return { durum: du, ad: DS.EVRAK_DURUM[du], eksik: E, zorunlu: zor };
+  };
+  DS.evrakDahil = function (d, t) { var e = DS.evrakDurum(d, t); return !!e && ['hazir', 'tamam', 'eksik'].indexOf(e.durum) >= 0; };
+  /* Olay yeri tutanakları (görgü/el koyma, zarar): bağlı talimatın evrakı ek listesine giriyorsa ya da tespit yazıldıysa */
+  function olayDahil(d, x) {
+    var oi = d.olayIs, T_ = liste_t(d).filter(function (t) { return x === 'gorgu' ? ['gorgu', 'elkoyma', 'aleniyet'].indexOf(t.h) >= 0 : t.h === x; });
+    if (T_.some(function (t) { return DS.evrakDahil(d, t); })) return true;
+    return x === 'gorgu' ? !!(U.trim(oi.tespit) || U.trim(oi.esya)) : !!U.trim(oi.zararTespit);
+  }
+  DS.savciTamam = function (d) { return !!(U.trim(d.savci.ad) && d.savci.gorusme); };
+  DS.evrak = function (d, o) {
+    o = o || {};   /* o.hepsi: taslak tutanaklar da (talimat sayfasındaki önizleme için); resmî evrak ve ek listesi için verilmez */
     var out = [], dc = bosKayit(d);
     function ekle(c, ids, ekAd) {
       D.buildAll(c, ids).forEach(function (doc) {
@@ -319,20 +365,22 @@
     var oi = d.olayIs;
     /* “Olay yerinin herkese açıklığı yazılsın” talimatında yazılan tespit, görgü tespit tutanağıyla evraka girer */
     var aleniyet = liste_t(d).some(function (t) { return t.h === 'aleniyet'; }) && U.trim(oi.tespit);
-    if (oi.gorgu || oi.elkoyma || aleniyet) {
+    if ((oi.gorgu || oi.elkoyma || aleniyet) && (o.hepsi || olayDahil(d, 'gorgu'))) {
       var ec = bosKayit(d);
       ec.elkoyma = { tespit: oi.tespit, esya: oi.elkoyma ? oi.esya : '', zaman: oi.zaman, hazirAd: oi.hazirAd, hazirSifat: oi.hazirSifat };
       ec._supheliler = rolde(d, 'supheli').map(ad); ec._elBaslik = 'OLAY YERİ GÖRGÜ TESPİT TUTANAĞI';
       /* “Rastlanmamış” cümlesi yalnız el koyma talimatında açıkça işaretlenince yazılır; bilinmiyorsa hiçbir şey söylenmez */
       ec._elkoymaYok = !oi.elkoyma || (!U.trim(oi.esya) && !oi.esyaYok); ec._tutZamanYok = true;
       var esya = oi.elkoyma && U.trim(oi.esya);
-      D.buildAll(ec, ['elkoyma']).forEach(function (doc) { doc.title = esya ? 'Olay Yeri Tespit ve El Koyma Tutanağı' : 'Olay Yeri Görgü Tespit Tutanağı'; out.push({ doc: doc, ek: doc.title }); });
+      var tg = liste_t(d).filter(function (t) { return ['gorgu', 'elkoyma', 'aleniyet'].indexOf(t.h) >= 0; })[0];
+      D.buildAll(ec, ['elkoyma']).forEach(function (doc) { doc.title = esya ? 'Olay Yeri Tespit ve El Koyma Tutanağı' : 'Olay Yeri Görgü Tespit Tutanağı'; out.push({ doc: doc, ek: doc.title, tid: tg && tg.id }); });
     }
-    if (oi.zarar) {
+    if (oi.zarar && (o.hepsi || olayDahil(d, 'zarar'))) {
       var zc = bosKayit(d);
       zc.elkoyma = { tespit: oi.zararTespit || '', esya: '', zaman: oi.zaman, hazirAd: oi.hazirAd, hazirSifat: oi.hazirSifat };
       zc._supheliler = rolde(d, 'supheli').map(ad); zc._elBaslik = 'ZARAR TESPİT TUTANAĞI'; zc._elkoymaYok = true; zc._tutZamanYok = true;
-      D.buildAll(zc, ['elkoyma']).forEach(function (doc) { doc.title = 'Zarar Tespit Tutanağı'; out.push({ doc: doc, ek: doc.title }); });
+      var tz = liste_t(d).filter(function (t) { return t.h === 'zarar'; })[0];
+      D.buildAll(zc, ['elkoyma']).forEach(function (doc) { doc.title = 'Zarar Tespit Tutanağı'; out.push({ doc: doc, ek: doc.title, tid: tz && tz.id }); });
     }
     if (oi.kroki) {
       var kc = bosKayit(d);
@@ -341,7 +389,8 @@
       D.buildAll(kc, ['kroki']).forEach(function (doc) { out.push({ doc: doc, ek: 'Olay Yeri Krokisi' }); });
     }
     /* Doldurulmuş matbu tutanaklar */
-    liste_t(d).forEach(function (t) { var sp = matbuSpec(havuzBul(t.h)); if (sp && tutDolu(d, t, sp)) { var md = DS.matbuDoc(d, t); out.push({ doc: md, ek: md.title }); } });
+    /* Matbu tutanaklar: yalnız hazır, tamamlanan ya da kullanıcının eksikleriyle onayladığı tutanak evraka ve ek listesine girer; taslak girmez */
+    liste_t(d).forEach(function (t) { var sp = matbuSpec(havuzBul(t.h)); if (sp && (o.hepsi ? tutDolu(d, t, sp) : DS.evrakDahil(d, t))) { var md = DS.matbuDoc(d, t); out.push({ doc: md, ek: md.title, tid: t.id }); } });
     rolde(d, 'supheli').forEach(function (k) {
       var ids = [];
       if (k.yakalama || k.gozalti) ids.push('yakalama');
@@ -365,6 +414,10 @@
     if (!d.yapildi) d.yapildi = {};
     liste_t(d).forEach(function (t) { var h = havuzBul(t.h); if (h && h.ek && d.yapildi[t.id]) ek.push(h.ek + '|1'); });
     String(d.ekler || '').split(/\r?\n/).forEach(function (l) { if (U.trim(l)) ek.push(U.trim(l)); });
+    /* Ek sırası: kullanıcının “Ek listesini düzenle” ekranındaki sırası (adı listede olmayanlar sona, kendi sırasıyla) */
+    var sira = Array.isArray(d.ekSira) ? d.ekSira : [], eAd = function (l) { return U.trim(String(l).split('|')[0]); };
+    ek = ek.map(function (l, j) { return [l, j]; }).sort(function (a, b) { var x = sira.indexOf(eAd(a[0])), y = sira.indexOf(eAd(b[0])); x = x < 0 ? 1e6 + a[1] : x; y = y < 0 ? 1e6 + b[1] : y; return x - y; }).map(function (x) { return x[0]; });
+    var ekTum = ek.slice();
     ek = ek.filter(function (l) { return !ekHaric(d, l); });
     var uc = bosKayit(d), sb = D.sucBirlestir(d.olay.suc), sv = sevkEdilen(d);
     var serbest = rolde(d, 'supheli').filter(function (k) { return sv.indexOf(k) < 0 && (k.ifade || k.gozalti); });
@@ -374,7 +427,9 @@
     if (sv.length) son.push((sv.length > 1 ? 'Şüpheliler ' : 'Şüpheli ') + liste(sv.map(ad)) + ' Cumhuriyet Savcısının talimatı doğrultusunda tahkikat evrakı ile birlikte ' + savcilik(d) + 'na MEVCUDEN gönderilmiştir.');
     if (serbest.length) son.push((serbest.length > 1 ? 'Şüpheliler ' : 'Şüpheli ') + liste(serbest.map(ad)) + ' Cumhuriyet Savcısının talimatı doğrultusunda ' + (serbest.length > 1 ? 'ifadeleri' : 'ifadesi') + ' alınarak serbest bırakılmıştır.');
     uc.ust.metin = DS.ozet(d) + (son.length ? ' ' + son.join(' ') : '') + ' Olaya ilişkin tahkikat evrakının ekte gönderildiğini arz ederim.';
-    D.buildAll(uc, ['ustyazi']).forEach(function (doc) { out.push({ doc: doc, ek: null }); });
+    /* Üst yazı resmî dosyada en üstte durur */
+    D.buildAll(uc, ['ustyazi']).forEach(function (doc) { out.unshift({ doc: doc, ek: null }); });
+    out.ekTum = ekTum;
     return out;
   };
   /* Dosyanın Word çıktısı: ifade yoksa tek .docx; ifade varsa evrak .docx'i ile her ifadenin .docx'i sıra numaralı olarak tek ZIP içinde */
@@ -526,7 +581,7 @@
     return d.gorusmeler;
   };
   DS.gorusmeEkle = function (d, g) {
-    var L = DS.gorusmeler(d), n = { id: 'g' + (L.length + 1) + '-' + U.uid().slice(0, 4), savci: g.savci || '', zaman: g.zaman || U.now(), pers: g.pers || '', not: g.not || '' };
+    var L = DS.gorusmeler(d), n = { id: 'g' + (L.length + 1) + '-' + U.uid().slice(0, 4), savci: g.savci || '', zaman: g.zaman || '', pers: g.pers || '', not: g.not || '' };
     L.push(n);
     if (L.length === 1) { d.savci.ad = n.savci; d.savci.gorusme = n.zaman; }
     DS.log(d, (L.length === 1 ? 'Savcı ile görüşüldü' : L.length + '. savcı görüşmesi (ek talimat)') + (n.savci ? ': ' + U.formatName(n.savci) : ''), n.zaman);
@@ -588,33 +643,42 @@
   };
   /* Dosya kontrolü: [durum, metin, git] durum = ok | warn | err; git = { dsk, i } ilgili işleme yönlendirir */
   DS.kontrol = function (d) {
-    var L = [], o = d.olay;
-    var olayEks = [!o.zaman && 'olay zamanı', !U.trim(o.yer) && 'olay yeri', !U.trim(o.suc) && 'suç', !U.trim(o.anlatim) && 'olay özeti'].filter(Boolean);
-    L.push(olayEks.length ? ['err', 'Olay bilgileri eksik: ' + olayEks.join(', '), { dsk: 'sekme', s: 'genel' }] : ['ok', 'Olay bilgileri tamam.']);
-    L.push(U.trim(d.savci.ad) && d.savci.gorusme ? ['ok', 'Savcı görüşmesi mevcut.'] : ['err', 'Savcı görüşmesi bilgisi eksik (savcı adı veya görüşme saati).', { dsk: 'sekme', s: 'genel' }]);
+    var L = [], o = d.olay, il = DS.ilerleme(d);
+    function e(du, m, git, et) { L.push([du, m, git || null, et || 'Düzenle']); }
+    var olayEks = [[!o.zaman, 'olay zamanı', 'olay.zaman'], [!U.trim(o.yer), 'olay yeri', 'olay.yer'], [!U.trim(o.suc), 'suç', 'olay.suc'], [!U.trim(o.anlatim), 'olay özeti', 'olay.anlatim']].filter(function (x) { return x[0]; });
+    if (olayEks.length) e('err', 'Olay bilgileri eksik: ' + olayEks.map(function (x) { return x[1]; }).join(', '), { s: 'bilgiler', bol: 'olay', alan: olayEks[0][2] });
+    else e('ok', 'Olay bilgileri tamam.');
+    if (DS.savciTamam(d)) e('ok', 'Savcı görüşmesi kaydı tam (' + U.formatName(d.savci.ad) + ').');
+    else e('err', 'Savcı bilgisi eksik: ' + [!U.trim(d.savci.ad) && 'savcının adı', !d.savci.gorusme && 'görüşme saati'].filter(Boolean).join(', ') + '. Görüşme doğrulanmış sayılmaz.', { s: 'bilgiler', bol: 'savci', alan: U.trim(d.savci.ad) ? 'savci.gorusme' : 'savci.ad' });
+    (d.gorusmeler || []).slice(1).forEach(function (g, j) { if (!U.trim(g.savci) || !g.zaman) e('warn', (j + 2) + '. savcı görüşmesinde ' + (!U.trim(g.savci) ? 'savcının adı' : 'saat') + ' yazılmadı.', { s: 'bilgiler', bol: 'savci' }); });
     var gruplar = [['musteki', 'Müşteki / mağdur'], ['supheli', 'Şüpheli'], ['tanik', 'Tanık / bilgi sahibi']];
     gruplar.forEach(function (g) {
       var K = d.kisiler.filter(function (k) { return k.ifade && (g[0] === 'musteki' ? (k.rol === 'musteki' || k.rol === 'magdur') : k.rol === g[0]); });
       if (!K.length) return;
       var eks = K.filter(function (k) { var f = DS.ifadeBul(d, k); return !(f && U.trim(f.beyan.metin)); });
-      if (!eks.length) L.push(['ok', g[1] + ' ifadeleri tamam.']);
-      else eks.forEach(function (k) { L.push(['err', g[1] + ' ifadesi eksik: ' + DS.kisiAd(k), { dsk: 'ifade', i: d.kisiler.indexOf(k) }]); });
+      if (!eks.length) e('ok', g[1] + ' ifadeleri tamam.');
+      else eks.forEach(function (k) { var f = DS.ifadeBul(d, k); e('err', g[1] + ' ifadesi ' + (f ? 'yarım' : 'alınmadı') + ': ' + DS.kisiAd(k), { dsk: 'ifade', i: d.kisiler.indexOf(k) }, f ? 'İfadeyi Aç' : 'İfade Al'); });
     });
-    d.kisiler.filter(function (k) { return !U.trim(k.ad); }).forEach(function (k) { L.push(['err', DS.sifatAd(k) + ' kaydının adı soyadı yazılmadı.', { dsk: 'sekme', s: 'sahislar' }]); });
-    d.kisiler.filter(function (k) { return U.trim(k.ad) && k.ifade && !U.trim(k.tc); }).forEach(function (k) { L.push(['warn', DS.kisiAd(k) + ': T.C. kimlik no yazılmadı.', { dsk: 'sekme', s: 'sahislar' }]); });
-    d.kisiler.filter(function (k) { return k.doktor && !U.trim(k.raporNo); }).forEach(function (k) { L.push(['warn', 'Doktor raporu bekleniyor: ' + DS.kisiAd(k), { dsk: 'sekme', s: 'raporlar' }]); });
+    d.kisiler.filter(function (k) { return !U.trim(k.ad); }).forEach(function (k) { e('err', DS.sifatAd(k) + ' kaydının adı soyadı yazılmadı.', { s: 'sahislar', duz: k.id }); });
+    d.kisiler.filter(function (k) { return U.trim(k.ad) && k.ifade && !U.trim(k.tc); }).forEach(function (k) { e('warn', 'Kimlik bilgileri eksik: ' + DS.kisiAd(k) + ' (T.C. kimlik no).', { s: 'sahislar', duz: k.id }); });
+    d.kisiler.filter(function (k) { return k.doktor && !U.trim(k.raporNo); }).forEach(function (k) { e('warn', 'Doktor raporu bekleniyor: ' + DS.kisiAd(k), { s: 'sahislar', ac: k.id }, 'Rapor Ekle'); });
     var T_ = liste_t(d).filter(function (t) { return !t.iptal; });
-    T_.forEach(function (t, j) {
+    T_.forEach(function (t) {
       var du = DS.gorevDurum(d, t); if (du === 'tamam') return;
-      var h = havuzBul(t.h); if (h && h.etki && h.etki.ifade) return;   /* ifadeler yukarıda sayıldı */
+      var h = havuzBul(t.h); if (h && h.etki && h.etki.ifade && h.id !== 'serbest') return;   /* ifadeler yukarıda sayıldı */
       if (h && h.id === 'doktor') return;
-      L.push([du === 'cevap' ? 'warn' : 'err', (du === 'cevap' ? 'Cevap bekleniyor: ' : 'Tamamlanmadı: ') + DS.talimatYaz(d, t), { dsk: 'tac', i: liste_t(d).indexOf(t) }]);
+      var ev = DS.evrakDurum(d, t), g = { dsk: 'tac', i: liste_t(d).indexOf(t) };
+      if (du === 'cevap') e('warn', 'Cevap bekleniyor: ' + DS.talimatYaz(d, t), g, 'Cevap Ekle');
+      else if (ev && ev.durum === 'taslak') e('err', 'Tutanak eksik (' + ev.zorunlu + ' zorunlu bilgi): ' + DS.talimatYaz(d, t), g, 'Hazırla');
+      else if (ev && ev.durum === 'hazir') e('err', 'Tutanak hazır, işlem onaylanmadı: ' + DS.talimatYaz(d, t), g, 'Tamamla');
+      else e('err', 'Tamamlanmadı: ' + DS.talimatYaz(d, t), g, ev ? 'Hazırla' : DS.eylem(d, t)[0]);
     });
-    if (!T_.length && !d.taslak) L.push(['warn', 'Dosyada savcı talimatı yok.', { dsk: 'sekme', s: 'talimatlar' }]);
-    DS.uyarilar(d).filter(function (u) { return u[0] === 'err'; }).forEach(function (u) { if (!L.some(function (x) { return x[1] === u[1]; })) L.push(['err', u[1]]); });
-    L.push(['ok', 'Üst yazı ve ek listesi dosyadan kendiliğinden hazırlanır.']);
-    var ok = L.filter(function (x) { return x[0] === 'ok'; }).length;
-    return { L: L, oran: Math.round(100 * ok / L.length), hata: L.filter(function (x) { return x[0] === 'err'; }).length, uyari: L.filter(function (x) { return x[0] === 'warn'; }).length };
+    if (!T_.length && !d.taslak) e('warn', 'Dosyada savcı talimatı yok.', { dsk: 'ektalimat' }, 'Talimat Ekle');
+    DS.uyarilar(d).filter(function (u) { return u[0] === 'err'; }).forEach(function (u) { if (!L.some(function (x) { return x[1] === u[1]; })) e('err', u[1], { s: 'sahislar' }); });
+    var ekN = (DS.evrak(d).ekTum || []).filter(function (l) { return !ekHaric(d, l); }).length;
+    e('ok', 'Üst yazı ve ek listesi dosyadan hazırlanır (' + ekN + ' ek).');
+    var say = function (x) { return L.filter(function (y) { return y[0] === x; }).length; };
+    return { L: L, hata: say('err'), uyari: say('warn'), tamam: say('ok'), oran: il.yuzde, ilerleme: il };
   };
   /* Evrak klasörleri (01–09) */
   var KLASOR = [['savci', '01 – Savcı Görüşmeleri'], ['olay', '02 – Olay Tutanakları'], ['musteki', '03 – Müşteki / Mağdur İfadeleri'], ['supheli', '04 – Şüpheli İfadeleri'], ['tanik', '05 – Tanık / Bilgi Sahibi İfadeleri'], ['arastirma', '06 – Araştırma Tutanakları'], ['rapor', '07 – Raporlar'], ['diger', '08 – Diğer Belgeler'], ['ust', '09 – Üst Yazı ve Ek Listesi']];
@@ -753,9 +817,12 @@
     if (S.al('dosyalar', d.id) && st().tkSon !== d.id) { st().tkSon = d.id; A.saveSettings(); }   /* Tahkikatlarım: “son çalışılan dosya” */
     var acik = {};   /* açık kişi kimlik bölümleri ve dosya bölümleri */
     var odak = null; /* açık talimatın id'si (talimat sayfası) */
-    var sekme = 'genel', duzK = null, geri = null, EV = [];   /* açık sekme, düzenlenen şahıs, son işlemi geri alma, evrak listesi */
-    if (DS.donus && DS.donus.d === d.id) { odak = DS.donus.t; sekme = DS.donus.s || sekme; DS.donus = null; }
-    if (DS.sekmeAc) { sekme = DS.sekmeAc; DS.sekmeAc = null; }
+    var sekme = 'isler', duzK = null, geri = null, EV = [];   /* açık sekme, düzenlenen şahıs, son işlemi geri alma, evrak listesi */
+    var konDon = false, donus0 = null, islemFn = function () {}, metaZ = null, ilkY = null, ilkKon = false;   /* kontrol sonucundan gelindi mi; talimat sayfasından dönülecek yer */
+    var ESKI = { genel: 'isler', talimatlar: 'isler', raporlar: 'sahislar', gecmis: 'bilgiler' };
+    function sekmeNorm(x) { return ESKI[x] || x || 'isler'; }
+    if (DS.donus && DS.donus.d === d.id) { odak = DS.donus.t; sekme = sekmeNorm(DS.donus.s); donus0 = DS.donus.d0 || null; ilkY = DS.donus.y; ilkKon = !!DS.donus.kon; DS.donus = null; }
+    if (DS.sekmeAc) { sekme = sekmeNorm(DS.sekmeAc); DS.sekmeAc = null; }
     function f(lbl, path, o) {
       o = o || {}; var v = U.get(d, path); v = v == null ? '' : v;
       return '<div class="f ' + (o.cls || '') + '"><label>' + lbl + '</label>' + (o.ta
@@ -877,7 +944,7 @@
     function tDurum(t) { var g = DS.gorevDurum(d, t); return g === 'cevap' ? (DS.talimatDurum(d, t) === 'bekliyor' ? 'bekliyor' : 'cevap bekleniyor') : g; }
     /* Olay tutanağının evraktaki karşılığı (talimat sayfasından tek başına yazdırmak için) */
     var OLAY_EK = { gorgu: /Olay Yeri (Görgü )?Tespit/, elkoyma: /Olay Yeri (Görgü )?Tespit/, zarar: /Zarar Tespit/, kroki: /Krokisi/ };
-    function olayDoc(x) { var re = OLAY_EK[x]; if (!re) return []; return DS.evrak(d).filter(function (e) { return e.ek && re.test(e.ek); }).map(function (e) { return e.doc; }); }
+    function olayDoc(x) { var re = OLAY_EK[x]; if (!re) return []; return DS.evrak(d, { hepsi: true }).filter(function (e) { return e.ek && re.test(e.ek); }).map(function (e) { return e.doc; }); }
     function bolum(id, baslik, icerik, varsayilanAcik) {
       var a = acik['bol-' + id]; if (a == null) a = !!varsayilanAcik;
       return '<details class="card ds-bolum"' + (a ? ' open' : '') + ' data-acik="bol-' + id + '"><summary>' + baslik + '</summary><div class="body">' + icerik + '</div></details>';
@@ -901,53 +968,96 @@
       return '<select class="ds-gecis" data-gecis aria-label="Başka dosyaya geç"><option value="">Dosyaya geç…</option>' + O_.map(function (x) { return '<option value="' + x.id + '">' + esc((U.trim(x.no) ? x.no + ' · ' : '') + DS.baslik(x)) + '</option>'; }).join('') + '</select>';
     }
     function hb(a, ad, alt) { return '<button type="button" class="ds-hb" data-dsk="' + a + '"><b>' + ad + '</b><span>' + alt + '</span></button>'; }
-    function isSatir(t) {
-      var i = liste_t(d).indexOf(t), du = tDurum(t), k = t.k ? kisiBul(d, t.k) : null, e = DS.eylem(d, t), bit = du === 'tamam';
-      return '<div class="ds-isr' + (bit ? ' bitti' : '') + '"><span class="ds-isr-k" aria-hidden="true">' + (bit ? '☑' : '☐') + '</span>' +
-        '<button type="button" class="ds-isr-m" data-dsk="tac" data-i="' + i + '"><b>' + esc(tBaslik(t)) + '</b><small>' + esc((k ? DS.kisiAd(k) : 'Olaya ait') + (t.gorevli ? ' · ' + persAd(t.gorevli) : '')) + ' · <span class="tag ' + DUR_C[du] + '">' + du + '</span></small></button>' +
-        (bit ? '' : '<button type="button" class="btn sm" data-dsk="' + e[1] + '" data-i="' + i + '">' + (du === 'cevap bekleniyor' || du === 'bekliyor' ? 'Takip' : 'Başlat') + '</button>') + '</div>';
+    /* Sade SVG ikonlar */
+    var IK = {
+      bos: '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+      ok: '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="8.3" fill="currentColor"/><path d="M6 10.3l2.6 2.6L14 7.5" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      yarim: '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>',
+      saat: '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 6v4.3l2.8 1.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      arti: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      nokta: '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.7" fill="currentColor"/><circle cx="10" cy="10" r="1.7" fill="currentColor"/><circle cx="15.5" cy="10" r="1.7" fill="currentColor"/></svg>',
+      geri: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M12.5 4.5L7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    };
+    /* Üç nokta menüsü: düğmeler aynı tıklama düzeniyle (data-dsk) çalışır */
+    function menu(etiket, ic) { return '<details class="ds-mn"><summary aria-label="' + esc(etiket) + '" title="' + esc(etiket) + '">' + IK.nokta + '</summary><div class="ds-mn-l">' + ic + '</div></details>'; }
+    function mb(a, ad, ek) { return '<button type="button" data-dsk="' + a + '"' + (ek || '') + '>' + ad + '</button>'; }
+    /* İşin adıyla düğme: ifade → İfade Al, araştırma → Tutanak Hazırla, rapor → Rapor Ekle, cevap → Cevap Ekle */
+    function isEtiket(t, du) {
+      var e = DS.eylem(d, t), h = havuzBul(t.h);
+      if (du === 'cevap bekleniyor' || du === 'bekliyor') return [h && h.id === 'doktor' ? 'Rapor Ekle' : 'Cevap Ekle', 'tac'];
+      if (e[1] === 'tifade') { var k = t.k ? kisiBul(d, t.k) : null, f0 = k && DS.ifadeBul(d, k); if (f0 && U.trim(f0.beyan.metin) && h.id === 'serbest') return ['Saati Yaz', 'tac']; return [f0 ? 'İfadeye Devam' : 'İfade Al', 'tifade']; }
+      if (e[0] === 'İnceleme Tutanağı') return ['Tutanak Hazırla', 'tac'];
+      if (e[1] === 'tac' && DS.evrakVar(t)) { var ev = DS.evrakDurum(d, t); if (ev && ev.durum !== 'baslanmadi') return ['Devam Et', 'tac']; }
+      return e;
     }
-    function genelHtml() {
-      var L = liste_t(d).filter(function (t) { return !t.iptal; }), bek = L.filter(function (t) { return tDurum(t) !== 'tamam'; }), tam = L.filter(function (t) { return tDurum(t) === 'tamam'; });
-      var FA = D.FAALIYET_S_AD;
-      return '<div class="issues" id="ds-uyari">' + uyariKisa() + '</div>' +
-        '<section class="card ds-hizlik"><h3>⚡ Hızlı işlemler</h3><div class="body"><div class="ds-hizli">' +
-          hb('ifadeal', 'İfade Al', 'Şahsı seç, form dolu açılır') + hb('tutanak', 'Tutanak Hazırla', 'Talimata bağlı matbu') + hb('sahisekle', 'Şahıs Ekle', 'Ad ve sıfat yeter') +
-          hb('ektalimat', 'Ek Talimat Al', 'Yeni savcı görüşmesi') + hb('bilgi', 'Bilgi Notu', 'Makama arz') + hb('rapor', 'Rapor Ekle', 'Doktor raporu, cevaplar') + '</div></div></section>' +
-        '<section class="card"><h3>🔴 Bekleyen işlemler' + (bek.length ? '<span class="right tag bad">' + bek.length + '</span>' : '') + '</h3><div class="body">' +
-          (bek.length ? bek.map(isSatir).join('') : '<p class="hint" style="margin:0">' + (L.length ? '✓ Bekleyen işlem yok.' : 'Henüz talimat yok. “Ek Talimat Al” ile savcının talimatlarını girin.') + '</p>') +
-          (tam.length ? '<details class="mdk ds-tamd"' + (acik['bol-tam'] ? ' open' : '') + ' data-acik="bol-tam"><summary>🟢 Tamamlanan işlemler (' + tam.length + ')</summary>' + tam.map(isSatir).join('') + '</details>' : '') + '</div></section>' +
-        GENEL_BOLUM() +
-        '<section class="card"><h3>Özel notlar ve hatırlatma</h3><div class="body"><div class="grid">' +
-          f('Özel notlar', 'not', { ta: 1, rows: 2, cls: 'full', ph: 'Yalnız sizin göreceğiniz notlar; evraka yazılmaz' }) +
-          '<div class="f"><label>Dosya hatırlatması</label><input type="datetime-local" data-d="hatirlat" value="' + esc(d.hatirlat || '') + '"></div>' +
-          f('Hatırlatma konusu', 'hatirlatNot', { ph: 'Ör. Kamera kaydını kontrol et' }) + '</div></div></section>' +
-        bolum('isler', 'Tüm işler (ayrıntılı liste)', '<div id="ds-isler">' + isHtml() + '</div>') +
-        '<div class="ds-son"><button type="button" class="btn" data-dsk="kontrol">Dosyayı Kontrol Et</button><button type="button" class="btn" data-dsk="ustyazi">Üst Yazı ve Ek Listesi</button>' +
-          '<button type="button" class="btn primary" data-dsk="tamamla">' + (d.tamamlandi ? 'Tahkikatı yeniden aç' : 'Tahkikatı Tamamla') + '</button></div>' +
-        '<p class="ol-silp"><button type="button" class="linkbtn ds-sil" data-dsk="dsil">' + (S.al('dosyalar', d.id) ? 'Dosyayı sil' : 'Vazgeç') + '</button></p>';
+    function ypSatir(t) {
+      var i = liste_t(d).indexOf(t), du = tDurum(t), k = t.k ? kisiBul(d, t.k) : null, h = havuzBul(t.h), G = DS.gorusmeler(d), bit = du === 'tamam';
+      var gi = -1; G.forEach(function (g, j) { if (g.id === t.g) gi = j; });
+      var ev = !bit && DS.evrakVar(t) ? DS.evrakDurum(d, t) : null, e = isEtiket(t, du);
+      var alt = [k ? DS.kisiAd(k) : h && h.rol ? 'Şahıs seçilmedi' : 'Olaya ait', G.length > 1 && gi >= 0 ? (gi + 1) + '. görüşme' : '', t.gorevli ? persAd(t.gorevli) : ''].filter(Boolean).join(' · ');
+      var etiket = du === 'yarım' ? '<span class="tag edit">yarım</span>' : ev && ev.durum === 'taslak' ? '<span class="tag edit">tutanak taslak</span>' : ev && ev.durum === 'hazir' ? '<span class="tag auto">tutanak hazır</span>' : '';
+      var ik = bit ? IK.ok : du === 'yarım' || (ev && ev.durum !== 'baslanmadi') ? IK.yarim : du === 'cevap bekleniyor' || du === 'bekliyor' ? IK.saat : IK.bos;
+      return '<div class="ds-yp' + (bit ? ' bitti' : '') + '"><span class="ds-yp-i">' + ik + '</span>' +
+        '<button type="button" class="ds-yp-m" data-dsk="tac" data-i="' + i + '"><b>' + esc(tBaslik(t)) + '</b><small>' + esc(alt) + (etiket ? ' ' + etiket : '') + '</small></button>' +
+        (bit ? '' : '<button type="button" class="btn primary ds-yp-b" data-dsk="' + e[1] + '" data-i="' + i + '">' + esc(e[0]) + '</button>') + '</div>';
     }
+    function islerHtml() {
+      var L = liste_t(d).filter(function (t) { return !t.iptal; });
+      var yap = L.filter(function (t) { var x = tDurum(t); return x !== 'tamam' && x !== 'cevap bekleniyor' && x !== 'bekliyor'; });
+      var cev = L.filter(function (t) { var x = tDurum(t); return x === 'cevap bekleniyor' || x === 'bekliyor'; });
+      var tam = L.filter(function (t) { return tDurum(t) === 'tamam'; }), B = Array.isArray(d.beklenen) ? d.beklenen : [];
+      var hata = DS.uyarilar(d).filter(function (u) { return u[0] === 'err'; });
+      return (hata.length ? '<div class="issues ds-hata" id="ds-uyari">' + hata.map(function (u) { return '<div class="issue err"><b>Hata</b><span>' + esc(u[1]) + '</span></div>'; }).join('') + '</div>' : '') +
+        '<section class="ds-grup"><h2 class="ds-gh">Yapılacaklar' + (yap.length ? ' <span class="ds-say">' + yap.length + '</span>' : '') + '</h2>' +
+          (yap.length ? '<div class="ds-ypl">' + yap.map(ypSatir).join('') + '</div>' :
+            '<p class="ds-bos">' + (L.length ? 'Yapılacak işlem kalmadı.' : 'Bu dosyada henüz savcı talimatı yok.') + '</p>') +
+          '<button type="button" class="ds-yeni" data-dsk="yeni">' + IK.arti + ' Yeni işlem</button></section>' +
+        (cev.length || B.length ? '<section class="ds-grup"><h2 class="ds-gh">Cevap bekleniyor <span class="ds-say gri">' + (cev.length + B.filter(function (x) { return !x.geldi; }).length) + '</span></h2>' +
+          (cev.length ? '<div class="ds-ypl">' + cev.map(ypSatir).join('') + '</div>' : '') + (B.length ? cevapIc() : '') + '</section>' : '') +
+        (tam.length ? '<details class="ds-grup ds-tamd"' + (acik['bol-tam'] ? ' open' : '') + ' data-acik="bol-tam"><summary class="ds-gh">Tamamlanan işlemler <span class="ds-say ok">' + tam.length + '</span></summary><div class="ds-ypl">' + tam.map(ypSatir).join('') + '</div></details>' : '');
+    }
+    /* ＋ Yeni işlem: tek düğme, alttan açılan menü */
+    var YENI = [['sahisekle', 'Şahıs ekle', 'Ad ve sıfat yeter'], ['ifadeal', 'İfade al', 'Şahsı seçin; kimlik ve olay bilgileri dolu açılır'], ['tutanak', 'Tutanak hazırla', 'Talimata bağlı tutanak'],
+      ['ektalimat', 'Savcı görüşmesi ekle', 'Ek görüşme ve ek talimatlar'], ['havuz', 'Talimat ekle', 'Havuzdan ya da elle yazarak'], ['bilgi', 'Bilgi notu hazırla', 'Makama arz metni'],
+      ['rapor', 'Rapor ekle', 'Gelen doktor raporu'], ['belge', 'Belge ekle', 'Dışarıdan gelen belge; ek listesine girer'], ['bekle', 'Beklenen cevap ekle', 'Kurum yazısı, kamera kaydı'],
+      ['hatirlat', 'Hatırlatıcı ekle', 'Dosya hatırlatması'], ['notekle', 'Özel not ekle', 'Yalnız sizin göreceğiniz not']];
+    function yeniIslem() {
+      var A_ = App();
+      A_.modal('<h2>Yeni işlem</h2><div class="mbody"><div class="ds-menu">' + YENI.map(function (x) { return '<button type="button" data-m="' + x[0] + '"><b>' + x[1] + '</b><span>' + x[2] + '</span></button>'; }).join('') + '</div></div>' +
+        '<div class="mfoot"><button class="btn" data-x="0">Kapat</button></div>', function (el) {
+        el.addEventListener('click', function (e) { var b = e.target.closest('[data-m],[data-x]'); if (!b) return; A_.closeModal(); if (b.dataset.m) islemFn(b.dataset.m, { dataset: {} }); });
+      }, true);
+    }
+    function odakla(sec, kaydir) { var x = $(sec); if (!x) return; if (kaydir !== false) x.scrollIntoView({ block: 'center' }); if (x.focus && !matchMedia('(pointer: coarse)').matches) x.focus(); }
     function sahisHtml() {
-      var ek = '<div class="tks-ekle">' + DS.SIFAT.slice(0, 6).map(function (s) { return '<button type="button" class="btn sm' + (s[0] === 'supheli' ? ' suc' : '') + '" data-dsk="ekle2" data-s="' + s[0] + '">＋ ' + s[1] + '</button>'; }).join('') + '</div>';
-      if (!d.kisiler.length) return ek + '<p class="hint">Henüz şahıs yok. Yukarıdaki düğmelerle ekleyin; ad ve sıfat yeterli, kimlik bilgilerini sonra tamamlarsınız.</p>';
-      return ek + d.kisiler.map(function (k, i) {
+      var hs = acik.hkS || 'musteki';
+      var ek = '<div class="ds-hk"><select id="ds-hk-s" aria-label="Sıfatı">' + DS.SIFAT.map(function (s) { return '<option value="' + s[0] + '"' + (hs === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select>' +
+        '<input id="ds-hk-ad" class="inp" placeholder="Adı SOYADI (bilinmiyorsa boş bırakın)" autocomplete="off" aria-label="Adı soyadı"><button type="button" class="btn primary" data-dsk="hkekle">Ekle</button></div>';
+      var govde = !d.kisiler.length ? '<p class="ds-bos">Henüz şahıs yok. Sıfatı seçip adını yazın; kimlik bilgilerini sonra tamamlarsınız.</p>' : d.kisiler.map(function (k, i) {
         if (duzK === k.id) {
           return '<div class="ds-kduz"><div class="f ds-sif"><label>Sıfatı</label><select data-sif="' + i + '">' + DS.SIFAT.map(function (s) { return '<option value="' + s[0] + '"' + (DS.sifatKod(k) === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></div>' +
             (U.trim(k.ad) ? '' : f('Adı bilinmiyorsa kısa tanım (geçici kayıt)', 'kisiler.' + i + '.gecici', { ph: 'Ör. kırmızı montlu şahıs' })) +
-            kisiKart(k, i) + '<button type="button" class="btn primary" data-dsk="kkapat">✓ Bitti, kartlara dön</button></div>';
+            kisiKart(k, i) + '<button type="button" class="btn primary" data-dsk="kkapat">Bitti, kartlara dön</button></div>';
         }
-        var R = ROL[k.rol];
-        return '<section class="card ds-sk"><div class="ds-sk-u"><b>' + esc(DS.kisiAd(k)) + '</b><span class="tag ' + R.renk + '">' + esc(DS.sifatAd(k)) + '</span></div>' +
-          '<ul class="ds-sk-d">' + DS.sahisDurum(d, k).map(function (x) { return '<li class="' + x[0] + '">' + esc(x[1]) + '</li>'; }).join('') + '</ul>' +
-          '<div class="ds-sk-b"><button type="button" class="btn sm primary" data-dsk="ifade" data-i="' + i + '">İfade Al</button><button type="button" class="btn sm" data-dsk="kevr" data-i="' + i + '">Evrak</button><button type="button" class="btn sm" data-dsk="kduz" data-i="' + i + '">Düzenle</button></div></section>';
+        return sKart(k, i);
       }).join('');
+      var R_ = raporlar(), bek = R_.filter(function (x) { return !U.trim(U.get(d, x[2])); }).length;
+      return ek + govde + (R_.length ? bolum('rapor', 'Raporlar <span class="ds-say' + (bek ? '' : ' ok') + '">' + (bek ? bek + ' bekleniyor' : R_.length + ' geldi') + '</span>', raporIc(R_), bek > 0) : '');
     }
-    function tKart(t) {
-      var i = liste_t(d).indexOf(t), du = tDurum(t), k = t.k ? kisiBul(d, t.k) : null, e = DS.eylem(d, t), h = havuzBul(t.h);
-      return '<div class="ds-tk2' + (du === 'tamam' ? ' bitti' : '') + (t.iptal ? ' iptal' : '') + '"><div class="ds-tk2-u"><span aria-hidden="true">' + (du === 'tamam' ? '☑' : '☐') + '</span><b>' + esc(DS.talimatYaz(d, t)) + '</b></div>' +
-        '<dl class="ds-tk2-b"><dt>Şahıs</dt><dd>' + esc(k ? DS.kisiAd(k) : h && h.rol ? 'seçilmedi' : 'Olaya ait') + '</dd><dt>Görevli</dt><dd>' + esc(persAd(t.gorevli) || 'atanmadı') + '</dd><dt>Durum</dt><dd><span class="tag ' + DUR_C[du] + '">' + du + '</span></dd></dl>' +
-        (U.trim(t.not) ? '<p class="ds-tk2-n">Not: ' + esc(t.not) + '</p>' : '') +
-        '<div class="ds-tk2-a"><button type="button" class="btn sm' + (du === 'tamam' ? '' : ' primary') + '" data-dsk="' + e[1] + '" data-i="' + i + '">' + (du === 'tamam' ? (e[1] === 'tifade' ? 'İfadeyi Aç' : 'Aç') : e[0]) + '</button><button type="button" class="btn sm" data-dsk="tnot" data-i="' + i + '">Not Ekle</button><button type="button" class="btn sm" data-dsk="tduz" data-i="' + i + '">Düzenle</button><button type="button" class="btn sm" data-dsk="tac" data-i="' + i + '">Aç ›</button></div></div>';
+    function sKart(k, i) {
+      var f0 = DS.ifadeBul(d, k), eksK = ['tc', 'baba', 'anne', 'dogumTarihi', 'adres'].filter(function (x) { return !U.trim(k[x]); }).length;
+      var kim = !U.trim(k.ad) ? ['bad', 'Adı bilinmiyor'] : eksK ? ['edit', 'Eksik (' + eksK + ')'] : ['ok', 'Tamam'];
+      var ifd = !k.ifade && !f0 ? ['bekle', 'İstenmedi'] : f0 && U.trim(f0.beyan.metin) ? ['ok', 'Alındı'] : f0 ? ['edit', 'Yarım'] : ['bad', 'Alınmadı'];
+      var rapG = k.doktor || (k.rol === 'supheli' && k.gozalti), rap = rapG ? (U.trim(k.raporNo) ? ['ok', 'Geldi'] : ['bekle', 'Bekleniyor']) : null;
+      var T_ = liste_t(d).filter(function (t) { return t.k === k.id && !t.iptal; }), gz = k.rol === 'supheli' && k.gozalti ? (k.gz && k.gz.cikis ? ['ok', 'Çıkış ' + U.dt(k.gz.cikis, ' ')] : ['bad', 'Gözaltında']) : null;
+      var sat = function (a, x) { return '<div><dt>' + a + '</dt><dd><span class="tag ' + x[0] + '">' + esc(x[1]) + '</span></dd></div>'; };
+      var ac_ = acik['sk-' + k.id];
+      return '<section class="card ds-sk"><div class="ds-sk-u"><b>' + esc(DS.kisiAd(k)) + '</b><span class="tag ' + ROL[k.rol].renk + '">' + esc(DS.sifatAd(k)) + '</span></div>' +
+        '<dl class="ds-sk-d">' + sat('Kimlik', kim) + sat('İfade', ifd) + (rap ? sat('Rapor', rap) : '') + (gz ? sat('Gözaltı', gz) : '') + '</dl>' +
+        '<div class="ds-sk-b"><button type="button" class="btn primary" data-dsk="ifade" data-i="' + i + '">' + (f0 ? (U.trim(f0.beyan.metin) ? 'İfadeyi Aç' : 'İfadeye Devam') : 'İfade Al') + '</button><button type="button" class="btn" data-dsk="kduz" data-i="' + i + '">Bilgileri Düzenle</button></div>' +
+        (T_.length || k.ifade ? '<details class="ds-sk-a"' + (ac_ ? ' open' : '') + ' data-acik="sk-' + k.id + '"><summary>Ayrıntılar: ' + T_.length + ' işlem</summary>' +
+          T_.map(function (t) { var du = tDurum(t); return '<button type="button" class="ds-sk-t" data-dsk="tac" data-i="' + liste_t(d).indexOf(t) + '"><span>' + esc(tBaslik(t)) + '</span><span class="tag ' + DUR_C[du] + '">' + du + '</span></button>'; }).join('') +
+          '<button type="button" class="linkbtn" data-dsk="kevr" data-i="' + i + '">Şahsa bağlı evrak ve deliller ›</button></details>' : '') + '</section>';
     }
     function silinenHtml() {
       var L = d.silinen || []; if (!L.length) return '';
@@ -955,62 +1065,92 @@
         return '<div class="ds-is"><span class="ds-is-ad">' + esc(x.metin) + '<span class="hint"> · kaldırıldı ' + U.dt(x.z, ' ') + '</span></span><button type="button" class="btn sm" data-dsk="tgeri2" data-i="' + j + '">Geri al</button></div>';
       }).join('') + '</div></details>';
     }
-    function talimatHtml() {
-      var G = DS.gorusmeler(d), L = liste_t(d);
-      var bagsiz = L.filter(function (t) { return !G.some(function (g) { return g.id === t.g; }); });
-      return (G.length ? '' : '<div class="banner">Savcı görüşmesi kaydı yok. <button type="button" class="linkbtn" data-dsk="ektalimat">Savcı görüşmesi ve talimatları gir ›</button></div>') +
-        G.map(function (g, gi) {
-          var T_ = L.filter(function (t) { return t.g === g.id; }), tm = T_.filter(function (t) { return tDurum(t) === 'tamam'; }).length;
-          return '<section class="card ds-gor"><h3>' + (gi + 1) + '. GÖRÜŞME' + (g.zaman ? ' — ' + U.t(g.zaman, '.') : '') + '<span class="right">' + T_.length + ' talimat · ' + tm + ' tamamlandı</span></h3><div class="body">' +
-            '<p class="hint" style="margin-top:0">' + esc([g.zaman ? U.dt(g.zaman, ' ') : '', U.trim(g.savci) ? 'Savcı ' + U.formatName(g.savci) : '', persAd(g.pers) ? 'Görüşen ' + persAd(g.pers) : ''].filter(Boolean).join(' · ') || 'Görüşme bilgisi girilmedi') + (U.trim(g.not) ? '<br>Not: ' + esc(g.not) : '') + '</p>' +
-            (T_.length ? T_.map(tKart).join('') : '<p class="hint">Bu görüşmede talimat yok.</p>') + '</div></section>';
-        }).join('') +
-        (bagsiz.length ? '<section class="card"><h3>Görüşmeye bağlanmamış talimatlar</h3><div class="body">' + bagsiz.map(tKart).join('') + '</div></section>' : '') +
-        '<div class="row ds-tekle"><button type="button" class="btn primary" data-dsk="ektalimat">＋ Ek savcı görüşmesi / ek talimat</button><button type="button" class="btn suc" data-dsk="havuz">＋ Talimat havuzundan ekle</button><button type="button" class="btn" data-dsk="ozel">＋ Manuel talimat ekle</button></div>' +
-        silinenHtml() + tutMetin();
-    }
-    function evSatir(x) {
-      var n = EV.push(x) - 1, ekA = x.ek ? U.trim(String(x.ek).split('|')[0]) : '';
-      var ekCb = ekA ? '<label class="chk ds-ekh"><input type="checkbox" data-ekh="' + esc(ekA) + '"' + (d.ekHaric && d.ekHaric[ekA] ? '' : ' checked') + '> Ek listesinde</label>' : '';
-      if (x.tur === 'doc') return '<div class="ds-ev"><span class="ds-ev-a">📄 ' + esc(x.ad) + '</span><span class="ds-ev-b"><button type="button" class="btn sm" data-dsk="evon" data-e="' + n + '">Ön izle</button><button type="button" class="btn sm" data-dsk="evyaz" data-e="' + n + '">Yazdır</button><button type="button" class="btn sm" data-dsk="evword" data-e="' + n + '">Word</button>' + ekCb + '</span></div>';
-      if (x.tur === 'ifade') {
-        var ia = x.ad, ec = '<label class="chk ds-ekh"><input type="checkbox" data-ekh="' + esc(ia) + '"' + (d.ekHaric && d.ekHaric[ia] ? '' : ' checked') + '> Ek listesinde</label>';
-        return '<div class="ds-ev"><span class="ds-ev-a">📝 ' + esc(x.ad) + ' <span class="tag ' + (x.durum === 'tamam' ? 'ok' : x.durum === 'yarım' ? 'edit' : 'bad') + '">' + x.durum + '</span></span><span class="ds-ev-b"><button type="button" class="btn sm" data-dsk="ifade" data-i="' + d.kisiler.indexOf(x.k) + '">' + (x.f ? 'Aç' : 'İfade al') + '</button>' + (x.durum === 'tamam' ? ec : '') + '</span></div>';
-      }
-      return '<div class="ds-ev"><span class="ds-ev-a">📎 ' + esc(x.ad) + (x.tur === 'dis' ? ' <small class="hint">dışarıdan</small>' : '') + '</span></div>';
+    function evDocSatir(x, etk) {
+      var n = EV.push(x) - 1, ekA = x.ek ? U.trim(String(x.ek).split('|')[0]) : '', har = ekA && d.ekHaric && d.ekHaric[ekA];
+      return '<div class="ds-ev"><span class="ds-ev-a"><b>' + esc(x.ad) + '</b><small>' + (etk || '') + (ekA ? (har ? '<span class="tag bekle">ek listesi dışında</span>' : '<span class="tag ok">ek listesinde</span>') : '') + '</small></span>' +
+        '<span class="ds-ev-b"><button type="button" class="btn" data-dsk="evon" data-e="' + n + '">Ön İzle</button>' +
+        menu('Diğer işlemler', mb('evyaz', 'Yazdır', ' data-e="' + n + '"') + mb('evword', 'Word indir', ' data-e="' + n + '"') + (ekA ? mb('ekh', har ? 'Ek listesine al' : 'Ek listesinden çıkar', ' data-ad="' + esc(ekA) + '"') : '') + (x.tid && d.ekZorla && d.ekZorla[x.tid] ? mb('ekzkal', 'Eksik onayını kaldır', ' data-t="' + x.tid + '"') : '')) + '</span></div>';
     }
     function evrakHtml() {
-      var K = DS.evrakKlasor(d); EV = [];
-      return '<p class="hint" style="margin-top:0">Evrak dosyadaki bilgilerden kendiliğinden hazırlanır. “Ek listesinde” işaretini kaldırdığınız belge üst yazının ek listesine girmez.</p>' +
-        DS.KLASOR.map(function (kl) {
-          var L = K[kl[0]], ac = acik['kl-' + kl[0]]; if (ac == null) ac = L.length > 0;
-          return '<details class="card ds-kl" data-kl="' + kl[0] + '"' + (ac ? ' open' : '') + ' data-acik="kl-' + kl[0] + '"><summary>📂 ' + kl[1] + ' <span class="hint">(' + L.length + ')</span></summary><div class="body">' +
-            (L.length ? L.map(evSatir).join('') : '<p class="hint" style="margin:0">Bu klasörde belge yok.</p>') +
-            (kl[0] === 'diger' ? f('Dışarıdan eklenecek belgeler (her satıra “Belge adı|sayfa”)', 'ekler', { ta: 1, rows: 2, hint: 'Ör. “Nüfus Kayıt Örneği|1”. Evrak, ifadeler ve kişilerin delilleri ek listesine kendiliğinden girer.' }) : '') + '</div></details>';
-        }).join('') +
-        '<section class="card"><h3>Toplu çıktı</h3><div class="body"><p id="ds-evrak" class="hint" style="margin-top:0">' + evrakOzet() + '</p>' +
-        '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-dsk="yazdir">Tümünü yazdır</button><button type="button" class="btn" data-dsk="word">Evrakı Word indir</button><button type="button" class="btn" data-dsk="onizle">Ön izleme</button></div>' +
-        '<div class="hint" style="margin-top:6px">Yazdırmada evrak ve dosyaya bağlı ifadeler birlikte çıkar. İfadelerin Word dosyası İfade Tutanakları ekranından alınır.</div>' +
-        '<div id="ds-onizle" hidden class="prev-scroll" style="margin-top:12px"><div class="prev-pages" id="ds-pages"></div></div></div></section>';
+      EV = [];
+      var hz = [], ts = [], TL = liste_t(d).filter(function (t) { return !t.iptal; });
+      TL.forEach(function (t) {
+        if (!DS.evrakVar(t)) return;
+        var e = DS.evrakDurum(d, t), i = liste_t(d).indexOf(t);
+        if (e.durum === 'baslanmadi') hz.push('<div class="ds-ev"><span class="ds-ev-a"><b>' + esc(tBaslik(t)) + '</b><small>Henüz başlanmadı</small></span><span class="ds-ev-b"><button type="button" class="btn primary" data-dsk="tac" data-i="' + i + '">Hazırla</button></span></div>');
+        else if (e.durum === 'taslak') ts.push('<div class="ds-ev"><span class="ds-ev-a"><b>' + esc(tBaslik(t)) + '</b><small><span class="tag edit">Taslak</span> ' + e.zorunlu + ' zorunlu bilgi eksik · ek listesine girmez</small></span><span class="ds-ev-b"><button type="button" class="btn primary" data-dsk="tac" data-i="' + i + '">Devam Et</button>' +
+          menu('Diğer işlemler', mb('ekzorla', 'Eksikleriyle ek listesine al', ' data-t="' + t.id + '"')) + '</span></div>');
+      });
+      var FS = [];
+      d.kisiler.forEach(function (k, i) {
+        if (!U.trim(k.ad) && !k.ifade) return;
+        var f0 = DS.ifadeBul(d, k), ad_ = (f0 ? T.Ifade.TUR[f0.tur].ad : ROL[k.rol].ad) + ' ifadesi · ' + DS.kisiAd(k);
+        if (!f0 && k.ifade) hz.push('<div class="ds-ev"><span class="ds-ev-a"><b>' + esc(ad_) + '</b><small>Henüz başlanmadı</small></span><span class="ds-ev-b"><button type="button" class="btn primary" data-dsk="ifade" data-i="' + i + '">İfade Al</button></span></div>');
+        else if (f0 && !U.trim(f0.beyan.metin)) ts.push('<div class="ds-ev"><span class="ds-ev-a"><b>' + esc(ad_) + '</b><small><span class="tag edit">Taslak</span> beyan yazılmadı</small></span><span class="ds-ev-b"><button type="button" class="btn primary" data-dsk="ifade" data-i="' + i + '">Devam Et</button></span></div>');
+        else if (f0) FS.push([k, i, f0, ad_]);
+      });
+      var E = DS.evrak(d), ust = E.filter(function (x) { return x.doc.id === 'ustyazi'; })[0], hazir = E.filter(function (x) { return x !== ust; });
+      var hzH = hazir.map(function (x) {
+        var e = x.tid ? DS.evrakDurum(d, kisiT(x.tid)) : null;
+        return evDocSatir({ tur: 'doc', ad: x.doc.title, doc: x.doc, ek: x.ek, tid: x.tid }, e && e.durum === 'eksik' ? '<span class="tag edit">eksik (onaylı)</span> ' : e && e.durum === 'tamam' ? '<span class="tag ok">tamamlandı</span> ' : '');
+      }).concat(FS.map(function (x) {
+        var ia = T.Ifade.TUR[x[2].tur].ad + ' İfade Tutanağı (' + ad(x[0]) + ')', har = d.ekHaric && d.ekHaric[ia];
+        return '<div class="ds-ev"><span class="ds-ev-a"><b>' + esc(x[3]) + '</b><small>' + (har ? '<span class="tag bekle">ek listesi dışında</span>' : '<span class="tag ok">ek listesinde</span>') + '</small></span><span class="ds-ev-b"><button type="button" class="btn" data-dsk="ifade" data-i="' + x[1] + '">Aç</button>' +
+          menu('Diğer işlemler', mb('ekh', har ? 'Ek listesine al' : 'Ek listesinden çıkar', ' data-ad="' + esc(ia) + '"')) + '</span></div>';
+      }));
+      var grup = function (id, bas, L, bosMetin, sinif) {
+        var ac_ = acik['ev-' + id]; if (ac_ == null) ac_ = L.length > 0;
+        return '<details class="ds-grup"' + (ac_ ? ' open' : '') + ' data-acik="ev-' + id + '"><summary class="ds-gh">' + bas + ' <span class="ds-say' + (sinif ? ' ' + sinif : '') + '">' + L.length + '</span></summary>' + (L.length ? '<div class="ds-evl">' + L.join('') + '</div>' : '<p class="ds-bos">' + bosMetin + '</p>') + '</details>';
+      };
+      var ekN = (E.ekTum || []).filter(function (l) { return !ekHaric(d, l); }).length;
+      return grup('hz', 'Hazırlanacaklar', hz, 'Hazırlanacak evrak yok.') + grup('ts', 'Taslaklar', ts, 'Taslak evrak yok.', 'gri') + grup('hazir', 'Hazır evraklar', hzH, 'Henüz hazır evrak yok.', 'ok') +
+        bolum('dis', 'Ek belgeler ve raporlar', '<div id="ds-dis">' + f('Dışarıdan eklenecek belgeler (her satıra “Belge adı|sayfa”)', 'ekler', { ta: 1, rows: 3, hint: 'Ör. “Nüfus Kayıt Örneği|1”. Doktor raporları ve kişilerin delilleri ek listesine kendiliğinden girer.' }) + '</div>', !!U.trim(d.ekler)) +
+        '<section class="ds-grup"><h2 class="ds-gh">Üst yazı ve ekler</h2><div class="ds-evl">' + (ust ? evDocSatir({ tur: 'doc', ad: 'Üst yazı', doc: ust.doc, ek: null }, ekN + ' ek') : '') + '</div>' +
+          '<div class="ds-ustb"><button type="button" class="btn" data-dsk="ekduz">Ek listesini düzenle ve sırala</button><button type="button" class="btn" data-dsk="onizle">Tümünü ön izle</button>' +
+          '<button type="button" class="btn" data-dsk="word">Toplu Word indir</button><button type="button" class="btn primary" data-dsk="yazdir">Toplu yazdır</button></div>' +
+          '<p class="hint">Resmî dosyaya yalnız hazır ve tamamlanan evrak girer. Taslak bir tutanağı eklemek için yanındaki menüden “Eksikleriyle ek listesine al”ı seçin.</p>' +
+          '<div id="ds-onizle" hidden class="prev-scroll" style="margin-top:12px"><div class="prev-pages" id="ds-pages"></div></div></section>';
     }
-    function raporHtml() {
-      var R_ = []; d.kisiler.forEach(function (k, i) { if (k.doktor) R_.push([k, i, 'kisiler.' + i + '.raporNo', 'Adli doktor raporu']); if (k.rol === 'supheli' && k.gozalti) R_.push([k, i, 'kisiler.' + i + '.gz.raporNo', 'Gözaltı doktor raporu']); });
-      var cev = liste_t(d).filter(function (t) { return !t.iptal && DS.gorevDurum(d, t) === 'cevap'; }), B = Array.isArray(d.beklenen) ? d.beklenen : [];
-      return '<section class="card"><h3>Doktor raporları</h3><div class="body">' + (R_.length ? R_.map(function (x) {
-          var gel = U.trim(U.get(d, x[2]));
-          return '<div class="ds-rap"><div class="ds-rap-u"><b>' + esc(DS.kisiAd(x[0])) + '</b> · ' + x[3] + ' <span class="tag ' + (gel ? 'ok' : 'bekle') + '">' + (gel ? 'geldi' : 'bekleniyor') + '</span></div><div class="grid">' +
-            f('Rapor sayısı / no', x[2], { ph: 'Rapor gelince yazın' }) + f('Rapor tarihi', 'kisiler.' + x[1] + '.raporTarih', { type: 'date' }) + f('Rapor sonucu (kısaca)', 'kisiler.' + x[1] + '.raporSonuc', { cls: 'full', ph: 'Ör. Basit tıbbi müdahale ile giderilebilir' }) + '</div></div>';
-        }).join('') : '<p class="hint" style="margin:0">Doktor raporu gerektiren talimat yok. “Doktor raporu alınsın” talimatı ya da gözaltı eklenince burada görünür.</p>') + '</div></section>' +
-        '<section class="card"><h3>Beklenen kurum cevapları</h3><div class="body">' +
-          cev.map(function (t) { return isSatir(t); }).join('') +
-          B.map(function (x, j) {
-            var p = 'beklenen.' + j + '.';
-            return '<div class="ds-bek' + (x.geldi ? ' bitti' : '') + '"><div class="grid">' + f('Beklenen yazı / kayıt', p + 'ad', { ph: 'Ör. Hastane raporu, kamera kaydı' }) + f('Kurum', p + 'kurum', { ph: 'Ör. Kaş Devlet Hastanesi' }) +
-              '<div class="f"><label>Hatırlatma</label><input type="datetime-local" data-d="' + p + 'hatirlat" value="' + esc(x.hatirlat || '') + '"></div></div>' +
-              '<div class="row" style="gap:10px;align-items:center">' + cb('Cevap geldi', p + 'geldi') + '<span class="spacer"></span><button type="button" class="linkbtn ds-sil" data-dsk="bsil" data-i="' + j + '">Kaldır</button></div></div>';
-          }).join('') +
-          (!cev.length && !B.length ? '<p class="hint" style="margin-top:0">Beklenen cevap yok.</p>' : '') +
-          '<button type="button" class="btn sm" data-dsk="bekle">＋ Beklenen cevap ekle</button></div></section>';
+    function kisiT(tid) { return liste_t(d).filter(function (t) { return t.id === tid; })[0] || { h: '' }; }
+    /* Ek listesini düzenle: sırası ve dahil olup olmadığı */
+    function ekDuzen() {
+      var A_ = App();
+      function liste() { var E = DS.evrak(d).ekTum || [], seen = {}; return E.map(function (l) { return U.trim(String(l).split('|')[0]); }).filter(function (x) { if (!x || seen[x]) return false; seen[x] = 1; return true; }); }
+      function ic() {
+        var L = liste();
+        return L.length ? '<ol class="ds-eks">' + L.map(function (a, j) {
+          var har = d.ekHaric && d.ekHaric[a];
+          return '<li class="' + (har ? 'dis' : '') + '"><label class="chk"><input type="checkbox" data-eh="' + esc(a) + '"' + (har ? '' : ' checked') + '> ' + esc(a) + '</label><span><button type="button" class="btn sm" data-es="' + j + '" data-y="-1" aria-label="Yukarı"' + (j ? '' : ' disabled') + '>↑</button><button type="button" class="btn sm" data-es="' + j + '" data-y="1" aria-label="Aşağı"' + (j < L.length - 1 ? '' : ' disabled') + '>↓</button></span></li>';
+        }).join('') + '</ol>' : '<p class="hint">Ek listesinde belge yok.</p>';
+      }
+      A_.modal('<h2>Ek listesi</h2><div class="mbody"><p class="hint" style="margin-top:0">İşareti kaldırılan belge üst yazının ek listesine girmez. Oklarla sırayı değiştirin; değişiklik yalnız bu dosyada geçerlidir.</p><div id="ek-l">' + ic() + '</div></div>' +
+        '<div class="mfoot"><button class="btn" data-x="sifir">Sırayı sıfırla</button><span class="spacer"></span><button class="btn primary" data-x="0">Bitti</button></div>', function (el) {
+        el.addEventListener('change', function (e) { var t = e.target; if (t.dataset.eh == null) return; if (!d.ekHaric) d.ekHaric = {}; if (t.checked) delete d.ekHaric[t.dataset.eh]; else d.ekHaric[t.dataset.eh] = true; kaydet(d); $('#ek-l', el).innerHTML = ic(); });
+        el.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-es],[data-x]'); if (!b) return;
+          if (b.dataset.x === 'sifir') { delete d.ekSira; kaydet(d); $('#ek-l', el).innerHTML = ic(); return; }
+          if (b.dataset.x) { A_.closeModal(); degisti(true); return; }
+          var L = liste(), j = +b.dataset.es, y = j + (+b.dataset.y); if (y < 0 || y >= L.length) return;
+          var x = L.splice(j, 1)[0]; L.splice(y, 0, x); d.ekSira = L; kaydet(d); $('#ek-l', el).innerHTML = ic();
+        });
+      }, true);
+    }
+    function raporlar() { var R_ = []; d.kisiler.forEach(function (k, i) { if (k.doktor) R_.push([k, i, 'kisiler.' + i + '.raporNo', 'Adli doktor raporu']); if (k.rol === 'supheli' && k.gozalti) R_.push([k, i, 'kisiler.' + i + '.gz.raporNo', 'Gözaltı doktor raporu']); }); return R_; }
+    function raporIc(R_) {
+      return '<div id="ds-rapor">' + R_.map(function (x) {
+        var gel = U.trim(U.get(d, x[2]));
+        return '<div class="ds-rap"><div class="ds-rap-u"><b>' + esc(DS.kisiAd(x[0])) + '</b> · ' + x[3] + ' <span class="tag ' + (gel ? 'ok' : 'bekle') + '">' + (gel ? 'geldi' : 'bekleniyor') + '</span></div><div class="grid">' +
+          f('Rapor sayısı / no', x[2], { ph: 'Rapor gelince yazın' }) + f('Rapor tarihi', 'kisiler.' + x[1] + '.raporTarih', { type: 'date' }) + f('Rapor sonucu (kısaca)', 'kisiler.' + x[1] + '.raporSonuc', { cls: 'full', ph: 'Ör. Basit tıbbi müdahale ile giderilebilir' }) + '</div></div>';
+      }).join('') + '</div>';
+    }
+    function cevapIc() {
+      var B = Array.isArray(d.beklenen) ? d.beklenen : [];
+      return '<div id="ds-bek">' + B.map(function (x, j) {
+        var p = 'beklenen.' + j + '.';
+        return '<div class="ds-bek' + (x.geldi ? ' bitti' : '') + '"><div class="grid">' + f('Beklenen yazı / kayıt', p + 'ad', { ph: 'Ör. Hastane raporu, kamera kaydı' }) + f('Kurum', p + 'kurum', { ph: 'Ör. Kaş Devlet Hastanesi' }) +
+          '<div class="f"><label>Hatırlatma</label><input type="datetime-local" data-d="' + p + 'hatirlat" value="' + esc(x.hatirlat || '') + '"></div></div>' +
+          '<div class="row" style="gap:10px;align-items:center">' + cb('Cevap geldi', p + 'geldi') + '<span class="spacer"></span><button type="button" class="linkbtn ds-sil" data-dsk="bsil" data-i="' + j + '">Kaldır</button></div></div>';
+      }).join('') + '</div>';
     }
     function gecmisHtml() {
       var G = (d.gecmis || []).slice();
@@ -1020,73 +1160,118 @@
       if (!(d.gecmis || []).length) { if (d.savci.gorusme) G.push({ z: d.savci.gorusme, m: 'Savcı ile görüşüldü' + (U.trim(d.savci.ad) ? ': ' + U.formatName(d.savci.ad) : '') }); G.push({ z: d.olusturma, m: 'Dosya oluşturuldu' }); }
       DS.ifadeler(d).forEach(function (f0) { if (U.trim(f0.beyan && f0.beyan.metin)) G.push({ z: f0.tarih ? f0.tarih + 'T' + (f0.saat || '00:00') : f0.olusturma, k: f0.guncelleme, m: T.Ifade.TUR[f0.tur].ad + ' ifadesi alındı: ' + (T.Ifade.kisiAd(f0) || '') }); });
       G.sort(function (a, b) { return String(b.z || '').localeCompare(String(a.z || '')); });
-      return '<section class="card"><h3>İşlem geçmişi</h3><div class="body"><p class="hint" style="margin-top:0">Saat, işlemin gerçek zamanıdır; uygulamaya sonradan girilen işlemlerde kayıt zamanı ayrıca yazılır.</p><ol class="ds-gec">' + G.map(function (x) {
+      return '<p class="hint" style="margin-top:0">Saat, işlemin gerçek zamanıdır; uygulamaya sonradan girilen işlemlerde kayıt zamanı ayrıca yazılır.</p><ol class="ds-gec">' + G.map(function (x) {
         var kz = x.k && String(x.k).slice(0, 16) !== String(x.z).slice(0, 16);
         return '<li><time>' + (x.z ? U.dt(x.z, ' ') : '—') + '</time><span>' + esc(x.m) + (kz ? '<small class="hint"> · kayıt ' + U.dt(x.k, ' ') + '</small>' : '') + '</span></li>';
-      }).join('') + '</ol></div></section>' + silinenHtml();
+      }).join('') + '</ol>';
     }
     function kontrolAc() {
-      var K = DS.kontrol(d), I = { ok: '✅', warn: '⚠️', err: '❌' }, A = App();
-      A.modal('<h2>Tahkikat dosyası kontrol sonucu</h2><div class="mbody"><div class="ds-kon">' + K.L.map(function (x, j) {
-        return '<div class="ds-kon-s ' + x[0] + '"><span aria-hidden="true">' + I[x[0]] + '</span><span class="ds-kon-m">' + esc(x[1]) + '</span>' + (x[2] && x[0] !== 'ok' ? '<button type="button" class="btn sm" data-kg="' + j + '">Tamamla</button>' : '') + '</div>';
-      }).join('') + '</div><p class="ds-kon-o">Dosya tamamlanma oranı <b>%' + K.oran + '</b>' + (K.hata ? ' · ' + K.hata + ' eksik' : '') + (K.uyari ? ' · ' + K.uyari + ' uyarı' : '') + '</p><div class="ds-bar"><i style="width:' + K.oran + '%"></i></div></div>' +
+      var K = DS.kontrol(d), A_ = App(), il = K.ilerleme;
+      var E_ = K.L.filter(function (x) { return x[0] === 'err'; }), W_ = K.L.filter(function (x) { return x[0] === 'warn'; }), O_ = K.L.filter(function (x) { return x[0] === 'ok'; });
+      var sat = function (x) { var j = K.L.indexOf(x); return '<div class="ds-kon-s ' + x[0] + '"><span class="ds-kon-m">' + esc(x[1]) + '</span>' + (x[2] && x[0] !== 'ok' ? '<button type="button" class="btn sm' + (x[0] === 'err' ? ' primary' : '') + '" data-kg="' + j + '">' + esc(x[3]) + '</button>' : '') + '</div>'; };
+      A_.modal('<h2>Dosya kontrolü</h2><div class="mbody">' +
+        '<p class="ds-kon-o"><b>' + il.tamam + '/' + il.toplam + ' talimat tamamlandı</b>' + (E_.length ? ' · <span class="ds-kirmizi">' + E_.length + ' eksik işlem</span>' : '') + (W_.length ? ' · ' + W_.length + ' uyarı' : '') + '</p><div class="ds-bar"><i style="width:' + il.yuzde + '%"></i></div>' +
+        (E_.length ? '<h3 class="ds-kon-h err">' + E_.length + ' eksik işlem</h3><div class="ds-kon">' + E_.map(sat).join('') + '</div>' : '<p class="ds-kon-tamam">Müdahale gereken eksik yok.</p>') +
+        (W_.length ? '<h3 class="ds-kon-h warn">' + W_.length + ' uyarı</h3><div class="ds-kon">' + W_.map(sat).join('') + '</div>' : '') +
+        '<details class="mdk"><summary>Tamamlanan kontroller (' + O_.length + ')</summary><div class="ds-kon">' + O_.map(sat).join('') + '</div></details></div>' +
         '<div class="mfoot"><button class="btn primary" data-x="0">Kapat</button></div>', function (el) {
-        el.addEventListener('click', function (e) { var b = e.target.closest('[data-kg],[data-x]'); if (!b) return; A.closeModal(); if (b.dataset.kg != null) git(K.L[+b.dataset.kg][2]); });
+        el.addEventListener('click', function (e) { var b = e.target.closest('[data-kg],[data-x]'); if (!b) return; A_.closeModal(); if (b.dataset.kg != null) { konDon = true; git(K.L[+b.dataset.kg][2]); } else { konDon = false; if ($('.ds-konb')) { ciz(); bagla(); } } });
       });
     }
+    /* Kontrolden ya da başka bir yerden ilgili alana git */
     function git(g) {
       if (!g) return;
-      if (g.dsk === 'tac') { var t = liste_t(d)[g.i]; if (t) { odak = t.id; ciz(); bagla(); window.scrollTo(0, 0); } return; }
+      if (g.dsk === 'tac') { var t = liste_t(d)[g.i]; if (t) talimatAc(t); return; }
       if (g.dsk === 'ifade') { var k = d.kisiler[g.i]; if (k) { k.ifade = true; ifadeAc(k); } return; }
-      sekme = g.s || 'genel'; odak = null; if (sekme === 'genel') acik['bol-olay'] = true; ciz(); bagla(); window.scrollTo(0, 0);
+      if (g.dsk === 'ektalimat') { konDon = false; islemFn('ektalimat', { dataset: {} }); return; }
+      if (g.duz) { duzK = g.duz; }
+      if (g.ac) acik['sk-' + g.ac] = true;
+      if (g.bol) acik['bol-' + g.bol] = true;
+      sekme = g.s || 'isler'; odak = null; ciz(); bagla();
+      if (g.alan) odakla('[data-d="' + g.alan + '"]'); else if (g.duz) odakla('.ds-kduz input[data-d$=".ad"]'); else window.scrollTo(0, 0);
+    }
+    function talimatAc(t) { donus0 = { s: sekme, y: window.scrollY, kon: konDon }; konDon = false; odak = t.id; ciz(); bagla(); window.scrollTo(0, 0); }
+    function talimatKapat() {
+      var dn = donus0; donus0 = null; odak = null;
+      if (dn) sekme = dn.s;
+      ciz(); bagla(); window.scrollTo(0, dn ? dn.y : 0);
+      if (dn && dn.kon) kontrolAc();
     }
     function sekmeGit(s, sec) { sekme = s; odak = null; ciz(); bagla(); var el = sec ? $(sec) : $('.ds-sek'); if (el) el.scrollIntoView({ block: 'start' }); }
     function anlik(m) { geri = { m: m, snap: JSON.stringify(d) }; }
+    function sekmeAdi(s) { return { isler: 'İşlemler', sahislar: 'Şahıslar', evraklar: 'Evraklar', bilgiler: 'Dosya Bilgileri' }[s] || 'İşlemler'; }
+    function ilerMetin() { var il = DS.ilerleme(d), top = liste_t(d).filter(function (t) { return !t.iptal; }).length; return top ? il.tamam + '/' + top + ' talimat tamamlandı' : 'Henüz talimat yok'; }
+    function savciBanner() {
+      if (d.taslak || DS.savciTamam(d)) return '';
+      var eks = [!U.trim(d.savci.ad) && 'savcının adı', !d.savci.gorusme && 'görüşme saati'].filter(Boolean).join(' ve ');
+      return '<div class="banner warn ds-savb"><b>Savcı görüşmesi doğrulanmadı.</b> ' + esc(eks.charAt(0).toLocaleUpperCase('tr') + eks.slice(1)) + ' yazılmadı; görüşme tutanağında noktalı kalır. <button type="button" class="linkbtn" data-dsk="savduz">Düzenle ›</button></div>';
+    }
     function ciz() {
       esitle();
       var kayitli = !!S.al('dosyalar', d.id);
-      var meta = '<span class="meta" id="ds-meta">' + (kayitli ? 'Kayıtlı · ' + U.dt(d.guncelleme, ' ') : 'Yazmaya başlayınca kendiliğinden kaydedilir') + '</span>';
+      var meta = '<span class="meta" id="ds-meta">' + (kayitli ? 'Kaydedildi · ' + U.dt(d.guncelleme, ' ') : 'Yazmaya başlayınca kendiliğinden kaydedilir') + '</span>';
       var t0 = odakT();
       if (t0) { main.innerHTML = '<div class="view ds ds-dt">' + detayHtml(t0, meta) + '</div>'; setTimeout(olcekle, 0); return; }
       odak = null;
       var L = liste_t(d), il = DS.ilerleme(d), top = L.filter(function (t) { return !t.iptal; }).length;
-      var tmN = L.filter(function (t) { return !t.iptal && tDurum(t) === 'tamam'; }).length;
+      var acikN = L.filter(function (t) { return !t.iptal && tDurum(t) !== 'tamam'; }).length;
       DS.gorusmeler(d);
-      var SEK = [['genel', 'Genel'], ['sahislar', 'Şahıslar (' + d.kisiler.length + ')'], ['talimatlar', 'Talimatlar (' + top + ')'], ['evraklar', 'Evraklar'], ['raporlar', 'Raporlar'], ['gecmis', 'Geçmiş']];
-      var govde = sekme === 'sahislar' ? sahisHtml() : sekme === 'talimatlar' ? talimatHtml() : sekme === 'evraklar' ? evrakHtml() : sekme === 'raporlar' ? raporHtml() : sekme === 'gecmis' ? gecmisHtml() : genelHtml();
-      main.innerHTML = '<div class="view ds ds-cal"><div class="bn-top"><button class="btn sm" data-nav="tahkikat">← Tahkikatlarım</button>' + gecisHtml() + meta + '</div>' +
+      var SEK = [['isler', 'İşlemler' + (acikN ? ' <span class="ds-say">' + acikN + '</span>' : '')], ['sahislar', 'Şahıslar <span class="ds-say gri">' + d.kisiler.length + '</span>'], ['evraklar', 'Evraklar'], ['bilgiler', 'Dosya Bilgileri']];
+      var govde = sekme === 'sahislar' ? sahisHtml() : sekme === 'evraklar' ? evrakHtml() : sekme === 'bilgiler' ? bilgilerHtml() : islerHtml();
+      main.innerHTML = '<div class="view ds ds-cal"><div class="bn-top"><button class="btn sm" data-nav="tahkikat">' + IK.geri + ' Tahkikatlarım</button>' + gecisHtml() + meta +
+          menu('Dosya işlemleri', mb('fav', d.favori ? 'Favorilerden çıkar' : 'Favorilere ekle') + mb('tamamla', d.tamamlandi ? 'Tahkikatı yeniden aç' : 'Tahkikatı tamamla') + mb('dsil', S.al('dosyalar', d.id) ? 'Dosyayı sil' : 'Vazgeç', ' class="ds-sil"')) + '</div>' +
         '<div class="ds-bas"><div class="ds-bas-u"><h1>' + esc(basBaslik()) + '</h1><button type="button" class="tkl-fav' + (d.favori ? ' on' : '') + '" data-dsk="fav" aria-pressed="' + !!d.favori + '" title="Favorilere ekle">' + (d.favori ? '★' : '☆') + '</button></div>' +
         '<p class="ds-bas-m ds-ozet">' + esc(basAlt()) + '</p>' +
-        (top ? '<div class="ds-bar" aria-hidden="true"><i style="width:' + il.yuzde + '%"></i></div><p class="ds-bas-o">%' + il.yuzde + ' · ' + top + ' talimat • ' + tmN + ' tamamlandı</p>' : '') + '</div>' +
-        (d.taslak ? '<div class="banner">Bu olay henüz savcıya arz edilmedi. <button type="button" class="linkbtn" data-dsk="arz">Savcı görüşmesini gir ›</button></div>' : '') +
-        (d.tamamlandi ? '<div class="banner ds-bitti-b">✓ Tahkikat ' + U.dt(d.tamamlandi, ' ') + ' tarihinde tamamlandı. <button type="button" class="linkbtn" data-dsk="tamamla">Yeniden aç</button></div>' : '') +
+        '<p class="ds-bas-o" id="ds-ilk"><b>' + esc(ilerMetin()) + '</b></p>' + (top ? '<div class="ds-bar" aria-hidden="true"><i style="width:' + il.yuzde + '%"></i></div>' : '') + '</div>' +
+        (d.taslak ? '<div class="banner">Bu olay henüz savcıya arz edilmedi. <button type="button" class="linkbtn" data-dsk="arz">Savcı görüşmesini gir ›</button></div>' : savciBanner()) +
+        (d.tamamlandi ? '<div class="banner ds-bitti-b">Tahkikat ' + U.dt(d.tamamlandi, ' ') + ' tarihinde tamamlandı. <button type="button" class="linkbtn" data-dsk="tamamla">Yeniden aç</button></div>' : '') +
         (geri ? '<div class="banner ds-geri">' + esc(geri.m) + ' <button type="button" class="linkbtn" data-dsk="geriAl">Geri al</button></div>' : '') +
+        (konDon ? '<div class="banner ds-geri ds-konb"><button type="button" class="linkbtn" data-dsk="kontrol">‹ Kontrol sonucuna dön</button></div>' : '') +
         '<div class="ds-sek" role="tablist">' + SEK.map(function (x) { return '<button type="button" role="tab" data-dsk="sekme" data-s="' + x[0] + '" aria-selected="' + (sekme === x[0]) + '" class="' + (sekme === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="ds-govde">' + govde + '</div></div>';
+        '<div class="ds-govde">' + govde + '</div>' +
+        '<div class="tk-alt yan ds-ana-alt"><button type="button" class="btn tk-btn tk-ikincil" data-dsk="kontrol">Dosyayı Kontrol Et</button><button type="button" class="btn primary tk-btn" data-dsk="evhazirla">Evrak Hazırla</button></div></div>';
+    }
+    /* Dosya Bilgileri: olay, savcı görüşmeleri, personel, notlar, hatırlatma, tutanak metni, geçmiş */
+    function bilgilerHtml() {
+      var gec = (d.gecmis || []).length;
+      return GENEL_BOLUM() +
+        bolum('not', 'Özel notlar ve hatırlatma' + (U.trim(d.not) || d.hatirlat ? '' : ' <span class="hint">(boş)</span>'), '<div class="grid" id="ds-not">' +
+          f('Özel notlar', 'not', { ta: 1, rows: 3, cls: 'full', ph: 'Yalnız sizin göreceğiniz notlar; evraka yazılmaz' }) +
+          '<div class="f"><label>Dosya hatırlatması</label><input type="datetime-local" data-d="hatirlat" value="' + esc(d.hatirlat || '') + '"></div>' +
+          f('Hatırlatma konusu', 'hatirlatNot', { ph: 'Ör. Kamera kaydını kontrol et' }) + '</div>', !!(U.trim(d.not) || d.hatirlat)) +
+        bolum('tutm', 'Savcı tutanağına yazılacak talimat metni', tutMetin()) +
+        silinenHtml() +
+        bolum('gecmis', 'İşlem geçmişi' + (gec ? ' <span class="ds-say gri">' + gec + '</span>' : ''), gecmisHtml());
     }
     function GENEL_BOLUM() {
-      var FA = D.FAALIYET_S_AD;
-      return '' + bolum('olay', 'Olay bilgileri' + (U.trim(d.olay.yer) ? '' : ' <span class="tag bad">eksik</span>'), '<div class="grid">' +
-          '<div class="f"><label>Olay / ihbar saati</label><div class="row"><input type="datetime-local" data-d="olay.zaman" value="' + esc(d.olay.zaman) + '"><button type="button" class="btn sm" data-simdi="olay.zaman">Şimdi</button></div></div>' +
-          f('Tahkikat numarası', 'no', { ph: 'Ör. 2026/125' }) + f('Olay yeri', 'olay.yer', { ph: 'Andifli Mahallesi' }) + sel('Nasıl müdahale edildi?', 'olay.faaliyet', Object.keys(FA).map(function (x) { return [x, FA[x]]; })) +
-          f('Suç (birden fazlaysa virgülle)', 'olay.suc', { ph: 'Kasten Yaralama, Tehdit' }) + f('Soruşturma No (varsa)', 'olay.sorusturma') +
-          f('Olayın kısa anlatımı', 'olay.anlatim', { ta: 1, cls: 'full', ph: 'Ör. şahıslar arasında çıkan tartışmanın kavgaya dönüşmesi sonucu Ahmet KOPER isimli şahsın yaralandığı', hint: '“…yaralandığı” gibi bitirirseniz “…tespit edilmiştir” diye tamamlanır.' }) +
-          '</div>') +
-        bolum('savci', 'Nöbetçi Cumhuriyet savcısı' + (U.trim(d.savci.ad) ? '' : ' <span class="tag bad">eksik</span>'), '<div class="grid">' +
-          f('Savcının adı soyadı', 'savci.ad', { fmt: 'name' }) + f('Savcılık yeri (ilçe)', 'savci.yer', { fmt: 'title' }) +
-          '<div class="f"><label>Görüşme saati</label><div class="row"><input type="datetime-local" data-d="savci.gorusme" value="' + esc(d.savci.gorusme) + '"><button type="button" class="btn sm" data-simdi="savci.gorusme">Şimdi</button></div></div>' +
-          '</div>') +
-bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
+      var FA = D.FAALIYET_S_AD, o = d.olay, olayEks = !o.zaman || !U.trim(o.yer) || !U.trim(o.suc) || !U.trim(o.anlatim), G = DS.gorusmeler(d), sv = DS.savciTamam(d);
+      return '' + bolum('olay', 'Olay bilgileri' + (olayEks ? ' <span class="tag bad">eksik</span>' : ''), '<div class="grid">' +
+          '<div class="f"><label>Olay tarihi ve saati</label><div class="row"><input type="datetime-local" data-d="olay.zaman" value="' + esc(d.olay.zaman) + '"><button type="button" class="btn sm" data-simdi="olay.zaman">Şimdi</button></div></div>' +
+          f('Olay yeri', 'olay.yer', { ph: 'Andifli Mahallesi' }) +
+          f('Suç (birden fazlaysa virgülle)', 'olay.suc', { ph: 'Kasten Yaralama, Tehdit' }) + f('Tahkikat numarası', 'no', { ph: 'Ör. 2026/125' }) +
+          f('Olayın kısa anlatımı', 'olay.anlatim', { ta: 1, cls: 'full', ph: 'Ör. şahıslar arasında çıkan tartışmanın kavgaya dönüşmesi sonucu müştekinin yaralandığı', hint: '“…yaralandığı” gibi bitirirseniz “…tespit edilmiştir” diye tamamlanır.' }) +
+          '<div class="f"><label>İhbar tarihi ve saati</label><div class="row"><input type="datetime-local" data-d="olay.ihbar" value="' + esc(d.olay.ihbar || '') + '"><button type="button" class="btn sm" data-simdi="olay.ihbar">Şimdi</button></div></div>' +
+          sel('Nasıl müdahale edildi?', 'olay.faaliyet', Object.keys(FA).map(function (x) { return [x, FA[x]]; })) + f('Soruşturma No (varsa)', 'olay.sorusturma') +
+          '</div>', olayEks) +
+        bolum('savci', 'Savcı görüşmeleri' + (sv ? ' <span class="ds-say gri">' + Math.max(1, G.length) + '</span>' : ' <span class="tag bad">savcı bilgisi eksik</span>'), '<h4 class="ds-gor-h">1. görüşme</h4><div class="grid">' +
+          f('Cumhuriyet savcısının adı soyadı', 'savci.ad', { fmt: 'name' }) + f('Savcılık yeri (ilçe)', 'savci.yer', { fmt: 'title' }) +
+          '<div class="f"><label>Görüşme tarihi ve saati</label><div class="row"><input type="datetime-local" data-d="savci.gorusme" value="' + esc(d.savci.gorusme) + '"><button type="button" class="btn sm" data-simdi="savci.gorusme">Şimdi</button></div></div>' +
+          '</div>' +
+          G.slice(1).map(function (g, j) {
+            var p = 'gorusmeler.' + (j + 1) + '.', n = liste_t(d).filter(function (t) { return t.g === g.id; }).length;
+            return '<h4 class="ds-gor-h">' + (j + 2) + '. görüşme <span class="hint">' + n + ' ek talimat</span></h4><div class="grid">' + f('Savcının adı soyadı', p + 'savci', { fmt: 'name' }) +
+              '<div class="f"><label>Görüşme tarihi ve saati</label><input type="datetime-local" data-d="' + p + 'zaman" value="' + esc(g.zaman || '') + '"></div>' + f('Görüşme notu', p + 'not', { cls: 'full' }) + '</div>';
+          }).join('') +
+          '<button type="button" class="btn" data-dsk="ektalimat" style="margin-top:10px">' + IK.arti + ' Ek savcı görüşmesi ve talimat</button>', !sv) +
+        bolum('pers', 'Görevli personel', '<div class="grid g3">' +
           sel('Düzenleyen (1. imza)', 'pers.p1', persOpt()) + sel('2. imza', 'pers.p2', persOpt()) + sel('Hazır bulunan', 'pers.p3', persOpt('— 2. imza ile aynı —')) + '</div>' +
-          '<div class="row" style="margin:4px 0 10px" id="ds-tim">' + A.timDugmesi(d.pers, 'data-dsk') + '</div>') +
-        '';
+          '<div class="row" style="margin:4px 0 10px" id="ds-tim">' + A.timDugmesi(d.pers, 'data-dsk') + '</div>', !d.pers || !d.pers.p1);
     }
     /* Savcı görüşme tutanağına yazılacak talimat metni */
     function tutMetin() {
-      return '<section class="card"><div class="body">' +
-        '<details class="mdk" style="margin-top:0"><summary>Tutanağa yazılacak metin <span class="tag ' + (d.talimat == null ? 'auto' : 'edit') + '" id="ds-tdur">' + (d.talimat == null ? 'Otomatik' : 'Elle düzenlendi') + '</span></summary>' +
+      return '<p style="margin-top:0"><span class="tag ' + (d.talimat == null ? 'auto' : 'edit') + '" id="ds-tdur">' + (d.talimat == null ? 'Otomatik' : 'Elle düzenlendi') + '</span></p>' +
         '<textarea id="ds-talimat" rows="7" class="inp" style="width:100%">' + esc(talimat(d)) + '</textarea>' +
-        '<div class="row" style="gap:8px;align-items:center"><span class="hint" style="flex:1">Savcı görüşme tutanağına madde madde yazılır. Elle değiştirirseniz sabitlenir.</span><button type="button" class="linkbtn" data-dsk="toto"' + (d.talimat == null ? ' hidden' : '') + '>Otomatiğe döndür</button></div></details></div></section>';
+        '<div class="row" style="gap:8px;align-items:center"><span class="hint" style="flex:1">Savcı görüşme tutanağına madde madde yazılır. Elle değiştirirseniz sabitlenir.</span><button type="button" class="linkbtn" data-dsk="toto"' + (d.talimat == null ? ' hidden' : '') + '>Otomatiğe döndür</button></div>';
     }
     /* ---------- Talimat sayfası: sırasıyla yapılacaklar ve ifade önizlemesi ---------- */
     var ADIM = {
@@ -1133,7 +1318,7 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
           a('Doktor istem yazısı', undefined, 'Evrakla birlikte basılır.');
           a('Rapor tarihi ve numarası', dolu(k.raporNo), 'Rapor gelince yazın.');
         } else if (h.id === 'delil') a('Delil ve dokümanlar', dolu(k.deliller), 'En alttaki kutuya “Belge adı|sayfa” diye yazın.');
-        else a('Yapıldı olarak işaretleyin', !!(d.yapildi && d.yapildi[t.id]));
+        else a('İşlemi Tamamla ile onaylayın', !!(d.yapildi && d.yapildi[t.id]));
       } else if (h && h.olay) {
         var x = h.olay;
         if (ADIM[x]) ADIM[x].forEach(function (s) { a(s); });
@@ -1141,31 +1326,43 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
         if (x === 'zarar') a('Zarar tespiti', dolu(oi.zararTespit));
         if (x === 'kroki') { a('Kroki açıklamaları', dolu(oi.krokiAciklama)); a('Krokiyi olay yerinde çizin', !!(oi.yapildi && oi.yapildi.kroki)); }
         if (x !== 'kamera' && x !== 'arastirma') a('Tutanak saati', !!oi.zaman);
-        else a('Yapıldı olarak işaretleyin', !!(oi.yapildi && oi.yapildi[x]));
+        else a('İşlemi Tamamla ile onaylayın', !!(oi.yapildi && oi.yapildi[x]));
       } else if (h && h.id === 'ikmalen') {
         a('Diğer talimatlar tamamlansın', undefined, 'Aşağıdaki talimatlar bitince evrak üst yazı ile gönderilir.');
         liste_t(d).forEach(function (o, j) { if (o !== t) a((j + 1) + '. ' + DS.talimatYaz(d, o), tDurum(o) === 'tamam'); });
       } else {
         if (h && ADIM[h.id]) ADIM[h.id].forEach(function (s) { a(s); });
-        a('Yapıldı olarak işaretleyin', !!(d.yapildi && d.yapildi[t.id]));
+        a('İşlemi Tamamla ile onaylayın', !!(d.yapildi && d.yapildi[t.id]));
       }
       var spA = matbuSpec(h);
       if (spA && !(h.rol && !k)) {
-        var son = A2.length && /^Yapıldı/.test(A2[A2.length - 1].ad) ? A2.pop() : null;
-        a('Matbu tutanağı doldurun', tutDolu(d, t, spA), 'Önizlemede eksikleri görürsünüz; boş bıraktığınız alanlar noktalı kalır.');
+        var son = A2.length && /^İşlemi Tamamla/.test(A2[A2.length - 1].ad) ? A2.pop() : null;
+        var evA = DS.evrakDurum(d, t);
+        a('Tutanağın zorunlu bilgileri', !!evA && !evA.zorunlu, evA && evA.zorunlu ? evA.zorunlu + ' zorunlu bilgi boş; “Eksik bilgiler” bölümünde tek tek yazılı.' : '');
         if (son) A2.push(son);
       }
       return A2;
     }
-    function adimIc(t) {
+    function adimOl(t) {
       var L = adimlar(t); if (!L.length) return '';
-      var kalan = L.filter(function (s) { return s.ok === false; }).length;
-      return '<h3>Sırasıyla yapılacaklar' + (L.some(function (s) { return s.ok != null; }) ? '<span class="right ' + (kalan ? 'ds-acik' : 'ds-bitti') + '">' + (kalan ? kalan + ' eksik' : '✓ Tamam') + '</span>' : '') + '</h3><div class="body"><ol class="ds-adimlar">' +
-        L.map(function (s, j) {
-          var c = s.ok === true ? 'ok' : s.ok === false ? 'eksik' : 'bilgi';
-          return '<li class="' + c + '"><span class="ds-ai">' + (s.ok === true ? '✓' : j + 1) + '</span><span><b>' + esc(s.ad) + '</b>' + (s.not && s.ok !== true ? '<small>' + esc(s.not) + '</small>' : '') + '</span></li>';
-        }).join('') + '</ol></div>';
+      return '<ol class="ds-adimlar">' + L.map(function (s, j) {
+        var c = s.ok === true ? 'ok' : s.ok === false ? 'eksik' : 'bilgi';
+        return '<li class="' + c + '"><span class="ds-ai">' + (s.ok === true ? '✓' : j + 1) + '</span><span><b>' + esc(s.ad) + '</b>' + (s.not && s.ok !== true ? '<small>' + esc(s.not) + '</small>' : '') + '</span></li>';
+      }).join('') + '</ol>';
     }
+    /* Eksik bilgiler: adımlardaki eksikler + tutanağın merkezi eksik listesi (aynı alan iki kez sayılmaz) */
+    var VERI_ADIM = ['Olay yerinde yapılan tespitler', 'El konulan eşya listesi', 'Zarar tespiti', 'Kroki açıklamaları', 'Tutanak saati', 'Tutanağın zorunlu bilgileri'];
+    function eksikler(t) {
+      var ev = DS.evrakVar(t) ? DS.evrakDurum(d, t) : null, L = [];
+      adimlar(t).forEach(function (s) { if (s.ok === false && s.ad !== 'İşlemi Tamamla ile onaylayın' && !(ev && VERI_ADIM.indexOf(s.ad) >= 0)) L.push({ ad: s.ad, not: s.not, zorunlu: true }); });
+      if (ev) ev.eksik.forEach(function (x) { L.push({ ad: 'Tutanak: ' + x.ad, not: x.zorunlu ? 'Zorunlu; dolmadan tutanak taslak kalır.' : 'İsteğe bağlı; boşsa tutanakta noktalı kalır.', zorunlu: x.zorunlu }); });
+      return L;
+    }
+    function eksIc(t) {
+      var L = eksikler(t);
+      return L.length ? '<ul class="ds-eksl">' + L.map(function (x) { return '<li class="' + (x.zorunlu ? 'z' : '') + '"><b>' + esc(x.ad) + '</b>' + (x.not ? '<small>' + esc(x.not) + '</small>' : '') + '</li>'; }).join('') + '</ul>' : '<p class="ds-bos">Eksik bilgi yok.</p>';
+    }
+    function eksSay(t) { return eksikler(t).filter(function (x) { return x.zorunlu; }).length; }
     /* İfade önizlemesi: alınmış ifade varsa o (kimlikteki boş alanlar kişi kartından tamamlanır), yoksa kişi kartından taslak */
     function ifadeTaslak(k) {
       var f = DS.ifadeBul(d, k), kk = DS.ifadeKimlik(d, k);
@@ -1205,28 +1402,13 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
     }
     function tutOnizIc(t) {
       var docs = tutDocs(t); if (!docs.length) return '';
-      var h = havuzBul(t.h), sp = matbuSpec(h), eks = [], oi = d.olayIs;
-      if (sp) {
-        var v = tutVeri(d, t);
-        if (sp.kisi && !tutKisiAd(d, t, sp)) eks.push('İlgili kişi seçilmedi; tutanakta adı ve imzası noktalı kalır.');
-        sp.alan.forEach(function (a) { if (!dolu(v[a[0]])) eks.push(a[1] + ' boş; tutanakta noktalı kalır.'); });
-        if (!v.zaman) eks.push('Tutanak saati yazılmadı.');
-      } else if (h && h.id === 'aleniyet') {
-        if (!dolu(oi.tespit)) eks.push('Olay yerinde yapılan tespitler boş.');
-        if (!oi.zaman) eks.push('Tutanak saati yazılmadı.');
-      } else if (h && h.olay) {
-        var x = h.olay;
-        if ((x === 'gorgu' || x === 'elkoyma') && !dolu(oi.tespit)) eks.push('Olay yerinde yapılan tespitler boş.');
-        if (x === 'elkoyma' && !dolu(oi.esya) && !oi.esyaYok) eks.push('El konulan eşya yazılmadı; eşyaya rastlanmadıysa “El konulacak eşyaya rastlanmadı” kutusunu işaretleyin.');
-        if (x === 'zarar' && !dolu(oi.zararTespit)) eks.push('Zarar tespiti boş.');
-        if (x === 'kroki' && !dolu(oi.krokiAciklama)) eks.push('Kroki açıklamaları boş; noktalı satırlar basılır.');
-        if (!oi.zaman) eks.push('Tutanak saati yazılmadı.');
-      }
-      if (!d.pers || !d.pers.p1) eks.push('Düzenleyen personel seçilmedi (ana ekran → Personel ve ekler).');
-      return '<h3>Tutanak önizlemesi<span class="right ' + (eks.length ? 'ds-acik' : 'ds-bitti') + '">' + (eks.length ? eks.length + ' eksik' : '✓ Eksik yok') + '</span></h3><div class="body">' +
-        '<div class="issues">' + (eks.length ? eks.map(function (e) { return '<div class="issue warn"><b>Eksik</b><span>' + esc(e) + '</span></div>'; }).join('') : '<div class="issue ok"><b>Tamam</b><span>Eksik görünmüyor.</span></div>') + '</div>' +
+      var ev = DS.evrakDurum(d, t), E_ = ev ? ev.eksik : [], zor = ev ? ev.zorunlu : 0;
+      var dn = ev ? { baslanmadi: 'Henüz başlanmadı.', taslak: 'Taslak: zorunlu bilgiler dolmadan ek listesine girmez.', eksik: 'Eksikleriyle onaylandı; ek listesine girer.', hazir: 'Hazır: ek listesine girer.', tamam: 'Tamamlandı; ek listesine girer.' }[ev.durum] : '';
+      return '<h3>Tutanak önizlemesi<span class="right ' + (zor ? 'ds-acik' : 'ds-bitti') + '">' + (zor ? zor + ' zorunlu eksik' : E_.length ? E_.length + ' isteğe bağlı eksik' : 'Eksik yok') + '</span></h3><div class="body">' +
+        (dn ? '<p class="ds-evd ' + ev.durum + '">' + esc(dn) + '</p>' : '') +
+        '<div class="issues">' + (E_.length ? E_.map(function (x) { return '<div class="issue ' + (x.zorunlu ? 'err' : 'warn') + '"><b>' + (x.zorunlu ? 'Zorunlu' : 'İsteğe bağlı') + '</b><span>' + esc(x.ad) + ' boş; tutanakta noktalı kalır.</span></div>'; }).join('') : '<div class="issue ok"><b>Tamam</b><span>Eksik görünmüyor.</span></div>') + '</div>' +
         '<div class="prev-scroll ds-prev"><div class="prev-pages" id="ds-ifprev">' + T.Html.pages(docs, st()) + '</div></div>' +
-        '<div class="ds-dt-eylem" style="margin-top:10px"><button type="button" class="btn primary" data-dsk="tyazdir">Bu tutanağı yazdır</button></div></div>';
+        '<div class="ds-dt-eylem" style="margin-top:10px"><button type="button" class="btn" data-dsk="tyazdir">Bu tutanağı yazdır</button></div></div>';
     }
     function olcekle() {
       var pv = $('#ds-ifprev'), sc = pv && pv.parentNode; if (!pv || !sc.clientWidth) return;
@@ -1235,7 +1417,10 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
     }
     function dtTazele() {
       var t = odakT(); if (!t) return;
-      var ad = $('#ds-adim'); if (ad) ad.innerHTML = adimIc(t);
+      var ad = $('#ds-adim'); if (ad) ad.innerHTML = adimOl(t);
+      var ek_ = $('#ds-eks'); if (ek_) ek_.innerHTML = eksIc(t);
+      var en = $('#ds-eks-n'), ns = eksSay(t); if (en) { en.textContent = ns ? ns + ' eksik' : 'yok'; en.className = 'ds-say' + (ns ? '' : ' ok'); }
+      var tb = $('#ds-tm-b'); if (tb) { var tb2 = tmBilgi(t); tb.textContent = tb2.ad; tb.disabled = !!tb2.kapali; tb.className = 'btn tk-btn ' + (tb2.bitti ? 'tk-ikincil' : 'primary'); }
       var oz = $('#ds-oniz'), k = t.k ? kisiBul(d, t.k) : null; if (oz && (k || oz.dataset.tur === 'tut')) { var y = oz.querySelector('.prev-scroll'), st0 = y ? y.scrollTop : 0; oz.innerHTML = oz.dataset.tur === 'tut' ? tutOnizIc(t) : onizIc(k); olcekle(); var y2 = oz.querySelector('.prev-scroll'); if (y2) y2.scrollTop = st0; }
     }
     /* Talimatın kendi sayfası */
@@ -1264,7 +1449,7 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
           if (h.etki && h.etki.ifade) {
             var fx = DS.ifadeBul(d, k);
             ne = 'Kişinin kimliğini doldurun (KPS metninden doldurabilirsiniz), sonra ifadesini alın.';
-            govde += '<div class="ds-dt-eylem"><button type="button" class="btn primary" data-dsk="ifade" data-i="' + ki + '">' + (fx ? 'İfadeyi aç' : 'İfadeyi al') + '</button></div>';
+            if (fx) govde += '<div class="ds-dt-eylem"><button type="button" class="btn" data-dsk="ifade" data-i="' + ki + '">İfadeyi aç</button></div>';
             if (h.id === 'serbest') {
               ne = 'Şüphelinin ifadesini alın, sonra serbest bırakıldığı saati yazın.';
               govde += '<div class="grid"><div class="f"><label>Serbest bırakılma saati</label><div class="row"><input type="datetime-local" data-d="kisiler.' + ki + '.serbestZaman" value="' + esc(k.serbestZaman || '') + '"><button type="button" class="btn sm" data-simdi="kisiler.' + ki + '.serbestZaman">Şimdi</button></div><div class="hint">Gözaltına alınmadıysa Sevk / Serbest Bırakma Tutanağı basılmaz.</div></div></div>';
@@ -1274,10 +1459,9 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
           else if (h.id === 'doktor') ne = 'Kişinin kimliğini doldurun ve muayene maddelerini seçin; doktor istem yazısı evrakla basılır. Rapor gelince tarih ve numarasını yazın.';
           else if (h.id === 'delil') ne = 'Kişinin sunduğu delil ve dokümanları en alttaki kutuya “Belge adı|sayfa” diye yazın; ek listesine girer.';
           else {
-            ne = 'Talimatın gereğini yapın; isterseniz aşağıdaki matbu tutanağı doldurun. Bitince “Yapıldı” işaretleyin.';
+            ne = 'Talimatın gereğini yapın; isterseniz aşağıdaki matbu tutanağı doldurun. Bitince “İşlemi Tamamla”ya basın.';
             var spk = matbuSpec(h);
             if (spk) { govde += matbuForm(t, spk); onz = '<section class="card ds-oniz" id="ds-oniz" data-tur="tut">' + tutOnizIc(t) + '</section>'; }
-            govde += '<label class="chk ds-yapildi"><input type="checkbox" data-yapt="' + t.id + '"' + (d.yapildi && d.yapildi[t.id] ? ' checked' : '') + '> <b>Yapıldı</b></label>';
           }
           govde += kisiKart(k, ki);
         }
@@ -1291,20 +1475,19 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
           ne = 'Olay yerinde tespit ettiğiniz zararı yazın.';
           govde += '<div class="grid">' + f('Zarar tespiti', oi + 'zararTespit', { ta: 1, cls: 'full', rows: 4, ph: 'Ör. işyerinin vitrin camının kırıldığı, kapı kilidinin zorlandığı görülmüştür', hint: 'Tutanağa “Olay yerinde yapılan incelemede; …” diye girer.' });
         } else if (x === 'kroki') {
-          ne = 'Kroki boş bir çizim alanıyla basılır, olay yerinde elle çizilir. Numaralı açıklamaları buraya yazın; çizince “Yapıldı” işaretleyin.';
+          ne = 'Kroki boş bir çizim alanıyla basılır, olay yerinde elle çizilir. Numaralı açıklamaları buraya yazın; çizince “İşlemi Tamamla”ya basın.';
           govde += '<div class="grid">' + f('Kroki açıklamaları (her satır bir numara)', oi + 'krokiAciklama', { ta: 1, cls: 'full', rows: 4, ph: 'Mağdurun aracı\nKırık cam parçaları\nGüvenlik kamerası' });
         } else {
-          ne = (x === 'kamera' ? 'Olay yeri çevresindeki kameraları ve tanıkları araştırın; sonucu aşağıdaki matbu tutanağa yazın.' : 'Araştırmanın sonucunu aşağıdaki matbu tutanağa yazın.') + ' Bitince “Yapıldı” işaretleyin.';
+          ne = (x === 'kamera' ? 'Olay yeri çevresindeki kameraları ve tanıkları araştırın; sonucu aşağıdaki matbu tutanağa yazın.' : 'Araştırmanın sonucunu aşağıdaki matbu tutanağa yazın.') + ' Bitince “İşlemi Tamamla”ya basın.';
           govde += '<div class="grid">';
         }
         if (x !== 'kamera' && x !== 'arastirma') govde += '<div class="f"><label>Tutanak saati</label><input type="datetime-local" data-d="' + oi + 'zaman" value="' + esc(d.olayIs.zaman) + '"></div>' +
           f('Hazır bulunan (isteğe bağlı)', oi + 'hazirAd', { fmt: 'name' }) + f('Sıfatı', oi + 'hazirSifat', { ph: 'İşyeri Sahibi' });
         govde += '</div>';
         if (matbuSpec(h)) govde += matbuForm(t, matbuSpec(h));
-        if (x === 'kroki' || x === 'kamera' || x === 'arastirma') govde += '<label class="chk ds-yapildi"><input type="checkbox" data-yap="' + x + '"' + (d.olayIs.yapildi && d.olayIs.yapildi[x] ? ' checked' : '') + '> <b>Yapıldı</b></label>';
         if (doc.length || matbuSpec(h)) onz = '<section class="card ds-oniz" id="ds-oniz" data-tur="tut">' + tutOnizIc(t) + '</section>';
       } else {
-        ne = h && h.ozel ? 'Kendi eklediğiniz talimat. Gereğini yapınca “Yapıldı” işaretleyin.' : 'Talimatın gereğini yapın, bitince “Yapıldı” işaretleyin.' + (h && h.ek ? ' İşaretleyince “' + h.ek + '” ek listesine girer.' : '');
+        ne = h && h.ozel ? 'Kendi eklediğiniz talimat. Gereğini yapınca “İşlemi Tamamla”ya basın.' : 'Talimatın gereğini yapın, bitince “İşlemi Tamamla”ya basın.' + (h && h.ek ? ' Tamamlanınca “' + h.ek + '” ek listesine girer.' : '');
         if (h && h.id === 'aleniyet') {
           govde += '<div class="grid">' + f('Olay yerinde yapılan tespitler', 'olayIs.tespit', { ta: 1, cls: 'full', rows: 3, ph: 'Ör. olay yerinin herkese açık bir cadde olduğu, olay sırasında çevrede başka kişilerin bulunduğu', hint: 'Bu metin Olay Yeri Görgü Tespit Tutanağına yazılır; tutanak evraka girer.' }) +
             '<div class="f"><label>Tutanak saati</label><div class="row"><input type="datetime-local" data-d="olayIs.zaman" value="' + esc(d.olayIs.zaman) + '"><button type="button" class="btn sm" data-simdi="olayIs.zaman">Şimdi</button></div></div></div>';
@@ -1316,20 +1499,83 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
             IN.ornekler.map(function (o, j) { return '<details class="mdk"><summary>Örnek müzekkere: ' + esc(o[0]) + '</summary><pre class="ds-pre">' + esc(o[1]) + '</pre><button type="button" class="btn sm" data-dsk="tkopya" data-j="' + j + '">Metni kopyala</button></details>'; }).join('');
         }
         if (matbuSpec(h)) { govde += matbuForm(t, matbuSpec(h)); onz = '<section class="card ds-oniz" id="ds-oniz" data-tur="tut">' + tutOnizIc(t) + '</section>'; }
-        govde += '<label class="chk ds-yapildi"><input type="checkbox" data-yapt="' + t.id + '"' + (d.yapildi && d.yapildi[t.id] ? ' checked' : '') + '> <b>Yapıldı</b></label>' +
-          f('Not (isteğe bağlı; yalnız sizin için)', 'talimatlar.' + i + '.not', { ta: 1, rows: 2, cls: 'full', ph: 'Ör. müzekkere 12.12 tarihinde yazıldı, cevap bekleniyor' });
+        govde += f('Not (isteğe bağlı; yalnız sizin için)', 'talimatlar.' + i + '.not', { ta: 1, rows: 2, cls: 'full', ph: 'Ör. müzekkere 12.12 tarihinde yazıldı, cevap bekleniyor' });
       }
-      return '<div class="bn-top"><button class="btn sm" data-dsk="tgeri">← Talimatlar</button>' + meta + '</div>' +
+      var tb = tmBilgi(t), konu = k ? DS.kisiAd(k) + ' · ' + DS.sifatAd(k) : h && h.rol ? 'Şahıs seçilmedi' : 'Olaya ait';
+      var dk = dikkat(t, h, k), ns = eksSay(t), geriAd = donus0 && donus0.kon ? 'Kontrol sonucuna dön' : sekmeAdi(donus0 ? donus0.s : sekme);
+      var gec = (d.gecmis || []).filter(function (x) { var m = String(x.m || ''); return m.indexOf(DS.talimatYaz(d, t)) >= 0 || m.indexOf(tBaslik(t)) >= 0 || (k && U.trim(k.ad) && m.indexOf(DS.kisiAd(k)) >= 0); });
+      var ac = function (id, bas, ic) { return '<details class="ds-ac"' + (acik['dt-' + id] ? ' open' : '') + ' data-acik="dt-' + id + '"><summary>' + bas + '</summary><div class="ds-ac-i">' + ic + '</div></details>'; };
+      if (onz && !acik.oniz) onz = onz.replace('<section class="card ds-oniz"', '<section hidden class="card ds-oniz"');
+      return '<div class="bn-top"><button class="btn sm" data-dsk="tgeri">' + IK.geri + ' ' + esc(geriAd) + '</button>' + meta +
+          menu('Talimat işlemleri', mb('tduz', 'Metni bu dosya için düzenle', ' data-i="' + i + '"') + (i ? mb('tyuk', 'Sırada bir üste al', ' data-i="' + i + '"') : '') + mb('tsil', 'Talimatı sil', ' data-i="' + i + '" class="ds-sil"')) + '</div>' +
         '<div class="ds-dt-bas"><span class="ds-tno">' + (i + 1) + '/' + L.length + '</span><span class="tag ' + DUR_C[du] + '" id="ds-dt-dur">' + du + '</span></div>' +
-        '<h1 class="ds-dt-h">' + esc(DS.talimatYaz(d, t)) + '</h1>' +
-        (ne ? '<div class="ds-dt-ne"><small>Yapılacak</small>' + esc(ne) + '</div>' : '') +
-        '<section class="card ds-adim" id="ds-adim">' + adimIc(t) + '</section>' +
-        (onz ? '<div class="ds-dt-iki"><section class="card"><div class="body">' + govde + '</div></section>' + onz + '</div>' : '<section class="card"><div class="body">' + govde + '</div></section>') +
-        gorevKart(t, i) +
-        '<div class="row ds-dt-yonet"><button type="button" class="linkbtn" data-dsk="tduz" data-i="' + i + '">✎ Metni bu dosya için düzenle</button>' + (i ? '<button type="button" class="linkbtn" data-dsk="tyuk" data-i="' + i + '">↑ Sırada bir üste al</button>' : '') +
-        '<button type="button" class="linkbtn ds-sil" data-dsk="tsil" data-i="' + i + '">Talimatı sil</button></div>' +
-        '<div class="tk-alt yan ds-dt-alt"><button type="button" class="btn tk-btn tk-ikincil" data-dsk="tgeri">‹ Talimatlar</button>' +
-        (i < L.length - 1 ? '<button type="button" class="btn primary tk-btn" data-dsk="tac" data-i="' + (i + 1) + '">Sonraki talimat ›</button>' : '<button type="button" class="btn primary tk-btn" data-dsk="tgeri">Bitti, talimatlara dön</button>') + '</div>';
+        '<h1 class="ds-dt-h">' + esc(DS.talimatYaz(d, t)) + '</h1><p class="ds-dt-k">' + esc(konu) + '</p>' +
+        '<section class="card ds-dt-form"><div class="body">' + govde + '</div></section>' + (onz || '') +
+        '<div class="ds-dt-ek">' +
+          ac('nasil', 'Nasıl yapılır?', (ne ? '<p class="ds-dt-ne2">' + esc(ne) + '</p>' : '') + '<div id="ds-adim">' + adimOl(t) + '</div>') +
+          (dk.length ? ac('dikkat', 'Dikkat edilecek hususlar', '<ul class="ds-dk">' + dk.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>') : '') +
+          gorevKart(t, i) +
+          ac('eks', 'Eksik bilgiler <span id="ds-eks-n" class="ds-say' + (ns ? '' : ' ok') + '">' + (ns ? ns + ' eksik' : 'yok') + '</span>', '<div id="ds-eks">' + eksIc(t) + '</div>') +
+          ac('gec', 'Ayrıntılı işlem geçmişi', gec.length ? '<ol class="ds-gec">' + gec.map(function (x) { return '<li><time>' + (x.z ? U.dt(x.z, ' ') : '—') + '</time><span>' + esc(x.m) + '</span></li>'; }).join('') + '</ol>' : '<p class="ds-bos">Bu talimatla ilgili kayıtlı işlem yok.</p>') +
+        '</div>' +
+        '<div class="tk-alt yan ds-dt-alt"><button type="button" class="btn tk-btn tk-ikincil" data-dsk="kaydet">Kaydet ve dön</button>' +
+          (onz ? '<button type="button" class="btn tk-btn tk-ikincil" data-dsk="oniz" id="ds-oniz-b">' + (acik.oniz ? 'Ön İzlemeyi Kapat' : 'Ön İzle') + '</button>' : '') +
+          '<button type="button" class="btn tk-btn ' + (tb.bitti ? 'tk-ikincil' : 'primary') + '" data-dsk="tamam" id="ds-tm-b"' + (tb.kapali ? ' disabled' : '') + '>' + esc(tb.ad) + '</button></div>';
+    }
+    /* Dikkat edilecek hususlar: mevzuat uyarıları ve kişiye özel notlar */
+    function dikkat(t, h, k) {
+      var L = [], x = h && (h.olay || h.id);
+      (ADIM[x] || []).forEach(function (s) { if (/CMK|hâkim|Rıza yoksa/.test(s)) L.push(s); });
+      if (h && h.etki && h.etki.ifade && k) {
+        if (k.rol === 'supheli') L.push('İfadeden önce şüpheli ve sanık hakları formunu okutup imzalatın.');
+        if (cocuk(d, k) === true) L.push('18 yaşından küçük: ifade avukat hazır bulunarak alınır.');
+      }
+      if (h && U.trim(h.aciklama)) L.push(h.aciklama);
+      return L;
+    }
+    /* “İşlemi Tamamla”: kullanıcının onayı. İşi verilerden anlaşılan talimatlar (ifade, gözaltı, rapor) elle tamamlanmaz. */
+    function elleYol(t) {
+      var h = havuzBul(t.h); if (!h) return ['t', t.id];
+      if (h.rol) return (h.etki && h.etki.ifade) || ['gozalti', 'sevk', 'doktor'].indexOf(h.id) >= 0 ? null : ['t', t.id];
+      if (h.olay) return ['gorgu', 'elkoyma', 'zarar'].indexOf(h.olay) >= 0 ? null : ['o', h.olay];
+      return ['t', t.id];
+    }
+    function elleVar(t) { var y = elleYol(t); return !!y && !!(y[0] === 'o' ? (d.olayIs.yapildi || {})[y[1]] : (d.yapildi || {})[y[1]]); }
+    function tmBilgi(t) {
+      var h = havuzBul(t.h), k = t.k ? kisiBul(d, t.k) : null, du = tDurum(t);
+      if (du === 'tamam') return elleVar(t) ? { ad: 'Tamamlandı · geri al', bitti: true } : { ad: 'Tamamlandı', bitti: true, kapali: true };
+      if (h && h.etki && h.etki.ifade && k) { var f0 = DS.ifadeBul(d, k); if (!(f0 && U.trim(f0.beyan.metin))) return { ad: f0 ? 'İfadeye Devam' : 'İfade Al' }; }
+      return { ad: 'İşlemi Tamamla' };
+    }
+    function tamamla(t) {
+      var A_ = App(), h = havuzBul(t.h), k = t.k ? kisiBul(d, t.k) : null, du = tDurum(t), y = elleYol(t), ki = k ? d.kisiler.indexOf(k) : -1;
+      if (du === 'tamam') {
+        if (!elleVar(t)) return;
+        if (y[0] === 'o') d.olayIs.yapildi[y[1]] = false; else d.yapildi[y[1]] = false;
+        DS.log(d, 'Tamamlandı işareti kaldırıldı: ' + DS.talimatYaz(d, t)); degisti(true); A_.toast('Tamamlandı işareti kaldırıldı.', ''); return;
+      }
+      if (h && h.rol && !k) { A_.toast('Bu talimatın şahsı yok. Talimatı silip yeniden ekleyin.', 'err'); return; }
+      if (h && h.etki && h.etki.ifade) {
+        var f0 = DS.ifadeBul(d, k);
+        if (!(f0 && U.trim(f0.beyan.metin))) { k.ifade = true; ifadeAc(k); return; }
+        if (h.id === 'serbest' && !k.serbestZaman) { A_.toast('Serbest bırakılma saatini yazın; yazınca işlem tamamlanır.', 'err'); odakla('[data-d="kisiler.' + ki + '.serbestZaman"]'); return; }
+      }
+      if (h && (h.id === 'gozalti' || h.id === 'sevk')) { A_.toast('Gözaltından çıkış saati yazılınca işlem kendiliğinden tamamlanır.', 'err'); odakla('[data-d="kisiler.' + ki + '.gz.cikis"]'); return; }
+      if (h && h.id === 'doktor') { A_.toast('Rapor numarası yazılınca işlem kendiliğinden tamamlanır.', 'err'); odakla('[data-d="kisiler.' + ki + '.raporNo"]'); return; }
+      var ev = DS.evrakVar(t) ? DS.evrakDurum(d, t) : null;
+      if (!y) {   /* görgü, el koyma, zarar: tespit yazılınca tamamlanır */
+        var e1 = ev && ev.eksik.filter(function (x) { return x.zorunlu; })[0];
+        A_.toast(e1 ? 'Önce şunu doldurun: ' + e1.ad + '.' : 'Bu işlem bilgiler girilince kendiliğinden tamamlanır.', 'err'); return;
+      }
+      function bitir() {
+        if (y[0] === 'o') { if (!d.olayIs.yapildi) d.olayIs.yapildi = {}; d.olayIs.yapildi[y[1]] = true; } else { if (!d.yapildi) d.yapildi = {}; d.yapildi[y[1]] = true; }
+        DS.log(d, 'İşlem tamamlandı: ' + DS.talimatYaz(d, t)); A_.toast('İşlem tamamlandı.', 'ok'); kaydet(d); talimatKapat();
+      }
+      if (ev && ev.zorunlu) {
+        A_.confirm('Tutanakta eksik var', '<p style="margin-top:0">Şu zorunlu bilgiler boş; tutanakta noktalı kalır:</p><ul>' + ev.eksik.filter(function (x) { return x.zorunlu; }).map(function (x) { return '<li>' + esc(x.ad) + '</li>'; }).join('') + '</ul><p>Eksikleriyle tamamlarsanız tutanak “eksik (onaylı)” olarak resmî dosyaya ve ek listesine girer.</p>', 'Eksikleriyle tamamla').then(function (ok) { if (ok) bitir(); });
+        return;
+      }
+      bitir();
     }
     /* Havuzdan talimat ekle; kişiye aitse kişi sorulur. Pencere açık kalır, sırayla birden fazla talimat eklenir. */
     function talimatEkle(h, k, kapat) {
@@ -1407,13 +1653,15 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
       var dt = $('#ds-dt-dur'), ot = odakT(); if (dt && ot) { var du = tDurum(ot); dt.className = 'tag ' + DUR_C[du]; dt.textContent = du; dtTazele(); }
       var is = $('#ds-isler'); if (is) is.innerHTML = isHtml();
       var ta = $('#ds-talimat'); if (ta && d.talimat == null && document.activeElement !== ta) ta.value = talimat(d);
-      var ev = $('#ds-evrak'); if (ev) ev.innerHTML = evrakOzet();
+      var il_ = $('#ds-ilk b'); if (il_) il_.textContent = ilerMetin();
       var tm = $('#ds-tim'); if (tm) tm.innerHTML = A.timDugmesi(d.pers, 'data-dsk');
       $$('.ds-kisi').forEach(function (s) { var k = d.kisiler[+s.dataset.ki]; if (k) s.querySelector('.ds-ad').textContent = U.formatName(k.ad) || 'Yeni ' + U.low(ROL[k.rol].ad); });
       $$('.ds-tl-m').forEach(function (m, i) { var t = liste_t(d)[i]; if (t) m.textContent = DS.talimatYaz(d, t); });
     }
     function $$(s) { return Array.prototype.slice.call(main.querySelectorAll(s)); }
-    function degisti(yeniden) { kaydet(d); var m = $('#ds-meta'); if (m) m.textContent = 'Otomatik kaydedildi · ' + U.t(U.now()); if (yeniden) { var y = window.scrollY; ciz(); bagla(); window.scrollTo(0, y); } else tazele(); }
+    function degisti(yeniden) { kaydet(d); if (yeniden) { var y = window.scrollY; ciz(); bagla(); window.scrollTo(0, y); } else tazele(); metaYaz(); }
+    function metaYaz() { var m = $('#ds-meta'); if (!m) return; m.textContent = 'Kaydediliyor…'; clearTimeout(metaZ); metaZ = setTimeout(function () { var m2 = $('#ds-meta'); if (m2) m2.textContent = 'Kaydedildi · ' + U.t(U.now()); }, 700); }
+    function esle0(yol, val) { var G = d.gorusmeler; if (!G || !G[0]) return; if (yol === 'savci.ad') G[0].savci = val; else if (yol === 'savci.gorusme') G[0].zaman = val; }
     function fmt(t) {
       var x = t.dataset.fmt; if (!x || !t.value) return;
       var v = x === 'name' ? U.formatName(t.value) : x === 'title' ? U.titleCase(t.value) : x === 'date' ? U.normDate(t.value) : x === 'tel' ? telFmt(t.value) : t.value;
@@ -1428,7 +1676,7 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
         if (t.id === 'ds-talimat') { d.talimat = t.value; $('#ds-tdur').className = 'tag edit'; $('#ds-tdur').textContent = 'Elle düzenlendi'; $('[data-dsk=toto]').hidden = false; kaydet(d); return; }
         if (!t.dataset.d || t.type === 'checkbox' || t.tagName === 'SELECT') return;
         var val = t.value; if (/\.tc$/.test(t.dataset.d)) { val = val.replace(/\D/g, '').slice(0, 11); if (t.value !== val) t.value = val; }
-        U.set(d, t.dataset.d, val); degisti();
+        U.set(d, t.dataset.d, val); esle0(t.dataset.d, val); degisti();
       });
       v.addEventListener('focusout', function (e) { if (e.target.dataset && e.target.dataset.fmt) fmt(e.target); });
       v.addEventListener('toggle', function (e) { var t = e.target; if (t.dataset && t.dataset.acik) acik[t.dataset.acik] = t.open; }, true);
@@ -1471,8 +1719,16 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
       v.addEventListener('click', function (e) {
         var b = e.target.closest('[data-nav],[data-dsk],[data-simdi]'); if (!b) return;
         if (b.dataset.nav) { App().go(b.dataset.nav); return; }
-        if (b.dataset.simdi) { var inp = b.parentNode.querySelector('input'); inp.value = U.now(); U.set(d, b.dataset.simdi, inp.value); degisti(); return; }
-        var a = b.dataset.dsk, i = +b.dataset.i, k = d.kisiler[i];
+        if (b.dataset.simdi) { var inp = b.parentNode.querySelector('input'); inp.value = U.now(); U.set(d, b.dataset.simdi, inp.value); esle0(b.dataset.simdi, inp.value); degisti(); return; }
+        var mn = b.closest('.ds-mn'); if (mn) mn.open = false;
+        islem(b.dataset.dsk, b);
+      });
+      v.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'ds-hk-ad') { e.preventDefault(); hizliEkle(); } });
+      /* Açık üç nokta menüsü dışarı dokununca kapanır */
+      v.addEventListener('click', function (e) { $$('.ds-mn[open]').forEach(function (m) { if (!m.contains(e.target)) m.open = false; }); }, true);
+      function islem(a, b) {
+        var i = +b.dataset.i, k = d.kisiler[i];
+        if (yeniIs(a, b, i)) return;
         if (a === 'ekle') { var nk = S.yeniKisi(b.dataset.rol); d.kisiler.push(nk); acik[nk.id] = false; degisti(true); var son = main.querySelector('.ds-kisi[data-ki="' + (d.kisiler.length - 1) + '"]'); if (son) { son.scrollIntoView({ block: 'start' }); var ai = son.querySelector('input[data-d$=".ad"]'); if (ai && !matchMedia('(pointer: coarse)').matches) ai.focus(); } }
         else if (a === 'sil') { A.confirm('Kişiyi kaldır', '<p><b>' + esc(ad(k)) + '</b> dosyadan çıkarılacak. Alınmış ifadesi İfade Tutanakları ekranında kalır.</p>', 'Kaldır', true).then(function (ok) { if (ok) { anlik(ad(k) + ' dosyadan kaldırıldı.'); DS.log(d, 'Şahıs kaldırıldı: ' + ad(k)); d.kisiler.splice(i, 1); degisti(true); } }); }
         else if (a === 'kps') kps(k);
@@ -1480,7 +1736,7 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
         else if (a === 'fav') { d.favori = !d.favori; degisti(true); }
         else if (a === 'geriAl') { if (!geri) return; var o_ = JSON.parse(geri.snap); Object.keys(d).forEach(function (x) { delete d[x]; }); Object.keys(o_).forEach(function (x) { d[x] = o_[x]; }); geri = null; odak = null; degisti(true); A.toast('Son işlem geri alındı.', 'ok'); }
         else if (a === 'tifade') { var ti = liste_t(d)[i], tk = ti && ti.k ? kisiBul(d, ti.k) : null; if (tk) { tk.ifade = true; ifadeAc(tk); } else if (ti) { odak = ti.id; ciz(); bagla(); window.scrollTo(0, 0); } }
-        else if (a === 'tevrak' || a === 'ustyazi') { acik['kl-ust'] = true; sekmeGit('evraklar', '.ds-kl[data-kl="ust"]'); }
+        else if (a === 'tevrak' || a === 'ustyazi') sekmeGit('evraklar', '.ds-ustb');
         else if (a === 'rapor') sekmeGit('raporlar');
         else if (a === 'sahisekle') sekmeGit('sahislar');
         else if (a === 'ektalimat') { DS.flush(); S.yaz('dosyalar', d); App().go('tahkikat-yeni', { id: d.id, ek: true }); }
@@ -1570,10 +1826,65 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
           var w = box.clientWidth - 16; pv.style.zoom = Math.max(0.35, Math.min(1, w / (21 / 2.54 * 96))).toFixed(3);
         }
         else if (a === 'dsil') {
-          if (!S.al('dosyalar', d.id) && !bekleyen) { App().go('dosyalar'); return; }
-          A.confirm('Dosyayı sil', '<p>Bu tahkikat dosyası silinecek. Bağlı ifadeler İfade Tutanakları ekranında kalır.</p>', 'Sil', true).then(function (ok) { if (ok) { clearTimeout(zmn); bekleyen = null; S.sil('dosyalar', d.id).then(function () { App().go('dosyalar'); }); } });
+          if (!S.al('dosyalar', d.id) && !bekleyen) { App().go('tahkikat'); return; }
+          A.confirm('Dosyayı sil', '<p>Bu tahkikat dosyası silinecek. Hemen ardından Tahkikatlarım ekranındaki “Geri al” ile geri getirebilirsiniz. Bağlı ifadeler İfade Tutanakları ekranında kalır.</p>', 'Sil', true).then(function (ok) {
+            if (!ok) return; clearTimeout(zmn); bekleyen = null; var kopya = JSON.parse(JSON.stringify(d));
+            S.sil('dosyalar', d.id).then(function () { if (T.Tahkikat) T.Tahkikat.silinen = kopya; App().go('tahkikat'); });
+          });
         }
-      });
+      }
+      islemFn = islem;
+    }
+    /* Yeni düzenin işlemleri */
+    function yeniIs(a, b, i) {
+      var A_ = App();
+      switch (a) {
+        case 'yeni': yeniIslem(); return true;
+        case 'tac': { var tt = liste_t(d)[i]; if (tt) talimatAc(tt); return true; }
+        case 'tgeri': talimatKapat(); return true;
+        case 'kaydet': kaydet(d); DS.flush(); A_.toast('Kaydedildi.', 'ok'); talimatKapat(); return true;
+        case 'oniz': {
+          acik.oniz = !acik.oniz; var bx = $('#ds-oniz'); if (bx) { bx.hidden = !acik.oniz; if (acik.oniz) { olcekle(); bx.scrollIntoView({ block: 'start' }); } }
+          var ob = $('#ds-oniz-b'); if (ob) ob.textContent = acik.oniz ? 'Ön İzlemeyi Kapat' : 'Ön İzle'; return true;
+        }
+        case 'tamam': { var ot = odakT(); if (ot) tamamla(ot); return true; }
+        case 'kontrol': konDon = false; kontrolAc(); return true;
+        case 'evhazirla': sekmeGit('evraklar'); return true;
+        case 'savduz': acik['bol-savci'] = true; sekme = 'bilgiler'; odak = null; ciz(); bagla(); odakla('[data-d="' + (U.trim(d.savci.ad) ? 'savci.gorusme' : 'savci.ad') + '"]'); return true;
+        case 'sahisekle': sekme = 'sahislar'; odak = null; duzK = null; ciz(); bagla(); odakla('#ds-hk-ad'); return true;
+        case 'hkekle': hizliEkle(); return true;
+        case 'rapor':
+          if (!raporlar().length) { A_.toast('Raporu beklenen şahıs yok. Önce “Doktor raporu alınsın” talimatını ekleyin.', ''); havuzAc(); return true; }
+          acik['bol-rapor'] = true; sekmeGit('sahislar', '#ds-rapor'); return true;
+        case 'belge': acik['bol-dis'] = true; sekme = 'evraklar'; odak = null; ciz(); bagla(); odakla('[data-d="ekler"]'); return true;
+        case 'hatirlat': case 'notekle': acik['bol-not'] = true; sekme = 'bilgiler'; odak = null; ciz(); bagla(); odakla(a === 'hatirlat' ? '[data-d="hatirlat"]' : '[data-d="not"]'); return true;
+        case 'bekle':
+          if (!Array.isArray(d.beklenen)) d.beklenen = [];
+          d.beklenen.push({ id: U.uid(), ad: '', kurum: '', hatirlat: '', geldi: false }); kaydet(d);
+          sekme = 'isler'; odak = null; ciz(); bagla(); odakla('[data-d="beklenen.' + (d.beklenen.length - 1) + '.ad"]'); return true;
+        case 'ekduz': ekDuzen(); return true;
+        case 'ekh': { var ea = b.dataset.ad; if (!d.ekHaric) d.ekHaric = {}; if (d.ekHaric[ea]) delete d.ekHaric[ea]; else d.ekHaric[ea] = true; degisti(true); return true; }
+        case 'ekzorla': {
+          var tz = kisiT(b.dataset.t), ez = DS.evrakDurum(d, tz); if (!ez) return true;
+          A_.confirm('Eksikleriyle ek listesine al', '<p style="margin-top:0">Bu tutanakta şu zorunlu bilgiler boş; tutanakta noktalı kalır:</p><ul>' + ez.eksik.filter(function (x) { return x.zorunlu; }).map(function (x) { return '<li>' + esc(x.ad) + '</li>'; }).join('') + '</ul><p>Yine de resmî dosyaya ve ek listesine alınsın mı?</p>', 'Ek listesine al').then(function (ok) {
+            if (!ok) return; if (!d.ekZorla) d.ekZorla = {}; d.ekZorla[tz.id] = true; DS.log(d, 'Eksik tutanak ek listesine alındı: ' + DS.talimatYaz(d, tz)); degisti(true);
+          });
+          return true;
+        }
+        case 'ekzkal': if (d.ekZorla) delete d.ekZorla[b.dataset.t]; degisti(true); return true;
+      }
+      return false;
+    }
+    /* Hızlı şahıs ekleme: sıfat + ad, Enter ile; ad bilinmiyorsa geçici kayıt açılır */
+    function hizliEkle() {
+      var s_ = $('#ds-hk-s'), a_ = $('#ds-hk-ad'); if (!s_ || !a_) return;
+      acik.hkS = s_.value;
+      var adi = U.formatName(a_.value || ''), yk = DS.yeniSahis(s_.value, adi);
+      d.kisiler.push(yk); DS.log(d, 'Şahıs eklendi: ' + (adi || 'adı bilinmeyen') + ' (' + DS.sifatAd(yk) + ')');
+      if (!adi) duzK = yk.id;
+      degisti(true);
+      if (!adi) odakla('.ds-kduz input[data-d$=".gecici"]'); else { var q = $('#ds-hk-ad'); if (q) q.focus(); }
+      App().toast((adi || 'Adı bilinmeyen şahıs') + ' eklendi.', 'ok');
     }
     function kps(k) {
       var A = App();
@@ -1595,7 +1906,7 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
     function ifadeAc(k) {
       if (!U.trim(k.ad)) { App().toast('Önce kişinin adını yazın.', 'err'); if (!odakT()) { duzK = k.id; sekmeGit('sahislar'); var ai = $('[data-d="kisiler.' + d.kisiler.indexOf(k) + '.ad"]'); if (ai) ai.focus(); } return; }
       DS.flush(); S.yaz('dosyalar', d);
-      DS.donus = { d: d.id, t: odak, s: sekme };
+      DS.donus = { d: d.id, t: odak, s: sekme, y: window.scrollY, kon: konDon, d0: donus0 }; konDon = false;
       var f = DS.ifadeBul(d, k);
       if (f) { T.Ifade.ac(f.id); return; }
       var B = DS.bagsizIfadeler(d, k), yeni = function () { T.Ifade.ac({ tur: ifTur(k), dosyaId: d.id, kisiId: k.id }); };
@@ -1616,6 +1927,8 @@ bolum('pers', 'Personel ve ekler', '<div class="grid g3">' +
       });
     }
     ciz(); bagla();
+    if (ilkY != null && !odak) window.scrollTo(0, ilkY);
+    if (ilkKon && !odak) kontrolAc();
     /* "Tahkikat → Savcı ile görüştün mü? → Evet" ile gelindiyse talimat havuzu hemen açılır */
     if (DS.havuzAcilsin) { DS.havuzAcilsin = false; havuzAc(); }
   };

@@ -213,3 +213,67 @@
     E().esit(z.type, 'application/zip'); E().dogru(z.size > 6 + 2 * 30, 'zip boyutu'); E().esit(typeof T.Dosya.wordPaket, 'function');
   });
 })();
+
+/* Aşama D – sadeleştirme (20.12.2026): ortak oran, evrak durumları, merkezi eksik, savcı doğrulama, adım durumu, ek sırası */
+(function () {
+  var L = window.ASAMA_TESTLERI;
+  function t(ad, fn) { L.push([ad, fn]); }
+  function E() { return window.TEST; }
+  function dosya(secim, savcisiz) { var S = T.Store, d = S.newDosya(); d.olay.suc = 'Hakaret, Tehdit'; d.olay.zaman = '2026-12-19T22:30'; d.olay.yer = 'Kurgusal Mahalle'; d.olay.anlatim = 'tartışma çıktığı'; if (!savcisiz) { d.savci.ad = 'Deniz AYDIN'; d.savci.gorusme = '2026-12-19T23:05'; } T.Dosya.hazirla(d, secim); S.data.dosyalar.push(d); return d; }
+  function kamT(d) { return d.talimatlar.filter(function (x) { return x.h === 'kamera'; })[0]; }
+  function ekli(d) { return T.Dosya.evrak(d).some(function (e) { return /Kamera ve Tanık/.test(e.doc.title); }); }
+  t('D1.3 Kamera tutanağına tek alan yazılınca taslak kalır, ek listesine girmez', function () {
+    var D = T.Dosya, d = dosya([{ h: 'kamera' }]), tt = kamT(d);
+    E().esit(D.evrakDurum(d, tt).durum, 'baslanmadi');
+    d.tutanak = {}; d.tutanak[tt.id] = { yerler: 'Kaya Market kamerası' };
+    E().esit(D.evrakDurum(d, tt).durum, 'taslak'); E().dogru(!ekli(d), 'taslak ek listesine girdi');
+    E().dogru(D.evrak(d, { hepsi: true }).length >= D.evrak(d).length);
+    d.tutanak[tt.id].kamera = 'Olay anına ait kayda rastlanmamıştır'; d.tutanak[tt.id].tanik = 'Olayı gören kişiye rastlanmamıştır';
+    E().esit(D.evrakDurum(d, tt).durum, 'hazir'); E().dogru(ekli(d), 'hazır tutanak ek listesine girmedi');
+    E().esit(D.talimatDurum(d, tt), 'yapılacak', 'evrakın hazır olması işin yapıldığı anlamına gelmez');
+    d.olayIs.yapildi.kamera = true; E().esit(D.evrakDurum(d, tt).durum, 'tamam'); E().esit(D.talimatDurum(d, tt), 'tamam');
+  });
+  t('D1.3 Taslak tutanak kullanıcı onayıyla “eksik” olarak ek listesine girer', function () {
+    var D = T.Dosya, d = dosya([{ h: 'kamera' }]), tt = kamT(d);
+    d.tutanak = {}; d.tutanak[tt.id] = { yerler: 'Kaya Market kamerası' };
+    d.ekZorla = {}; d.ekZorla[tt.id] = true;
+    E().esit(D.evrakDurum(d, tt).durum, 'eksik'); E().dogru(ekli(d));
+  });
+  t('D1.4 Merkezi eksik listesi: zorunlu sayısı evrak durumuyla aynı', function () {
+    var D = T.Dosya, d = dosya([{ h: 'kamera' }]), tt = kamT(d);
+    d.tutanak = {}; d.tutanak[tt.id] = { yerler: 'Kaya Market kamerası' };
+    var E_ = D.tutEksik(d, tt), zor = E_.filter(function (x) { return x.zorunlu; }).length;
+    E().esit(zor, 2); E().esit(D.evrakDurum(d, tt).zorunlu, zor);
+    E().dogru(E_.some(function (x) { return !x.zorunlu && /saati/.test(x.ad); }), 'tutanak saati isteğe bağlı olarak sayılmadı');
+  });
+  t('D1.1 Dosya kontrolü ayrı yüzde üretmez; oran talimat ilerlemesiyle aynı', function () {
+    var D = T.Dosya, d = dosya([{ h: 'kamera' }, { h: 'arastirma' }, { h: 'msbeyan', ad: 'Örnek BİR' }]);
+    var K = D.kontrol(d), il = D.ilerleme(d);
+    E().esit([K.oran, il.yuzde, il.tamam, il.toplam], [0, 0, 0, 3]);
+    d.olayIs.yapildi.kamera = true; E().esit(D.kontrol(d).oran, D.ilerleme(d).yuzde); E().esit(D.ilerleme(d).tamam, 1);
+  });
+  t('D1.2 Savcı bilgisi yoksa görüşme doğrulanmış sayılmaz, kontrol eksik gösterir', function () {
+    var D = T.Dosya, d = dosya([{ h: 'kamera' }], true);
+    E().esit(D.savciTamam(d), false);
+    var K = D.kontrol(d); E().dogru(K.L.some(function (x) { return x[0] === 'err' && /Savcı bilgisi eksik/.test(x[1]); }), 'savcı eksiği kontrolde yok');
+    d.savci.ad = 'Deniz AYDIN'; E().esit(D.savciTamam(d), false, 'görüşme saati yokken doğrulandı');
+    d.savci.gorusme = '2026-12-19T23:05'; E().esit(D.savciTamam(d), true);
+  });
+  t('D1.6 Yeni tahkikat adımları yalnız girilen bilgiye göre tamam görünür', function () {
+    var S = T.Store, d = S.newDosya(); d.olay.sucIdler = []; d.olay.zaman = ''; d.olay.yer = ''; d.olay.anlatim = '';
+    E().esit([1, 2, 3, 4].map(function (n) { return T.Tahkikat.adimDurum(d, n); }), ['', '', '', '']);
+    d.olay.yer = 'Kurgusal Mahalle'; E().esit(T.Tahkikat.adimDurum(d, 1), 'kismi');
+    d.gorusmeTaslak = { durum: 'evet', savci: '', zaman: '' }; E().esit(T.Tahkikat.adimDurum(d, 3), 'kismi');
+    d.gorusmeTaslak.savci = 'Deniz AYDIN'; d.gorusmeTaslak.zaman = '2026-12-19T23:05'; E().esit(T.Tahkikat.adimDurum(d, 3), 'tamam');
+  });
+  t('D4.2 Ek listesinin sırası kullanıcı sırasına göre; üst yazı evrakın başında', function () {
+    var D = T.Dosya, d = dosya([{ h: 'kamera' }, { h: 'arastirma' }]), A = d.talimatlar;
+    d.tutanak = {}; d.tutanak[A[0].id] = { yerler: 'a', kamera: 'b', tanik: 'c' }; d.tutanak[A[1].id] = { konu: 'a', sonuc: 'b' };
+    var E1 = D.evrak(d); E().esit(E1[0].doc.id, 'ustyazi');
+    var ad = E1.ekTum.map(function (l) { return l.split('|')[0]; }), i1 = ad.indexOf('Kamera ve Tanık Araştırma Tutanağı'), i2 = ad.indexOf('Araştırma Tutanağı');
+    E().dogru(i1 >= 0 && i2 >= 0, 'tutanaklar ek listesinde yok');
+    d.ekSira = ['Araştırma Tutanağı', 'Kamera ve Tanık Araştırma Tutanağı'];
+    var ad2 = D.evrak(d).ekTum.map(function (l) { return l.split('|')[0]; });
+    E().dogru(ad2.indexOf('Araştırma Tutanağı') < ad2.indexOf('Kamera ve Tanık Araştırma Tutanağı'), 'sıra uygulanmadı');
+  });
+})();

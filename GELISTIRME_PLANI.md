@@ -135,6 +135,38 @@ Düzeltildi ve yayınlandı (20.12.2026, commit dcc69f6): kişiye bağlı matbu 
 - [ ] S17 Yazdırma sırası: üst yazı ortada, hastane istem yazısı evrak setinin içinde, sonda boş sayfa
 - [ ] S18 Metin pürüzleri: arz metninde “tehdit, kasten yaralama olayıyla”; adı bilinmeyen tanık taraflarda yok; “… hakkında:” önekli manuel talimat; adı bilinmeyen şahıs için talimat metni; el koymada USB için “suçta kullanıldığı değerlendirilen”, “1-1 adet”; genel tutanak ek listesinde yalnız “Tutanak” adıyla
 
+## Aşama D – Tahkikat modülünün sadeleştirilmesi (kullanıcı isteği, 20.12.2026)
+Hedef: dosya açılınca ilk 5 saniyede eksik işler, sıradaki iş ve basılacak düğme görülsün. Yeni modül yok; mevcut işlevler korunur.
+### D1 – Merkezi hesaplamalar ve hatalar
+- [x] D1.1 Tek ilerleme: her ekranda “X/Y talimat tamamlandı” (`DS.ilerleme`); kontrol ekranında ayrı yüzde yok, “N eksik · M uyarı”
+- [x] D1.2 Savcı bilgisi eksikse dosya “savcı görüşmesi doğrulanmadı” uyarısıyla açılır; sihirbaz oluştururken uyarır; kontrol eksik sayar
+- [x] D1.3 Evrak durumu (`DS.evrakDurum`): başlanmadı / taslak / eksik (kullanıcı onayıyla ek listesinde) / hazır / tamamlandı; taslak evrak ek listesine kendiliğinden girmez
+- [x] D1.4 Merkezi eksik kontrolü (`DS.tutEksik`): zorunlu ve isteğe bağlı eksikler ayrı adla; talimat sayfası, önizleme, evrak listesi ve kontrol aynı listeyi kullanır
+- [x] D1.5 Tahkikatlarım: dosya durumları (Devam eden / Taslak / Tamamlanan dosya) ile işlem sayıları (yapılacak, cevap bekleniyor) ayrı gösterilir
+- [x] D1.6 Sihirbaz adım işaretleri girilen veriye göre (✓ yalnız bilgi girilmişse)
+- [x] D1.7 Talimattan geri dönüş: geldiği sekme ve kaydırma konumu
+### D2 – Dosya ekranı
+- [x] D2.1 Dört sekme: İşlemler, Şahıslar, Evraklar, Dosya Bilgileri; boş bölümler kapalı
+- [x] D2.2 İşlemler: Yapılacaklar (iş adıyla düğme), Cevap beklenenler, ＋ Yeni İşlem (alttan menü), kapalı Tamamlananlar
+- [x] D2.3 Alt çubuk: Dosyayı Kontrol Et, Evrak Hazırla; sil ve tamamla ⋯ menüsünde, silme geri alınabilir
+### D3 – Talimat sayfası
+- [x] D3.1 Ad, şahıs, durum, form; alt çubukta Kaydet / Ön İzle / İşlemi Tamamla; açıklamalar, görev, eksikler, geçmiş kapalı bölümlerde; önizleme istenince
+### D4 – Şahıslar, Evraklar, Kontrol
+- [x] D4.1 Şahıs kartı: Kimlik / İfade / Rapor satırları, İfade Al ve Bilgileri Düzenle, genişletince evrak ve rapor
+- [x] D4.2 Evraklar duruma göre: Hazırlanacaklar, Taslaklar, Hazır evraklar, Üst yazı ve ekler (ek listesi düzenleme ve sıra, toplu Word ve yazdırma); tek ana düğme + ⋯
+- [x] D4.3 Kontrol: önce eksik işlemler, sonra uyarılar, tamamlananlar kapalı; düğme ilgili alana götürür, işlemden sonra kontrole dönülür
+### D5 – Yeni tahkikat
+- [x] D5.1 Olay adımında yalnız sık alanlar; diğerleri “Ayrıntılı bilgiler”; ihbar saati kendiliğinden yazılmaz
+- [x] D5.2 Hızlı şahıs ekleme (sıfat + ad, Enter)
+- [x] D5.3 Talimat grupları: Sık kullanılanlar, Şahsa bağlı, Olaya bağlı, Diğer; emoji yerine sade başlık
+### D6 – Görünüm ve test
+- [x] D6.1 Emoji yerine sade SVG ikon, 44 px dokunma alanı, belirgin aktif sekme, Kaydediliyor/Kaydedildi
+- [x] D6.2 Otomatik testler ve 6 senaryonun tarayıcıda denenmesi (telefon ve masaüstü)
+
+Test sonucu (20.12.2026): otomatik testler 49/49 (7'si Aşama D için). Tarayıcıda telefon (375 px) ve geniş ekranda 6 senaryo denendi: 1 müşteki-1 şüpheli-3 talimat; 2 müşteki-2 şüpheli (4 ayrı ifade işi, bir şahıs kaldırılınca görev sayısı 4→3); savcıyla görüşülmemiş taslak; sonradan ek savcı görüşmesi; eksik tutanak (taslak, ek listesine girmedi); bütün işleri tamamlanmış dosya (kontrol “müdahale gereken eksik yok”, ZIP 3 Word dosyası, Tamamlanan kutusuna geçti). Silme ve Geri al, sayfa yenileme sonrası kayıtların korunması denendi.
+Test sırasında bulunup düzeltilenler: savcı görüşme saati ve ek görüşme saati kendiliğinden “şimdi” yazılıyordu; yeni dosya önceki dosyanın savcısını alıp görüşülmemiş taslağı görüşülmüş gibi gösteriyordu (artık yalnız öneri: `d.savciOneri`); olay saati girilmeyen taslak kartında oluşturma saati olay saati gibi görünüyordu; talimat sayfasında “İşlemi Tamamla” adımı eksik bilgi sayılıyordu; tutanak hazır ama onaylanmamışsa kontrolde düğme artık “Tamamla”.
+Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek için eklenmedi); emoji kaldırması Tahkikat modülüyle sınırlı.
+
 ## Sonraki aşamalar (henüz başlanmadı)
 ### Aşama 5 – Dosya kontrolü ve toplu hazırlama
 - [ ] “Dosyayı Kontrol Et”: hatalar / uyarılar / tamamlananlar ayrı; tıklayınca ilgili alana gider (mevcut `DS.uyarilar` genişletilir)
@@ -167,7 +199,8 @@ Düzeltildi ve yayınlandı (20.12.2026, commit dcc69f6): kişiye bağlı matbu 
 - Aşama 0–4 tamamlandı ve test edildi (otomatik testler 25/25; tarayıcıda telefon ve geniş ekran; bütün menü ekranları hatasız açılıyor; taahhüt evrakı ve Word çıktısı üretiliyor).
 - Kullanıcı onayıyla GitHub'a yüklendi ve canlı sitede (commit 7a91913, önbellek sürümü `tahkikat-v16`). Sonraki yayında sürüm `tahkikat-v17` olmalı.
 - Aşama T (Tahkikat modülü) tamamlandı ve canlı sitede (19.12.2026, commit f12af2a, `tahkikat-v17`).
-- Sıradaki iş: Aşama 5’in kalanı (tarih-saat tutarlılığı, evrak sırası) — dosya kontrolü ve çoklu sıfat/suç/görüşme Aşama T ile geldi.
+- Aşama D (sadeleştirme) tamamlandı ve test edildi (20.12.2026, yayınlanmadı; `sw.js` önbellek sürümü `tahkikat-v19`’a çekildi, yayın kullanıcı onayı bekliyor).
+- Sıradaki iş: Aşama D’nin yayını; sonra simülasyon bulguları S7–S18 ve Aşama 5’in kalanı (tarih-saat tutarlılığı, evrak sırası) — dosya kontrolü ve çoklu sıfat/suç/görüşme Aşama T ile geldi.
 
 ### Bu oturumda değişen dosyalar
 - Yeni: `uygulama/js/ana.js` (Ana Sayfa, Görevler, Devir Teslim), `uygulama/js/olay.js` (Yeni Olay, arz metni), `testler/` (testler.html, testler.js, testler-asamalar.js, calistir.ps1)
@@ -182,5 +215,6 @@ Düzeltildi ve yayınlandı (20.12.2026, commit dcc69f6): kişiye bağlı matbu 
 - Suç tasnifinden sonra talimatlar artık **kendiliğinden işaretli gelmez**; sık verilenler üstte ve “sık” etiketli gelir (kullanıcının kapsamlı geliştirme isteği gereği).
 
 ## Değişiklik günlüğü
+- 20.12.2026: Aşama D tamamlandı (4 sekme, Yapılacaklar, ＋ Yeni işlem, evrak durumları, merkezi eksik kontrolü, tek ilerleme, savcı doğrulama, veriye göre adım işaretleri); testler 49/49.
 - 19.12.2026: Aşama T tamamlandı (Tahkikatlarım, 4 adımlı yeni tahkikat, sekmeli dosya ekranı, kontrol, ek görüşme, bağsız ifadeyi bağlama); testler 36/36.
 - 18.12.2026: Plan oluşturuldu. Aşama 0 (testler), 1 (Ana Sayfa), 2 (görevler), 3 (Yeni Olay ve arz metni), 4 (devir teslim) tamamlandı.
