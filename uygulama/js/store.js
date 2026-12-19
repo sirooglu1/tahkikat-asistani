@@ -218,9 +218,11 @@
         });
       }
       localStorage.setItem(KEY, JSON.stringify(snapshot));
-    }).catch(function (e) {
-      if (root.T.App && T.App.toast) T.App.toast('Kaydedilemedi: ' + (e && e.message ? e.message : e), 'err');
+    }).then(function () { S.yerDolu = false; }).catch(function (e) {
       console.error(e);
+      var dolu = e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014 || /quota/i.test(e.message || ''));
+      if (dolu) { S.yerDolu = true; if (root.T.App && T.App.yerDoluUyari) { T.App.yerDoluUyari(); return; } }
+      if (root.T.App && T.App.toast) T.App.toast(dolu ? 'Kaydedilemedi: bu cihazda uygulamaya ayrılan yer doldu. Hemen yedek alın.' : 'Kaydedilemedi: ' + (e && e.message ? e.message : e), 'err');
     });
     return saving;
   };

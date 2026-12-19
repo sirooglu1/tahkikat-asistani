@@ -110,7 +110,7 @@
     gb.hidden = !gz.length; gb.textContent = gz.length; gb.classList.toggle('warn', !gzAcil);
     $('#menu-dot').hidden = !(n || gzAcil);
     var gt_ = $('#badge-g-takip'); if (gt_) { gt_.hidden = !(n || gzAcil); gt_.textContent = n + gzAcil; }
-    $('#nav-foot').innerHTML = S.data.cases.length + ' kayıt · ' + (S.key ? 'şifreli depolama' : 'şifresiz depolama');
+    $('#nav-foot').innerHTML = S.data.dosyalar.length + ' tahkikat · ' + S.data.cases.length + ' yakalama · ' + (S.key ? 'şifreli' : 'şifresiz');
     $('#btn-lock').hidden = !S.key;
   }
 
@@ -1871,6 +1871,22 @@
     modalSticky = true;
   }
   App.bozukIndir = bozukIndir;
+
+  /* Tarayıcının bu uygulamaya ayırdığı yer dolunca son değişiklik kaydedilmez: açıkça söyle */
+  var yerDoluSon = 0;
+  App.yerDoluUyari = function () {
+    if (Date.now() - yerDoluSon < 60000 && !$('#modal').hidden) return;
+    yerDoluSon = Date.now();
+    modal('<h3>Kayıt yeri doldu</h3>' +
+      '<p class="issue err"><b>Son değişiklikleriniz kaydedilmedi.</b> Tarayıcının bu uygulamaya ayırdığı yer doldu.</p>' +
+      '<p>Önce <b>Yedek al</b>’a basın; yedek dosyası İndirilenler klasörüne iner ve ekrandaki her şeyi içerir. Sonra işi bitmiş eski kayıtları silin ya da <b>Ayarlar → Yedek ve gizlilik</b>’te eski kayıtları kendiliğinden silme süresini açın. Büyük logo dosyaları da yer kaplar.</p>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn" id="yd-kapat">Kapat</button><button class="btn primary" id="yd-yedek">Yedek al</button></div>', function (m) {
+        m.querySelector('#yd-kapat').addEventListener('click', function () { closeModal(); });
+        m.querySelector('#yd-yedek').addEventListener('click', function () {
+          S.exportBackup().then(function (obj) { download(JSON.stringify(obj), 'tahkikat-yedek-' + U.toDateStr(new Date()) + '.json', 'application/json'); App.toast('Yedek indirildi.', 'ok'); closeModal(); });
+        });
+      }, true);
+  };
   function start() {
     $('#lock').hidden = true;
     var n = S.purgeOld();

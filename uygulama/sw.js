@@ -2,7 +2,7 @@
    Ağ varken her dosya önce GitHub'dan alınır ve önbelleğe yazılır (güncellemeler hemen gelir);
    ağ yoksa ya da 2,5 saniyede cevap gelmezse önbellekteki kopya açılır.
    Kayıtlarınız bu dosyadan geçmez: onlar yalnız tarayıcının yerel deposundadır. */
-var ONBELLEK = 'tahkikat-v23';
+var ONBELLEK = 'tahkikat-v24';
 var DOSYALAR = [
   './', './index.html', './manifest.webmanifest', './css/uygulama.css',
   './js/util.js', './js/logolar.js', './js/store.js', './js/belgeler.js', './js/bilgi-notu.js',

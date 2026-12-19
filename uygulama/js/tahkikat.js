@@ -429,6 +429,7 @@
     });
     v.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.w !== 'ysv') bekleyenSavci();
       if (b.dataset.adim) { adimGit(+b.dataset.adim); return; }
       if (b.dataset.simdi) { U.set(d, b.dataset.simdi, U.now()); var x = v.querySelector('[data-w-d="' + b.dataset.simdi + '"]'); if (x) x.value = U.get(d, b.dataset.simdi); kaydet(); arzTazele(); return; }
       if (b.dataset.sucek) { sucIdler(d).push(b.dataset.sucek); sucYaz(d); W.sq = ''; kaydet(); sucCiz(); return; }
@@ -478,10 +479,21 @@
       ciz_adim();
     }
     function ciz_adim() { var L = v.querySelectorAll('.tks-adim button'); L.forEach(function (b) { var n = +b.dataset.adim, du = TK.adimDurum(d, n); b.classList.toggle('gecti', du === 'tamam'); b.classList.toggle('kismi', du === 'kismi'); var sp = b.querySelector('span'); if (sp && !W.ek) sp.textContent = du === 'tamam' ? '✓' : n; }); }
+    function savciYaz(ad) {
+      if ($('#tks-ysv-k').checked && !st().savcilar.some(function (x) { return U.formatName(x.ad) === ad; })) { st().savcilar.push({ id: U.uid(), ad: ad, yer: st().varsayilan.savcilikYeri || '' }); App().saveSettings(); }
+      gt(d).savci = ad; kaydet();
+    }
     function yeniSavci() {
       var ad = U.formatName($('#tks-ysv-ad').value); if (!ad) { App().toast('Savcının adını yazın.', 'err'); return; }
-      if ($('#tks-ysv-k').checked && !st().savcilar.some(function (x) { return U.formatName(x.ad) === ad; })) { st().savcilar.push({ id: U.uid(), ad: ad, yer: st().varsayilan.savcilikYeri || '' }); App().saveSettings(); }
-      gt(d).savci = ad; kaydet(); ciz();
+      savciYaz(ad); ciz();
+    }
+    /* "Ekle"ye basılmadan başka bir düğmeye geçilirse yazılan ad kaybolmasın */
+    function bekleyenSavci() {
+      var kutu = $('#tks-ysv'), i = $('#tks-ysv-ad');
+      if (!kutu || kutu.hidden || !i) return;
+      var ad = U.formatName(i.value); if (!ad) return;
+      savciYaz(ad); i.value = '';
+      App().toast('Savcı “' + ad + '” olarak kaydedildi.', 'ok');
     }
     function manuel() {
       var D = DS(), metin = $('#tko-metin').value, rol = $('#tko-rol').value, kay = $('#tko-kaydet').checked;

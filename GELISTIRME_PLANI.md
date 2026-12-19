@@ -207,6 +207,33 @@ Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek i
 - [x] Y6 Test: 3 yeni otomatik test → 58/58; tarayıcıda telefon görünümünde tanık yok ve müşteki başka adreste denendi (seçenek metinleri kısaltıldı, alt düğme düzeltildi)
 - Not: Tutanak metinleri örnek alınmadan yazıldı; kullanıcı birliğinin matbularıyla karşılaştırmalı.
 
+## Aşama A – Baştan sona sistem analizi (19.12.2026)
+Uygulama boş bir profilde, kurgusal verilerle kullanıcı gibi baştan sona kullanıldı (yerel test adresi; gerçek kayıtlara dokunulmadı).
+
+Denenip sorunsuz bulunanlar:
+- [x] İlk kurulum: Kaş Merkez düğmesi, komutan, personel ekleme, 1./2. imza; “Kaydet ve başla” Ana Sayfa’ya götürüyor
+- [x] Suçüstü evrakı: KPS metninden kimlik doldurma, “Şimdi” düğmeleri, 9 belgelik set, eksik uyarıları, Word çıktısı (≈170 KB .docx)
+- [x] Yeni tahkikat: iki suç (biri ekrandan yeni eklenen), hızlı şahıs ekleme, adı bilinmeyen tanık, savcıya arz metni, ekrandan yeni savcı, talimat seçimi ve kişi eşleşmesi, “4 talimat · 4 görev” sayacı
+- [x] Dosya: Yapılacaklar, İfade Al → kişi adı dolu ifade formu → dosyaya dönüş, talimatın tamam olması, Dosyayı Kontrol Et (4 eksik, 2 uyarı), Word indirme
+- [x] Ana Sayfa, Görevler, Tahkikatlarım ve Devir Teslim aynı sayıları gösteriyor (3 açık iş, 1 dosya)
+- [x] Boş bırakılan yeni tahkikat kayıt bırakmıyor
+- [x] 21 ekranın hepsi hatasız açılıyor; telefonda (375 px) ve masaüstünde taşma yok
+- [x] Güvenlik: zararlı metin (`<img onerror>`) hiçbir ekranda çalışmadı; CSP dışarıya bağlantıyı kapatıyor; PIN ile kayıt şifreli (ham depoda ad görünmüyor), yanlış PIN reddediliyor; yedek al → sil → yedekten yükle kayıpsız
+- [x] Otomatik testler 58/58
+
+Düzeltilenler:
+- [x] A1 Yeni savcının adı yazılıp “Ekle”ye basılmadan “İleri” / “Dosyayı Oluştur”a basılınca ad uyarısız kayboluyordu → artık kendiliğinden kaydediliyor ve bildiriliyor
+- [x] A2 Tarayıcının ayırdığı kayıt yeri dolunca yalnız birkaç saniyelik İngilizce hata çıkıyordu (değişiklik kaydedilmediği hâlde) → kalıcı Türkçe “Kayıt yeri doldu” penceresi ve “Yedek al” düğmesi
+- [x] A3 Menünün altındaki sayaç yalnız yakalama kayıtlarını sayıyordu (“1 kayıt”) → “1 tahkikat · 1 yakalama · şifresiz”
+- [x] Tarayıcıda denendi (yer dolu taklidi, Ekle’siz savcı); testler 58/58
+
+Açık kalan bulgular (öncelik sırasıyla):
+- [ ] A4 Suçüstü / mevcutlu yakalama kaydı ile tahkikat dosyası birbirine bağlı değil: aynı şüpheli, olay, yer ve savcı iki kez yazılıyor; yakalama evrakında KPS’den doldurulan kimlik dosyaya geçmiyor. “Bir defa gir” ilkesine en büyük aykırılık.
+- [ ] A5 Gözaltı çıkış saati giriş saatiyle aynı girilince (iki “Şimdi”) uyarı yok; 0 dakikalık gözaltı takipten düşüyor.
+- [ ] Simülasyon bulguları S7–S18 (yukarıda) hâlâ açık.
+- [ ] Tutanak metinleri ve kanun maddeleri birliğin matbularıyla karşılaştırılmadı.
+- Not: Kayıt boyutu küçük (dosya başına ≈3 KB, ayarlar ≈5 KB); tarayıcı sınırına (≈5 MB) yüzlerce dosyadan sonra ulaşılır. Eski kayıtları kendiliğinden silme varsayılan olarak kapalı.
+
 ## Sonraki aşamalar (henüz başlanmadı)
 ### Aşama 5 – Dosya kontrolü ve toplu hazırlama
 - [ ] “Dosyayı Kontrol Et”: hatalar / uyarılar / tamamlananlar ayrı; tıklayınca ilgili alana gider (mevcut `DS.uyarilar` genişletilir)
@@ -244,6 +271,7 @@ Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek i
 - Sıradaki iş: simülasyon bulguları S7–S18 ve Aşama 5’in kalanı (tarih-saat tutarlılığı, evrak sırası) — dosya kontrolü ve çoklu sıfat/suç/görüşme Aşama T ile geldi.
 
 ### Bu oturumda değişen dosyalar
+- 19.12.2026: Aşama A (baştan sona analiz) tamamlandı; A1–A3 düzeltildi (`js/tahkikat.js`, `js/store.js`, `js/uygulama.js`, `sw.js` → `tahkikat-v24`); yayınlanmadı; testler 58/58.
 - Yeni: `uygulama/js/ana.js` (Ana Sayfa, Görevler, Devir Teslim), `uygulama/js/olay.js` (Yeni Olay, arz metni), `testler/` (testler.html, testler.js, testler-asamalar.js, calistir.ps1)
 - Değişen: `dosya.js` (DS.talimatDurum, DS.gorevDurum, DS.ilerleme, DS.gorevler; görev takibi kartı; taslak dosya bandı), `uygulama.js` (yeni ekranlar, Yeni Olay → savcı akışı, kılavuz), `store.js` (açılış ekranı varsayılanı `ana` ve geçiş), `asistan.js`, `suclar.js` (metin), `index.html` (menü), `sw.js`, `uygulama.css`, `README.md`
 
