@@ -214,8 +214,8 @@ Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek i
 - Kullanıcı onayıyla GitHub'a yüklendi ve canlı sitede (commit 7a91913, önbellek sürümü `tahkikat-v16`). Sonraki yayında sürüm `tahkikat-v17` olmalı.
 - Aşama T (Tahkikat modülü) tamamlandı ve canlı sitede (19.12.2026, commit f12af2a, `tahkikat-v17`).
 - Aşama D (sadeleştirme) tamamlandı ve test edildi ve canlı sitede (20.12.2026, commit 77af248, `tahkikat-v19`). Sonraki yayında sürüm `tahkikat-v20` olmalı.
-- Aşama U (genel arayüz sadeleştirmesi) tamamlandı ve test edildi (20.12.2026, yayınlanmadı; `sw.js` önbellek sürümü `tahkikat-v20`).
-- Sıradaki iş: Aşama U’nun yayını; sonra simülasyon bulguları S7–S18 ve Aşama 5’in kalanı (tarih-saat tutarlılığı, evrak sırası) — dosya kontrolü ve çoklu sıfat/suç/görüşme Aşama T ile geldi.
+- Aşama U (genel arayüz sadeleştirmesi) tamamlandı ve test edildi ve canlı sitede (20.12.2026, commit 8ae7736, `tahkikat-v20`). Sonraki yayında sürüm `tahkikat-v21` olmalı.
+- Sıradaki iş: simülasyon bulguları S7–S18 ve Aşama 5’in kalanı (tarih-saat tutarlılığı, evrak sırası) — dosya kontrolü ve çoklu sıfat/suç/görüşme Aşama T ile geldi.
 
 ### Bu oturumda değişen dosyalar
 - Yeni: `uygulama/js/ana.js` (Ana Sayfa, Görevler, Devir Teslim), `uygulama/js/olay.js` (Yeni Olay, arz metni), `testler/` (testler.html, testler.js, testler-asamalar.js, calistir.ps1)
