@@ -230,6 +230,7 @@
       else if (a === 'yakalama') yakalamaSor();
       else if (a === 'ifade') T.Ifade.yeniSor();
       else if (a === 'olay') A.go('bilgi-sihirbaz');
+      else if (a === 'tahkikat') A.go('tahkikat-yeni', {});   /* olay oldu → 4 adımlı yeni tahkikat */
       else A.go(a);
     });
   };

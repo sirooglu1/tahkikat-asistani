@@ -2,11 +2,11 @@
    Ağ varken her dosya önce GitHub'dan alınır ve önbelleğe yazılır (güncellemeler hemen gelir);
    ağ yoksa ya da 2,5 saniyede cevap gelmezse önbellekteki kopya açılır.
    Kayıtlarınız bu dosyadan geçmez: onlar yalnız tarayıcının yerel deposundadır. */
-var ONBELLEK = 'tahkikat-v16';
+var ONBELLEK = 'tahkikat-v17';
 var DOSYALAR = [
   './', './index.html', './manifest.webmanifest', './css/uygulama.css',
   './js/util.js', './js/logolar.js', './js/store.js', './js/belgeler.js', './js/bilgi-notu.js',
-  './js/kontrol-veri.js', './js/ifade.js', './js/asistan.js', './js/dosya.js', './js/suclar.js', './js/ana.js', './js/olay.js',
+  './js/kontrol-veri.js', './js/ifade.js', './js/asistan.js', './js/dosya.js', './js/suclar.js', './js/ana.js', './js/olay.js', './js/tahkikat.js',
   './js/cikti-html.js', './js/cikti-docx.js', './js/ayristir.js', './js/uygulama.js',
   './ikon/ikon-180.png', './ikon/ikon-192.png', './ikon/ikon-512.png'
 ];

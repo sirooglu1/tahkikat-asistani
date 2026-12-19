@@ -53,7 +53,7 @@
       '<div class="f"><label>Suç tasnifinin adı</label><input data-sf="ad" data-s="' + s.id + '" value="' + esc(s.ad) + '" placeholder="Ör. Kasten yaralama"></div>' +
       '<div class="f"><label>Kanun maddesi</label><input data-sf="kanun" data-s="' + s.id + '" value="' + esc(s.kanun) + '" placeholder="Ör. TCK 86"></div>' +
       '<div class="f full"><label>Açıklama (isteğe bağlı)</label><textarea data-sf="aciklama" data-s="' + s.id + '" rows="2" placeholder="Tahkikatta talimat listesinin üstünde hatırlatma olarak görünür">' + esc(s.aciklama) + '</textarea></div></div>' +
-      '<h4 class="sb-ara">Savcı talimatları</h4><p class="hint" style="margin-top:0">Kutusu işaretli olanlar tahkikatta seçili gelir; savcı vermezse orada işaret kaldırılır. Sırayı ↑ ile değiştirin.</p>' +
+      '<h4 class="sb-ara">Savcı talimatları</h4><p class="hint" style="margin-top:0">Kutusu işaretli olanlar tahkikatta “sık” etiketiyle en üstte gelir; hiçbiri kendiliğinden seçilmez. Sırayı ↑ ile değiştirin.</p>' +
       '<div class="sy-liste">' + (s.talimatlar.length ? s.talimatlar.map(function (e, j) { return talimatSatiri(s, e, j); }).join('') : '<p class="hint">Bu suç tasnifinde henüz talimat yok.</p>') + '</div>' +
       ekleFormu(s) +
       '<div class="if-sil"><button type="button" class="linkbtn" data-sy="ssil" data-s="' + s.id + '">Bu suç tasnifini sil</button></div></div></details>';

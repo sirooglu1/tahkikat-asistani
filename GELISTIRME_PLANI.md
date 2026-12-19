@@ -85,6 +85,31 @@ Uygulama tek sayfalık, kütüphanesiz, çevrimdışı bir web uygulaması (`uyg
 - [x] Kopyala ve yazdır
 - [x] Testler
 
+## Aşama T – Tahkikat modülünün yeniden tasarımı (kullanıcı isteği, 18.12.2026)
+Analiz: Dosya ekranı tek uzun sayfa (talimatlar, olay, savcı, kişiler, işler, personel, çıktı alt alta). Talimat sayfası, kişi kartı, KPS, ifade bağlantısı, matbu tutanaklar ve evrak üretimi (`DS.evrak`) sağlam; bunlar yeniden kullanılır, evrak biçimleri değişmez. Müşteki-şüpheli gibi çift sıfat mevcut `ifadeTur` (supmus/mussup) ile zaten karşılanıyor.
+- [x] T1 Tahkikatlarım ekranı: Yeni Tahkikat Başlat, arama (dosya no, şahıs, suç, yer, tarih, savcı), Devam eden / Savcıya arz bekleyen / Tamamlanan sayaçları, kart ve liste görünümü, favori, son çalışılan dosyaya devam
+- [x] T2 Yeni tahkikat sihirbazı: ① Olay ② Şahıslar ③ Savcı görüşmesi ④ Talimatlar; her adımda otomatik kayıt, istenen adımda çıkıp devam; eksik bilgi taslağı engellemez
+- [x] T3 Olay adımı: tahkikat no, olay/ihbar zamanı, yer, birden fazla suç tasnifi (aramalı, ekrandan çıkmadan yeni suç ekleme), özet, personel, özel notlar
+- [x] T4 Şahıs adımı: 6 sıfat düğmesi (Şüpheli, Müşteki, Mağdur, Tanık, Bilgi sahibi, Diğer), yalnız ad ile ekleme, adı bilinmeyen geçici kayıt, müşteki-şüpheli çift sıfat
+- [x] T5 Savcı adımı: “Henüz görüşmedim” (taslak + arz metni) / “Görüştüm” (Sabit Bilgiler’den savcı seçimi veya yeni savcı, tarih-saat, görüşen personel, notlar)
+- [x] T6 Akıllı talimat seçimi: seçili suçların talimatları birleşik ve mükerrersiz, kategoriler (sık, şahıs, araştırma, evrak, diğer), arama, işaretsiz başlangıç, şahsa bağlı talimatta şahıs alt seçimi (her şahıs ayrı görev), dosyaya özel metin, manuel ve havuzdan ekleme, sabit alt çubuk (N talimat · M görev, Ön izle, Dosyayı oluştur)
+- [x] T7 Dosya çalışma ekranı: başlık + ilerleme, sekmeler (Genel, Şahıslar, Talimatlar, Evraklar, Raporlar, Geçmiş), hızlı işlemler, bekleyen/tamamlanan işlemler, talimat türüne göre işlem düğmesi
+- [x] T8 Şahıs kartları: kimlik / ifade / rapor durum satırları, İfade Al – Evrak – Düzenle
+- [x] T9 Ek savcı görüşmesi: görüşmeler listesi, talimatın hangi görüşmede verildiği; silinen talimat geçmişte korunur ve geri alınabilir
+- [x] T10 Evrak klasörleri (01–09), evrak başına önizle / yazdır / Word, ek listesine dahil et-çıkar, dışarıdan belge ekleme
+- [x] T11 Dosya kontrolü (✅ ⚠️ ❌, oran, “Tamamla” ile ilgili işleme gitme) ve Tahkikatı Tamamla
+- [x] T12 Geriye uyumlu geçiş (eski dosyalar: görüşme 1’e bağlanır), testler, kurgusal olayla uçtan uca deneme, kılavuz
+**Durum (19.12.2026):** T1–T12 tamamlandı ve denendi. YAYINLANMADI (yayın için kullanıcı onayı bekleniyor; önbellek sürümü `tahkikat-v17`).
+- Yeni dosya `uygulama/js/tahkikat.js` (Tahkikatlarım + 4 adımlı sihirbaz + ek görüşme). `dosya.js`: sekmeli çalışma ekranı, DS.kontrol, DS.evrakKlasor, DS.gorusmeler, talimat sil/geri al, DS.SIFAT, DS.rolUyar, DS.bagsizIfadeler/ifadeBagla. `uygulama.css`: Aşama T stilleri (telefon öncelikli).
+- Eski akış kaldırıldı: uygulama.js’teki tahkikatSoru/tahkikatSuc/tahkikatTalimat, olay.js’teki O.form. Asistan “Olay oldu, savcıyı aradım” → yeni tahkikat. Kılavuz güncellendi.
+- Uçtan uca deneme (19.12.2026, kurgusal olay: Ayşe KAYA, Mehmet DEMİR, adı bilinmeyen tanık; telefon 375 px ve 1280 px): yeni suç tasnifi ekleme, çoklu suç, şahıs ekleme ve geçici kayıt, taslak kaydedip devam etme, arz metni, savcı seçimi, talimat seçimi (şahıs alt listesi, manuel, havuz), ön izleme, dosya oluşturma, Başlat → ifade → geri dönüş, tutanak ve rapor sayfaları, not ekleme, talimat silme / geri alma, ek savcı görüşmesi, evrak klasörleri, kontrol ve “Tamamla”, tahkikatı tamamlama, arama, kart/liste, son çalışılan dosya. Taşma ve konsol hatası yok.
+- Denemede bulunup düzeltilenler: talimat satırının kenarına dokununca işaretlenmemesi; adı bilinmeyen şahsın talimatta “(adı yazılmadı)” görünmesi (artık geçici tanım yazılır); dosya başlığının alt satırla çakışması; “son çalışılan dosya”nın hiç kaydedilmemesi; adı yazılmamış şahısta İfade Al’ın bir şey yapmaması (artık şahıs kartı açılır); geçmişte ifade satırında yalnız ilk adın yazılması; tamamlanan talimatta “İfade Al” yerine “İfadeyi Aç”.
+- Otomatik testler 36/36 (Aşama T için 11 yeni test).
+
+Bilinen sınırlamalar (sonraki iş): evrakların ek listesinde sıra değiştirme; ek savcı görüşmesi için ayrı görüşme tutanağı (şimdilik bütün talimatlar tek tutanakta, görüşme başlıklarıyla değil).
+
+- [x] Düzeltme (19.12.2026): Talimattan “İfade Al” denince İfade Tutanakları’nda ayrıca alınmış, dosyaya bağlanmamış ifade (T.C. ya da ad soyad tutan) bulunur; “bu ifadeyi bağla ve aç” ya da “yeni ifade al” sorulur. Bağlanınca kişinin boş kimlik alanları ifadeden yazılır. Müşteki/Şüpheli (çift sıfatlı) kişi müşteki talimatlarında da listelenir (`DS.rolUyar`, `DS.bagsizIfadeler`, `DS.ifadeBagla`). Tarayıcıda denendi.
+
 ## Sonraki aşamalar (henüz başlanmadı)
 ### Aşama 5 – Dosya kontrolü ve toplu hazırlama
 - [ ] “Dosyayı Kontrol Et”: hatalar / uyarılar / tamamlananlar ayrı; tıklayınca ilgili alana gider (mevcut `DS.uyarilar` genişletilir)
@@ -115,8 +140,9 @@ Uygulama tek sayfalık, kütüphanesiz, çevrimdışı bir web uygulaması (`uyg
 
 ## Kaldığımız yer
 - Aşama 0–4 tamamlandı ve test edildi (otomatik testler 25/25; tarayıcıda telefon ve geniş ekran; bütün menü ekranları hatasız açılıyor; taahhüt evrakı ve Word çıktısı üretiliyor).
-- Değişiklikler yalnız yerel klasörde; GitHub'a ve canlı siteye **yüklenmedi** (yayından önce kullanıcı onayı gerekir). Önbellek sürümü `tahkikat-v16`.
-- Sıradaki iş: Aşama 5 (Dosyayı Kontrol Et ve toplu hazırlama).
+- Kullanıcı onayıyla GitHub'a yüklendi ve canlı sitede (commit 7a91913, önbellek sürümü `tahkikat-v16`). Sonraki yayında sürüm `tahkikat-v17` olmalı.
+- Aşama T (Tahkikat modülü) tamamlandı ve denendi, yayın onayı bekliyor (19.12.2026).
+- Sıradaki iş: yayın; sonra Aşama 5’in kalanı (tarih-saat tutarlılığı, evrak sırası) — dosya kontrolü ve çoklu sıfat/suç/görüşme Aşama T ile geldi.
 
 ### Bu oturumda değişen dosyalar
 - Yeni: `uygulama/js/ana.js` (Ana Sayfa, Görevler, Devir Teslim), `uygulama/js/olay.js` (Yeni Olay, arz metni), `testler/` (testler.html, testler.js, testler-asamalar.js, calistir.ps1)
@@ -131,4 +157,5 @@ Uygulama tek sayfalık, kütüphanesiz, çevrimdışı bir web uygulaması (`uyg
 - Suç tasnifinden sonra talimatlar artık **kendiliğinden işaretli gelmez**; sık verilenler üstte ve “sık” etiketli gelir (kullanıcının kapsamlı geliştirme isteği gereği).
 
 ## Değişiklik günlüğü
+- 19.12.2026: Aşama T tamamlandı (Tahkikatlarım, 4 adımlı yeni tahkikat, sekmeli dosya ekranı, kontrol, ek görüşme, bağsız ifadeyi bağlama); testler 36/36.
 - 18.12.2026: Plan oluşturuldu. Aşama 0 (testler), 1 (Ana Sayfa), 2 (görevler), 3 (Yeni Olay ve arz metni), 4 (devir teslim) tamamlandı.

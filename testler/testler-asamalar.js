@@ -93,3 +93,74 @@
     E().dogru(/DEVRALANA NOTLAR\n- Yok/.test(m) && /Devreden: Ali VELİ/.test(m));
   });
 })();
+(function () {
+  var L = window.ASAMA_TESTLERI;
+  function t(ad, fn) { L.push([ad, fn]); }
+  function E() { return window.TEST; }
+  function kisi(rol, ad) { var k = T.Store.yeniKisi(rol); k.ad = ad; return k; }
+  /* ---------- Aşama T: Tahkikat modülü ---------- */
+  t('Tahkikat no: yılın en büyük numarasından bir sonraki, üç haneli', function () {
+    var S = T.Store, y = new Date().getFullYear(), a = S.newDosya(), b = S.newDosya(), c = S.newDosya();
+    a.no = y + '/007'; b.no = (y - 1) + '/050'; c.no = 'serbest yazı'; S.data.dosyalar.push(a, b, c);
+    E().esit(T.Tahkikat.yeniNo(), y + '/008');
+  });
+  t('Eski dosya: talimatlar 1. görüşmeye bağlanır, savcı bilgisi korunur', function () {
+    var S = T.Store, d = S.newDosya(); d.savci.ad = 'Deniz Aydın'; d.savci.gorusme = '2026-12-19T10:30'; T.Dosya.hazirla(d, [{ h: 'kamera' }, { h: 'arastirma' }]);
+    delete d.gorusmeler; d.talimatlar.forEach(function (x) { delete x.g; });
+    var G = T.Dosya.gorusmeler(d);
+    E().esit(G.length, 1); E().esit(G[0].savci, 'Deniz Aydın'); E().dogru(d.talimatlar.every(function (x) { return x.g === G[0].id; }));
+  });
+  t('Ek görüşme: önceki talimatlar korunur, yenisi kendi görüşmesine bağlanır', function () {
+    var D = T.Dosya, d = T.Store.newDosya(); d.gorusmeler = [];
+    var g1 = D.gorusmeEkle(d, { savci: 'Deniz AYDIN', zaman: '2026-12-19T10:30' }); D.talimatKoy(d, 'kamera', null, null, g1.id);
+    var g2 = D.gorusmeEkle(d, { savci: 'Deniz AYDIN', zaman: '2026-12-19T17:45' }); D.talimatKoy(d, 'arastirma', null, null, g2.id);
+    E().esit(d.talimatlar.map(function (x) { return x.g; }), [g1.id, g2.id]); E().esit(d.savci.gorusme, '2026-12-19T10:30', 'ilk görüşme saati değişmez');
+  });
+  t('Talimat kaldırma geri alınabilir ve geçmişe yazılır', function () {
+    var D = T.Dosya, d = T.Store.newDosya(); D.hazirla(d, [{ h: 'kamera' }, { h: 'arastirma' }]);
+    D.talimatSil(d, d.talimatlar[0]); E().esit(d.talimatlar.length, 1); E().esit(d.silinen.length, 1);
+    D.talimatGeriAl(d, 0); E().esit(d.talimatlar.length, 2); E().esit(d.silinen.length, 0);
+    E().dogru(d.gecmis.some(function (x) { return /kaldırıldı/.test(x.m); }) && d.gecmis.some(function (x) { return /geri alındı/.test(x.m); }));
+  });
+  t('Sıfat: çift sıfat ve bilgi sahibi gidip gelir, kimlik korunur', function () {
+    var D = T.Dosya, k = D.yeniSahis('musteki', 'Ayşe KAYA'); k.tc = '10000000146';
+    var m = D.sifatUygula(k, 'mussup'); E().esit([m.rol, D.sifatKod(m), m.ad, m.tc], ['supheli', 'mussup', 'Ayşe KAYA', '10000000146']);
+    var b = D.sifatUygula(m, 'bilgi'); E().esit([b.rol, D.sifatKod(b), b.tc], ['tanik', 'bilgi', '10000000146']);
+  });
+  t('Müşteki/şüpheli kişi müşteki talimatlarına uyar, mağdur talimatına uymaz', function () {
+    var D = T.Dosya, k = D.yeniSahis('mussup', 'Mehmet DEMİR');
+    E().dogru(D.rolUyar(k, ['musteki'])); E().dogru(D.rolUyar(k, ['supheli'])); E().dogru(!D.rolUyar(k, ['magdur'])); E().dogru(!D.rolUyar(D.yeniSahis('magdur', 'X Y'), ['musteki']));
+  });
+  t('Talimat seçimi: iki suçun ortak talimatı bir kez gelir, hiçbiri işaretli gelmez', function () {
+    var d = T.Store.newDosya(); d.olay.sucIdler = ['tehdit', 'hakaret'];
+    var R = T.Tahkikat.satirlar(d), ids = R.map(function (r) { return r.h.id; });
+    E().dogru(R.length > 0, 'satır yok'); E().esit(ids.length, ids.filter(function (x, i) { return ids.indexOf(x) === i; }).length, 'mükerrer');
+    E().dogru(R.every(function (r) { return !r.on; }), 'işaretli gelen var'); E().dogru(R.some(function (r) { return r.sik; }), 'sık işareti yok');
+  });
+  t('Görev sayısı: şahsa bağlı talimatta her şahıs bir görev', function () {
+    var d = T.Store.newDosya(), a = kisi('supheli', 'Mehmet DEMİR'), b = kisi('supheli', 'Hasan ÇELİK'); d.kisiler.push(a, b); d.olay.sucIdler = ['tehdit'];
+    var R = T.Tahkikat.satirlar(d), s = R.filter(function (r) { return r.h.id === 'sbeyan'; })[0], o = R.filter(function (r) { return !r.h.rol; })[0];
+    s.on = true; s.kisiler = [a.id, b.id]; o.on = true;
+    E().esit(T.Tahkikat.gorevSay(R), 3);
+  });
+  t('Dosya kontrolü: eksik ifade hata, tamamlanınca oran artar', function () {
+    var D = T.Dosya, d = T.Store.newDosya(); d.olay.yer = 'Yeşilköy'; d.olay.zaman = '2026-12-19T10:30'; d.olay.anlatim = 'tartışma çıktığı'; d.savci.ad = 'Deniz AYDIN'; d.savci.gorusme = '2026-12-19T10:40';
+    D.hazirla(d, [{ h: 'msbeyan', ad: 'Ayşe Kaya' }]); T.Store.data.dosyalar.push(d);
+    var K1 = D.kontrol(d); E().dogru(K1.L.some(function (x) { return x[0] === 'err' && /ifade/i.test(x[1]); }), 'ifade eksiği yok');
+    var f = T.Ifade.yeni('musteki'); f.dosyaId = d.id; f.kisiId = d.kisiler[0].id; f.beyan.metin = 'Beyanım budur.'; T.Store.data.ifadeler.push(f);
+    E().dogru(D.kontrol(d).oran > K1.oran, 'oran artmadı');
+  });
+  t('Evrak klasörleri ve ek listesinden çıkarma', function () {
+    var D = T.Dosya, d = T.Store.newDosya(); d.olay.suc = 'Tehdit'; d.savci.ad = 'Deniz AYDIN'; D.hazirla(d, [{ h: 'msbeyan', ad: 'Ayşe Kaya' }]); T.Store.data.dosyalar.push(d);
+    var K = D.evrakKlasor(d); E().esit(D.KLASOR.length, 9); E().dogru(K.musteki.length === 1, 'müşteki ifadesi 03 klasöründe değil'); E().dogru(K.ust.length >= 1, 'üst yazı yok');
+    d.ekHaric = { 'Müşteki İfade Tutanağı': true }; E().dogru(D.ekHaric(d, 'Müşteki İfade Tutanağı|2'));
+  });
+  t('Bağsız ifade: T.C. ya da ad soyad tutarsa bulunur, bağlanınca boş kimlik dolar', function () {
+    var D = T.Dosya, S = T.Store, d = S.newDosya(), k = kisi('musteki', 'Ayşe KAYA'); d.kisiler.push(k); S.data.dosyalar.push(d);
+    var f = T.Ifade.yeni('musteki'); f.kisi.ad = 'Ayşe'; f.kisi.soyad = 'Kaya'; f.kisi.tc = '10000000146'; f.kisi.baba = 'Ali'; S.data.ifadeler.push(f);
+    var g = T.Ifade.yeni('musteki'); g.kisi.ad = 'Zeynep'; g.kisi.soyad = 'Arslan'; S.data.ifadeler.push(g);
+    E().esit(D.bagsizIfadeler(d, k).map(function (x) { return x.id; }), [f.id]);
+    D.ifadeBagla(d, k, f); E().esit([k.tc, k.baba, f.dosyaId, f.kisiId], ['10000000146', 'Ali', d.id, k.id]); E().esit(D.ifadeBul(d, k), f);
+    E().esit(D.bagsizIfadeler(d, k).length, 0, 'bağlanan yeniden önerilmez');
+  });
+})();
