@@ -271,7 +271,7 @@ Açık kalan bulgular (öncelik sırasıyla):
 - Sıradaki iş: simülasyon bulguları S7–S18 ve Aşama 5’in kalanı (tarih-saat tutarlılığı, evrak sırası) — dosya kontrolü ve çoklu sıfat/suç/görüşme Aşama T ile geldi.
 
 ### Bu oturumda değişen dosyalar
-- 19.12.2026: Aşama A (baştan sona analiz) tamamlandı; A1–A3 düzeltildi (`js/tahkikat.js`, `js/store.js`, `js/uygulama.js`, `sw.js` → `tahkikat-v24`); yayınlanmadı; testler 58/58.
+- 19.12.2026: Aşama A (baştan sona analiz) tamamlandı; A1–A3 düzeltildi ve canlı sitede (commit 23e2493, `tahkikat-v24`; sonraki yayında `tahkikat-v25`); testler 58/58.
 - Yeni: `uygulama/js/ana.js` (Ana Sayfa, Görevler, Devir Teslim), `uygulama/js/olay.js` (Yeni Olay, arz metni), `testler/` (testler.html, testler.js, testler-asamalar.js, calistir.ps1)
 - Değişen: `dosya.js` (DS.talimatDurum, DS.gorevDurum, DS.ilerleme, DS.gorevler; görev takibi kartı; taslak dosya bandı), `uygulama.js` (yeni ekranlar, Yeni Olay → savcı akışı, kılavuz), `store.js` (açılış ekranı varsayılanı `ana` ve geçiş), `asistan.js`, `suclar.js` (metin), `index.html` (menü), `sw.js`, `uygulama.css`, `README.md`
 
