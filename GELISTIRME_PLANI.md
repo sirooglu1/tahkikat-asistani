@@ -99,7 +99,7 @@ Analiz: Dosya ekranı tek uzun sayfa (talimatlar, olay, savcı, kişiler, işler
 - [x] T10 Evrak klasörleri (01–09), evrak başına önizle / yazdır / Word, ek listesine dahil et-çıkar, dışarıdan belge ekleme
 - [x] T11 Dosya kontrolü (✅ ⚠️ ❌, oran, “Tamamla” ile ilgili işleme gitme) ve Tahkikatı Tamamla
 - [x] T12 Geriye uyumlu geçiş (eski dosyalar: görüşme 1’e bağlanır), testler, kurgusal olayla uçtan uca deneme, kılavuz
-**Durum (19.12.2026):** T1–T12 tamamlandı ve denendi. YAYINLANMADI (yayın için kullanıcı onayı bekleniyor; önbellek sürümü `tahkikat-v17`).
+**Durum (19.12.2026):** T1–T12 tamamlandı, denendi ve kullanıcı onayıyla yayınlandı (commit f12af2a, önbellek sürümü `tahkikat-v17`; sonraki yayında `tahkikat-v18`).
 - Yeni dosya `uygulama/js/tahkikat.js` (Tahkikatlarım + 4 adımlı sihirbaz + ek görüşme). `dosya.js`: sekmeli çalışma ekranı, DS.kontrol, DS.evrakKlasor, DS.gorusmeler, talimat sil/geri al, DS.SIFAT, DS.rolUyar, DS.bagsizIfadeler/ifadeBagla. `uygulama.css`: Aşama T stilleri (telefon öncelikli).
 - Eski akış kaldırıldı: uygulama.js’teki tahkikatSoru/tahkikatSuc/tahkikatTalimat, olay.js’teki O.form. Asistan “Olay oldu, savcıyı aradım” → yeni tahkikat. Kılavuz güncellendi.
 - Uçtan uca deneme (19.12.2026, kurgusal olay: Ayşe KAYA, Mehmet DEMİR, adı bilinmeyen tanık; telefon 375 px ve 1280 px): yeni suç tasnifi ekleme, çoklu suç, şahıs ekleme ve geçici kayıt, taslak kaydedip devam etme, arz metni, savcı seçimi, talimat seçimi (şahıs alt listesi, manuel, havuz), ön izleme, dosya oluşturma, Başlat → ifade → geri dönüş, tutanak ve rapor sayfaları, not ekleme, talimat silme / geri alma, ek savcı görüşmesi, evrak klasörleri, kontrol ve “Tamamla”, tahkikatı tamamlama, arama, kart/liste, son çalışılan dosya. Taşma ve konsol hatası yok.
@@ -141,8 +141,8 @@ Bilinen sınırlamalar (sonraki iş): evrakların ek listesinde sıra değiştir
 ## Kaldığımız yer
 - Aşama 0–4 tamamlandı ve test edildi (otomatik testler 25/25; tarayıcıda telefon ve geniş ekran; bütün menü ekranları hatasız açılıyor; taahhüt evrakı ve Word çıktısı üretiliyor).
 - Kullanıcı onayıyla GitHub'a yüklendi ve canlı sitede (commit 7a91913, önbellek sürümü `tahkikat-v16`). Sonraki yayında sürüm `tahkikat-v17` olmalı.
-- Aşama T (Tahkikat modülü) tamamlandı ve denendi, yayın onayı bekliyor (19.12.2026).
-- Sıradaki iş: yayın; sonra Aşama 5’in kalanı (tarih-saat tutarlılığı, evrak sırası) — dosya kontrolü ve çoklu sıfat/suç/görüşme Aşama T ile geldi.
+- Aşama T (Tahkikat modülü) tamamlandı ve canlı sitede (19.12.2026, commit f12af2a, `tahkikat-v17`).
+- Sıradaki iş: Aşama 5’in kalanı (tarih-saat tutarlılığı, evrak sırası) — dosya kontrolü ve çoklu sıfat/suç/görüşme Aşama T ile geldi.
 
 ### Bu oturumda değişen dosyalar
 - Yeni: `uygulama/js/ana.js` (Ana Sayfa, Görevler, Devir Teslim), `uygulama/js/olay.js` (Yeni Olay, arz metni), `testler/` (testler.html, testler.js, testler-asamalar.js, calistir.ps1)
