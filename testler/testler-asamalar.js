@@ -334,4 +334,41 @@
       E().esit(S.data.settings.kurulumTamam, true, 'sabit bilgiler');
     });
   });
+  /* ---------- Yeni matbu tutanaklar ---------- */
+  function metin(doc) { return JSON.stringify(doc.blocks); }
+  t('Fotoğraf, delil, svap ve adres tutanakları talimata bağlı', function () {
+    var D = T.Dosya;
+    ['foto', 'delil', 'kriminal', 'adres'].forEach(function (id) { E().dogru(D.matbu(D.havuzBul ? D.havuzBul(id) : { id: id }), id + ' matbusu yok'); });
+    var d = dosya([{ h: 'foto' }, { h: 'kriminal' }]);
+    E().esit(D.eylem(d, d.talimatlar[0])[0], 'Tutanak Hazırla', 'foto düğmesi');
+    E().esit(D.evrakDurum(d, d.talimatlar[0]).durum, 'baslanmadi');
+    d.tutanak = {}; d.tutanak[d.talimatlar[0].id] = { yer: 'Olay yerinin genel görünümü' };
+    E().esit(D.evrakDurum(d, d.talimatlar[0]).durum, 'hazir', 'foto: sayı isteğe bağlı');
+    E().esit(D.evrakDurum(d, d.talimatlar[1]).durum, 'baslanmadi', 'svap başlanmadı');
+  });
+  t('Delil tutanağı kişinin delil listesini kendiliğinden yazar', function () {
+    var S = T.Store, D = T.Dosya, d = S.newDosya(); d.olay.suc = 'Tehdit';
+    var k = D.yeniSahis('musteki'); k.ad = 'Ayşe Kaya'; k.deliller = 'Mesaj çıktısı|3\nFatura|1'; d.kisiler.push(k);
+    d.talimatlar = [{ id: 'tx1', h: 'delil', k: k.id }]; S.data.dosyalar.push(d);
+    var t1 = d.talimatlar[0];
+    E().esit(D.evrakDurum(d, t1).durum, 'baslanmadi', 'öneri başlatmaz');
+    d.tutanak = { tx1: { zaman: '2026-12-19T10:00' } };
+    E().esit(D.evrakDurum(d, t1).durum, 'hazir');
+    var m = metin(D.matbuDoc(d, t1));
+    E().dogru(m.indexOf('Mesaj çıktısı') >= 0 && m.indexOf('Fatura') >= 0, 'delil listesi yazılmadı');
+    E().dogru(m.indexOf('Ayşe KAYA') >= 0, 'teslim eden adı yok');
+  });
+  t('İmzadan imtina: imza yerinde ve kapanışta yazılır', function () {
+    var S = T.Store, D = T.Dosya, d = S.newDosya(); d.olay.suc = 'Tehdit';
+    var k = D.yeniSahis('supheli'); k.ad = 'Mehmet Demir'; k.adres = 'Kurgusal Mah. 1. Sok. No:2'; d.kisiler.push(k);
+    d.talimatlar = [{ id: 'tx2', h: 'adres', k: k.id }]; S.data.dosyalar.push(d);
+    var t2 = d.talimatlar[0];
+    d.tutanak = { tx2: { sonuc: 'Şahıs adreste bulundu.' } };
+    var m = metin(D.matbuDoc(d, t2));
+    E().dogru(m.indexOf('Kurgusal Mah.') >= 0, 'kayıtlı adres yazılmadı');
+    E().dogru(m.indexOf('imtina') < 0, 'imtina yazılmamalı');
+    d.tutanak.tx2.imtina = '1';
+    m = metin(D.matbuDoc(d, t2));
+    E().dogru(m.indexOf('İmzadan imtina etti') >= 0 && m.indexOf('imzalamaktan imtina') >= 0, 'imtina yazılmadı');
+  });
 })();

@@ -108,6 +108,7 @@
     { id: 'gozalti', grup: 'Şüpheli', rol: ['supheli'], ad: 'Gözaltına alınsın, adli muayenesi yaptırılsın', metin: '{AD} isimli şüpheli gözaltına alınsın, adli muayenesi yaptırılsın', etki: { gozalti: true, yakalama: true, haklar: true, sevk: true } },
     { id: 'serbest', grup: 'Şüpheli', rol: ['supheli'], ad: 'İfadesi alınarak serbest bırakılsın', metin: 'Şüpheli {AD} ifadesi alınarak serbest bırakılsın', etki: { ifade: true, haklar: true, sevk: true } },
     { id: 'sevk', grup: 'Şüpheli', rol: ['supheli'], ad: 'Mevcutlu sevk edilsin', metin: 'Şüpheli {AD} hazırlanan tahkikat evrakları ile birlikte {SAVCILIK}na mevcutlu olarak sevk edilsin', etki: { gozalti: true, yakalama: true, haklar: true, sevk: true, sekil: 'B' } },
+    { id: 'adres', grup: 'Mağdur / müşteki', rol: ['supheli', 'musteki', 'magdur', 'tanik'], ad: 'Adres araştırması yapılsın', metin: '{SIFAT} {AD} isimli şahsın adres araştırması yapılsın', etki: {} },
     { id: 'doktor', grup: 'Mağdur / müşteki', rol: ['magdur', 'musteki'], ad: 'Adli doktor raporu aldırılsın', metin: '{SIFAT} {AD} isimli şahsa adli doktor raporu aldırılsın', etki: { doktor: true } },
     { id: 'delil', grup: 'Mağdur / müşteki', rol: ['magdur', 'musteki', 'tanik'], ad: 'Deliller, dokümanlar dosyaya eklensin', metin: '{SIFAT} {AD} isimli şahsın sunduğu deliller ve dokümanlar dosyaya eklensin', etki: {} },
     { id: 'gorgu', grup: 'Olay', ad: 'Olay yeri görgü tespit tutanağı tutulsun', metin: 'Olay yeri görgü tespit tutanağı tutulsun', olay: 'gorgu' },
@@ -259,6 +260,20 @@
     tedbir: { ad: '6284 Sayılı Kanun Bilgilendirme Tutanağı', kisi: ['magdur', 'musteki'], giris: '{KISI} isimli şahsa 6284 sayılı Ailenin Korunması ve Kadına Karşı Şiddetin Önlenmesine Dair Kanun kapsamında talep edebileceği koruyucu ve önleyici tedbirler anlatılmıştır.',
       alan: [['talep', 'Şahsın talebi', 'Ör. Şüphelinin konutuna yaklaşmaması tedbirini talep ettiğini beyan etmiştir']],
       kapanis: 'İş bu tutanak ilgili ile birlikte müştereken imza altına alınmıştır.' },
+    foto: { ad: 'Fotoğraf Çekim Tutanağı', giris: 'Cumhuriyet Savcısının talimatı doğrultusunda olay yerinde inceleme yapılarak fotoğraflar çekilmiştir.',
+      alan: [['yer', 'Fotoğrafı çekilen yerler, iz ve eşyalar', 'Ör. Olay yerinin genel görünümü, kırılan cam ve zemindeki kan izi'], ['adet', 'Çekilen fotoğraf sayısı ve ortam', 'Ör. 12 adet fotoğraf, renkli çıktı ve CD']],
+      istege: ['adet'],
+      kapanis: 'Çekilen fotoğrafların çıktıları tutanağa eklenmiş olup iş bu tutanak müştereken imza altına alınmıştır.' },
+    delil: { ad: 'Teslim Tesellüm Tutanağı', giris: '{KISI} isimli şahıs olaya ilişkin aşağıda belirtilen delil ve belgeleri rızası ile teslim etmiştir.',
+      alan: [['kayit', 'Teslim alınan delil ve belgeler', 'Boş bırakılırsa kişinin delil listesi yazılır', function (d, t) { var k = t.k ? kisiBul(d, t.k) : null; return k ? delilYazi(k.deliller) : ''; }], ['elde', 'Kaynağı (teslim edenin beyanı)', 'Ör. Kendisine gönderilen mesajların çıktısı']],
+      istege: ['elde'],
+      kapanis: 'Teslim alınan delil ve belgeler muhafaza altına alınmış olup iş bu tutanak teslim eden ile birlikte müştereken imza altına alınmıştır.' },
+    kriminal: { ad: 'Svap Alma ve Delil Muhafaza Tutanağı', kisi: ['supheli'], giris: '{KISI} isimli şüphelinin el ve yüz bölgesinden svap örnekleri alınmış, olayla ilgili ele geçen silah ve deliller muhafaza altına alınmıştır.',
+      alan: [['svap', 'Alınan svap örnekleri', 'Ör. Sağ el, sol el ve yüz bölgesinden 3 adet svap'], ['delil', 'Muhafaza altına alınan silah ve deliller', 'Ör. 1 adet tabanca, 2 adet boş kovan'], ['ambalaj', 'Ambalaj, etiket ve mühür bilgisi', 'Ör. Her biri ayrı zarfa konulup etiketlendi ve mühürlendi']],
+      kapanis: 'Alınan örnekler ve deliller kriminal incelemeye gönderilmek üzere muhafaza altına alınmış olup iş bu tutanak ilgili ile birlikte müştereken imza altına alınmıştır.' },
+    adres: { ad: 'Adres Araştırma Tutanağı', giris: '{KISI} isimli şahsın bildirilen adresinde araştırma yapılmıştır.',
+      alan: [['adres', 'Araştırılan adres', 'Boş bırakılırsa kişinin kayıtlı adresi yazılır', function (d, t) { var k = t.k ? kisiBul(d, t.k) : null; return k ? U.trim(k.adres || '') : ''; }], ['sonuc', 'Araştırmanın sonucu', 'Ör. Şahıs adreste bulunamadı; komşusu Hasan KAYA’nın beyanına göre bir haftadır şehir dışında']],
+      kapanis: 'İş bu tutanak müştereken imza altına alınmıştır.' },
     aramael: { ad: 'Arama ve El Koyma Tutanağı', giris: 'Aşağıda belirtilen karar veya emir doğrultusunda arama yapılmıştır.',
       alan: [['karar', 'Arama kararı / yazılı emir (merci, tarih, sayı)', ''], ['yer', 'Aranan yer veya kişi', ''], ['hazir', 'Hazır bulunanlar', 'Savcı yoksa ihtiyar heyetinden veya komşulardan iki kişi (CMK 119/4)'], ['sonuc', 'Arama sonucu ve el konulan eşya', '']],
       kapanis: 'El konulan eşya ambalajlanıp etiketlenerek muhafaza altına alınmış olup iş bu tutanak hazır bulunanlarla birlikte müştereken imza altına alınmıştır.' }
@@ -278,7 +293,11 @@
     return null;
   }
   DS.tutKisiAd = function (d, t) { return tutKisiAd(d, t, matbuSpec(havuzBul(t.h))); };
-  function tutDolu(d, t, sp) { var v = (d.tutanak || {})[t.id] || {}; return sp.alan.some(function (a) { return U.trim(v[a[0]] || ''); }); }
+  function delilYazi(s) { return String(s || '').split(/\r?\n/).map(function (x) { return U.trim(x.split('|')[0]); }).filter(Boolean).join('\n'); }
+  function alanDeger(d, t, a) { var v = tutVeri(d, t), x = U.trim(v[a[0]] || ''); return x || (typeof a[3] === 'function' ? U.trim(a[3](d, t) || '') : ''); }
+  var IMTINA_KAPANIS = 'İlgili şahıs tutanağı imzalamaktan imtina ettiğinden iş bu tutanak görevlilerce imza altına alınmıştır.';
+  /* Kullanıcı tutanağa bir şey yazdı mı (alan, saat ya da imza durumu); kayıttan gelen öneriler sayılmaz */
+  function tutDolu(d, t, sp) { var v = (d.tutanak || {})[t.id] || {}; return !!(v.zaman || v.imtina) || sp.alan.some(function (a) { return U.trim(v[a[0]] || ''); }); }
   DS.matbu = function (h) { return matbuSpec(h); };
   DS.matbuDoc = function (d, t) {
     var h = havuzBul(t.h), sp = matbuSpec(h); if (!sp) return null;
@@ -287,9 +306,9 @@
     var giris = sp.giris || ('Cumhuriyet Savcısının “' + U.safe(DS.talimatYaz(d, t)) + '” talimatı doğrultusunda işlem yapılmıştır.');
     c._tut = {
       baslik: U.up(sp.ad), giris: giris.split('{KISI}').join(kAd), zaman: v.zaman || '',
-      maddeler: sp.alan.map(function (a) { return [a[1], U.safe(v[a[0]] || '')]; }),
-      kapanis: sp.kapanis || KAPANIS,
-      imza: ka ? [kAd, ka[1]] : null
+      maddeler: sp.alan.map(function (a) { return [a[1], U.safe(alanDeger(d, t, a))]; }),
+      kapanis: ka && v.imtina ? IMTINA_KAPANIS : sp.kapanis || KAPANIS,
+      imza: ka ? [kAd, ka[1] + (v.imtina ? ' (İmzadan imtina etti)' : '')] : null
     };
     var doc = D.buildAll(c, ['tutanak'])[0]; doc.title = sp.ad; return doc;
   };
@@ -305,7 +324,7 @@
     if (sp) {
       var v = (d.tutanak || {})[t.id] || {};
       if (sp.kisi && !tutKisiAd(d, t, sp)) z('İlgili kişi (adı ve imzası)', true);
-      sp.alan.forEach(function (a) { if (!U.trim(v[a[0]] || '')) z(a[1], true); });
+      sp.alan.forEach(function (a) { if (!alanDeger(d, t, a)) z(a[1], !(sp.istege && sp.istege.indexOf(a[0]) >= 0)); });
       if (!v.zaman) z('Tutanak saati', false);
       if (!d.pers || !d.pers.p1) z('Düzenleyen personel (1. imza)', false);
       return L;
@@ -324,7 +343,7 @@
   DS.evrakDurum = function (d, t) {
     var h = havuzBul(t.h); if (!evrakTur(h)) return null;
     var E = DS.tutEksik(d, t), zor = E.filter(function (x) { return x.zorunlu; }).length, sp = matbuSpec(h), oi = d.olayIs, x = h.olay;
-    var basla = sp ? tutDolu(d, t, sp) || !!tutKisiAd(d, t, sp) : x === 'zarar' ? !!U.trim(oi.zararTespit) : x === 'kroki' ? !!(U.trim(oi.krokiAciklama) || (oi.yapildi || {}).kroki) : !!(U.trim(oi.tespit) || U.trim(oi.esya));
+    var basla = sp ? tutDolu(d, t, sp) || (!!sp.kisi && !!tutKisiAd(d, t, sp)) : x === 'zarar' ? !!U.trim(oi.zararTespit) : x === 'kroki' ? !!(U.trim(oi.krokiAciklama) || (oi.yapildi || {}).kroki) : !!(U.trim(oi.tespit) || U.trim(oi.esya));
     var onay = !!((d.yapildi || {})[t.id] || (x && (oi.yapildi || {})[x]));
     var zorla = !!(d.ekZorla && d.ekZorla[t.id]);
     var du = onay ? (zor ? 'eksik' : 'tamam') : !basla ? 'baslanmadi' : !zor ? 'hazir' : zorla ? 'eksik' : 'taslak';
@@ -630,7 +649,7 @@
   DS.kategori = function (h) {
     if (!h) return 'diger';
     if (h.rol) return 'sahis';
-    if (h.olay || ['ekran', 'telinc', 'seskayit', 'aleniyet', 'aramael', 'kriminal'].indexOf(h.id) >= 0) return 'arastirma';
+    if (h.olay || ['ekran', 'telinc', 'seskayit', 'aleniyet', 'aramael', 'kriminal', 'foto', 'delil', 'adres'].indexOf(h.id) >= 0) return 'arastirma';
     if (h.is || h.ek || h.id === 'ikmalen' || h.id === 'muzekkere') return 'evrak';
     return 'diger';
   };
@@ -694,7 +713,7 @@
       else if (id === 'ustyazi') yer = 'ust';
       else if (id === 'elkoyma' || id === 'kroki' || /Olay Yeri|Zarar Tespit/.test(ti)) yer = 'olay';
       else if (id === 'doktor' || id === 'cdoktor' || id === 'mdoktor') yer = 'rapor';
-      else if (id === 'tutanak' || /Araştırma|İnceleme|Ekran Görüntüsü|Teslim|Arama|Bilgilendirme/.test(ti)) yer = 'arastirma';
+      else if (id === 'tutanak' || /Araştırma|İnceleme|Ekran Görüntüsü|Teslim|Arama|Bilgilendirme|Fotoğraf|Svap/.test(ti)) yer = 'arastirma';
       else yer = 'diger';
       K[yer].push({ tur: 'doc', j: j, ad: ti, ek: e.ek, doc: e.doc });
     });
@@ -1278,6 +1297,7 @@
     }
     /* ---------- Talimat sayfası: sırasıyla yapılacaklar ve ifade önizlemesi ---------- */
     var ADIM = {
+      adres: ['Kişinin bildirilen adresine gidin.', 'Bulunamazsa komşu, muhtar veya yakınlarından nerede olduğunu öğrenin.', 'Sonucu aşağıdaki tutanağa yazın.'],
       foto: ['Olay yerini önce genel, sonra yakın planda fotoğraflayın; delil ve izleri ölçekle birlikte çekin.', 'Fotoğrafları çıktı alıp açıklamalarını yazın.', 'Dosyaya “Olay Yeri Fotoğrafları” olarak ekleyin.'],
       kayit: ['Olayla ilgili belge ve kamera kayıtlarını toplayın.', 'Kayıtları CD/USB belleğe aktarın; kimden, ne zaman alındığını tutanağa yazın.', 'Dosyaya ekleyin.'],
       kaza: ['Kaza tespit tutanağını/raporunu düzenleyin veya ilgili birimden temin edin.', 'Dosyaya “Kaza Tespit Raporu” olarak ekleyin.'],
@@ -1393,6 +1413,8 @@
           f('Dosyada kayıtlı değilse adı soyadı', yol + 'disAd', { ph: 'Ör. Hasan KAYA', fmt: 'name', hint: 'Kişi seçilmezse buraya yazılan ad tutanağa ve imza yerine yazılır.' }) +
           f('Sıfatı', yol + 'disSifat', { ph: 'Ör. İşyeri Sahibi' });
       }
+      var hh = havuzBul(t.h);
+      if (sp.kisi || (hh && hh.rol)) sec += '<div class="f"><label>İlgilinin imzası</label><select data-d="' + yol + 'imtina"><option value="">İmzalayacak</option><option value="1"' + (v.imtina ? ' selected' : '') + '>İmzadan imtina etti</option></select></div>';
       return '<h4 class="sub-h ds-mt-h">Matbu tutanak: ' + esc(sp.ad) + '</h4><p class="hint" style="margin:0 0 8px">Doldurduğunuz alanlar tutanağa yazılır; boş bıraktıklarınız noktalı kalır, elle doldurursunuz. Doldurulan tutanak evraka ve ek listesine girer.</p><div class="grid">' + sec +
         sp.alan.map(function (a) { return f(a[1], yol + a[0], { ta: 1, cls: 'full', rows: 2, ph: a[2] || '' }); }).join('') +
         '<div class="f"><label>Tutanak saati</label><div class="row"><input type="datetime-local" data-d="' + yol + 'zaman" value="' + esc(v.zaman || '') + '"><button type="button" class="btn sm" data-simdi="' + yol + 'zaman">Şimdi</button></div></div></div>';
@@ -1460,7 +1482,10 @@
             onz = '<section class="card ds-oniz" id="ds-oniz" data-tur="ifade">' + onizIc(k) + '</section>';
           } else if (h.id === 'gozalti' || h.id === 'sevk') ne = 'Yakalama ve gözaltı saatlerini, haber verilen yakını ve üst aramayı doldurun. Gözaltı süresi kendiliğinden takip edilir; çıkışta çıkış saatini yazın.';
           else if (h.id === 'doktor') ne = 'Kişinin kimliğini doldurun ve muayene maddelerini seçin; doktor istem yazısı evrakla basılır. Rapor gelince tarih ve numarasını yazın.';
-          else if (h.id === 'delil') ne = 'Kişinin sunduğu delil ve dokümanları en alttaki kutuya “Belge adı|sayfa” diye yazın; ek listesine girer.';
+          else if (h.id === 'delil') {
+            ne = 'Kişinin sunduğu delil ve dokümanları en alttaki kutuya “Belge adı|sayfa” diye yazın; ek listesine girer. Teslim tesellüm tutanağını aşağıdan doldurun.';
+            govde += matbuForm(t, matbuSpec(h)); onz = '<section class="card ds-oniz" id="ds-oniz" data-tur="tut">' + tutOnizIc(t) + '</section>';
+          }
           else {
             ne = 'Talimatın gereğini yapın; isterseniz aşağıdaki matbu tutanağı doldurun. Bitince “İşlemi Tamamla”ya basın.';
             var spk = matbuSpec(h);

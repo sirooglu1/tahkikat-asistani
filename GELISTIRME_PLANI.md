@@ -188,6 +188,16 @@ Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek i
 - [x] K4 Yedek ve Gizlilik’te saklanan eski kayıt için İndir / Sil (silme onaylı); Tüm verileri sil bu kopyayı da siler
 - [x] K5 Test: 3 yeni otomatik test (bellekte sahte depo; test sayfası gerçek depoya yazmaz) → 52/52; tarayıcıda uydurma bozuk kayıtla pencere, Tamam sonrası kaydetme, İndir/Sil bandı ve sağlam kayıtla uyarısız açılış denendi
 
+## Aşama M – Yeni matbu tutanaklar (20.12.2026)
+- [x] M1 Fotoğraf Çekim Tutanağı (“Olay yeri fotoğrafları çekilsin”; fotoğraf sayısı isteğe bağlı)
+- [x] M2 Teslim Tesellüm Tutanağı (“Deliller, dokümanlar dosyaya eklensin”; delil listesi boşsa kişinin delil kaydından yazılır, kaynak isteğe bağlı)
+- [x] M3 Svap Alma ve Delil Muhafaza Tutanağı (“Silah ve svaplar kriminale gönderilsin”; şüpheli seçilir)
+- [x] M4 Yeni talimat “Adres araştırması yapılsın” (her sıfattan kişi) ve Adres Araştırma Tutanağı (adres boşsa kişinin kayıtlı adresi yazılır)
+- [x] M5 Kişiye bağlı bütün matbu tutanaklarda “İlgilinin imzası: İmzadan imtina etti” seçeneği (imza yerine ve kapanışa yazılır)
+- [x] M6 Kayıttan gelen öneriler tutanağı “başlandı” saymaz; yalnız kullanıcının yazdığı alan, saat veya imza durumu sayar
+- [x] M7 Test: 3 yeni otomatik test → 55/55; tarayıcıda uydurma dosyada dört tutanak, imtina, otomatik adres ve telefon görünümü denendi
+- Not: Tutanak metinleri örnek alınmadan yazıldı; kullanıcı birliğinin matbularıyla karşılaştırmalı.
+
 ## Sonraki aşamalar (henüz başlanmadı)
 ### Aşama 5 – Dosya kontrolü ve toplu hazırlama
 - [ ] “Dosyayı Kontrol Et”: hatalar / uyarılar / tamamlananlar ayrı; tıklayınca ilgili alana gider (mevcut `DS.uyarilar` genişletilir)
@@ -237,6 +247,7 @@ Düzeltilemeyen / yapılmayan: uygulamada koyu tema yok (yeni modül eklememek i
 - Suç tasnifinden sonra talimatlar artık **kendiliğinden işaretli gelmez**; sık verilenler üstte ve “sık” etiketli gelir (kullanıcının kapsamlı geliştirme isteği gereği).
 
 ## Değişiklik günlüğü
+- 20.12.2026: Aşama M (fotoğraf, delil teslimi, svap, adres araştırması tutanakları; imzadan imtina) tamamlandı, yayınlanmadı (`tahkikat-v22`); testler 55/55.
 - 20.12.2026: Aşama K (bozuk kayıt koruması) tamamlandı ve canlı sitede (commit 1896bf5, `tahkikat-v21`; sonraki yayında `tahkikat-v22`); testler 52/52.
 - 20.12.2026: Aşama U tamamlandı (5 başlıklı menü, sade Ana Sayfa, geri dönüş, kısa başlıklar, kapalı otomatik bölümler); testler 49/49.
 - 20.12.2026: Aşama D tamamlandı (4 sekme, Yapılacaklar, ＋ Yeni işlem, evrak durumları, merkezi eksik kontrolü, tek ilerleme, savcı doğrulama, veriye göre adım işaretleri); testler 49/49.
