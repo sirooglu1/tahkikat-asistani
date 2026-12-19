@@ -110,6 +110,31 @@ Bilinen sınırlamalar (sonraki iş): evrakların ek listesinde sıra değiştir
 
 - [x] Düzeltme (19.12.2026): Talimattan “İfade Al” denince İfade Tutanakları’nda ayrıca alınmış, dosyaya bağlanmamış ifade (T.C. ya da ad soyad tutan) bulunur; “bu ifadeyi bağla ve aç” ya da “yeni ifade al” sorulur. Bağlanınca kişinin boş kimlik alanları ifadeden yazılır. Müşteki/Şüpheli (çift sıfatlı) kişi müşteki talimatlarında da listelenir (`DS.rolUyar`, `DS.bagsizIfadeler`, `DS.ifadeBagla`). Tarayıcıda denendi.
 
+## Simülasyon bulguları (19.12.2026) – düzeltilecekler
+Kurgusal olay: kahvehanede kasten yaralama ve tehdit; müşteki Ahmet YILMAZ, şüpheli Mehmet DEMİR (suçüstü yakalandı, ifadesi alınıp serbest), tanık Zeynep ARSLAN ve adı sonradan öğrenilen tanık Burak AKSOY; 2 savcı görüşmesi, 13 talimat. Çıktı: `cikti/Ornek Tahkikat Dosyasi 2026-001 (kurgusal).pdf`.
+### Yanlış bilgi üreten hatalar
+- [x] S1 Teslim tesellüm tutanağı: teslim eden seçilmeyince ilk müşteki yazılıyor ve imzaya konuyor, önizleme “eksik yok” diyor; dosyada olmayan kişi (ör. işletmeci) teslim eden olarak yazılamıyor
+- [x] S2 El koyma talimatı, eşya listesi boşken görgü tespiti yazılınca “tamam” görünüyor (`DS.talimatDurum`: gorgu/elkoyma aynı koşul)
+- [x] S3 Savcı görüşme tutanağı: 2. görüşmede alınan talimat 1. görüşmenin saatiyle aynı listede
+- [x] S4 “İfadesi alınarak serbest bırakılsın”: ifade yazılınca tamam; serbest bırakma saati sorulmuyor. Gözaltı yokken Sevk/Serbest Bırakma Tutanağı “Alınmadı” alanlarıyla basılıyor (suçüstü modülünde bu durumda basılmıyor)
+- [x] S5 Görgü tespit tutanağı: tutanak saati boşsa olay saati basılıyor (ihbardan önce); tespit cümlesi yüklemsiz bitiyor (“… olduğu.”)
+- [x] S6 Dosyanın Word çıktısına ifade tutanakları girmiyor (yazdırmaya giriyor)
+Düzeltildi (20.12.2026, yayınlanmadı): kişiye bağlı matbu tutanakta kişi kendiliğinden seçilmiyor, dosya dışı kişi adı/sıfatı yazılabiliyor (`tutKisiAd`); el koyma `esya` ya da `esyaYok` ile tamam; savcı görüşme tutanağı görüşme başına ayrı (`_ekGorusme`); serbest bırakma `k.serbestZaman` ister, sevk tutanağı yalnız gözaltında; olay yeri tutanaklarında `_tutZamanYok`, tespit cümlesi “tespit edilmiştir” ile biter; Word çıktısı ifade varsa ZIP (`DS.wordPaket`, `T.Ifade.zip`). Testler 42/42. Önbellek `tahkikat-v18`.
+
+### Eksikler
+- [ ] S7 Yeni suç tasnifi (Kasten yaralama) 0 talimatla, kanun maddesi sorulmadan, küçük harfle evraka geçiyor; suç sırası seçim sırasına göre (“Tehdit ve Kasten yaralama”); manuel talimatın “şablona da ekle”si yalnız ilk suça ekliyor
+- [ ] S8 İfadede suç yalnız ilk suç tasnifi (soru havuzu yalnız tehdit)
+- [ ] S9 Doktor raporu sonucu alanı yok (basit tıbbi müdahale, kemik kırığı, hayati tehlike)
+- [ ] S10 Ses/video “incelensin” talimatında izleme/inceleme tutanağı yok; talimat metni “müştekinin sunduğu” diye sabit
+- [ ] S11 “Müşteki/Mağdur” sıfatı yok
+- [ ] S12 Arz ekranındaki “şüpheli yakalandı” şüpheli kartına (yakalama, saat) işlenmiyor
+- [ ] S13 Kişi kartında meslek / iş yeri yok; ifadelerde “İŞİ: ---”
+- [ ] S14 Olay adımında intikal saati ve ihbar şekli yok
+- [ ] S15 Sihirbazda seçilen personel talimatlara görevli olarak dağıtılmıyor
+- [ ] S16 Dosya kontrolü: tarih-saat tutarlılığı, teslim eden, rapor sonucu denetlenmiyor
+- [ ] S17 Yazdırma sırası: üst yazı ortada, hastane istem yazısı evrak setinin içinde, sonda boş sayfa
+- [ ] S18 Metin pürüzleri: arz metninde “tehdit, kasten yaralama olayıyla”; adı bilinmeyen tanık taraflarda yok; “… hakkında:” önekli manuel talimat; adı bilinmeyen şahıs için talimat metni; el koymada USB için “suçta kullanıldığı değerlendirilen”, “1-1 adet”; genel tutanak ek listesinde yalnız “Tutanak” adıyla
+
 ## Sonraki aşamalar (henüz başlanmadı)
 ### Aşama 5 – Dosya kontrolü ve toplu hazırlama
 - [ ] “Dosyayı Kontrol Et”: hatalar / uyarılar / tamamlananlar ayrı; tıklayınca ilgili alana gider (mevcut `DS.uyarilar` genişletilir)

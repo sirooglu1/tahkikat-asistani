@@ -260,10 +260,10 @@
   var DRELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
   var CRC = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   function crc32(u) { var c = 0xFFFFFFFF; for (var i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
-  function zip(files) {
+  function zip(files, mime) {
     var enc = new TextEncoder(), parts = [], cen = [], off = 0;
     files.forEach(function (f) {
-      var nm = enc.encode(f[0]), d = enc.encode(f[1]), c = crc32(d);
+      var nm = enc.encode(f[0]), d = typeof f[1] === 'string' ? enc.encode(f[1]) : f[1], c = crc32(d);
       var h = new DataView(new ArrayBuffer(30));
       h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(12, 0x21, true);
       h.setUint32(14, c, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, nm.length, true);
@@ -276,8 +276,10 @@
     });
     var cs = cen.reduce(function (a, b) { return a + b.length; }, 0), z = new DataView(new ArrayBuffer(22));
     z.setUint32(0, 0x06054b50, true); z.setUint16(8, files.length, true); z.setUint16(10, files.length, true); z.setUint32(12, cs, true); z.setUint32(16, off, true);
-    return new Blob(parts.concat(cen, [new Uint8Array(z.buffer)]), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    return new Blob(parts.concat(cen, [new Uint8Array(z.buffer)]), { type: mime || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   }
+  /* Sıkıştırmasız ZIP: [[ad, metin ya da Uint8Array], …] → Blob (tahkikat dosyasının toplu Word paketi de kullanır) */
+  I.zip = function (files) { return zip(files, 'application/zip'); };
   I.docx = function (f, bos) { return zip([['[Content_Types].xml', CT], ['_rels/.rels', RELS], ['word/_rels/document.xml.rels', DRELS], ['word/styles.xml', STY], ['word/document.xml', docxXml(f, bos)]]); };
   I.dosyaAdi = function (f, bos) {
     var t = TUR[f.tur], ad = t.dosya || U.up(t.ad).replace('/', '-');

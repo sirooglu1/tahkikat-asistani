@@ -164,3 +164,52 @@
     E().esit(D.bagsizIfadeler(d, k).length, 0, 'bağlanan yeniden önerilmez');
   });
 })();
+
+/* Simülasyon bulguları S1–S6 (19.12.2026): yanlış bilgi üreten hatalar */
+(function () {
+  var L = window.ASAMA_TESTLERI;
+  function t(ad, fn) { L.push([ad, fn]); }
+  function E() { return window.TEST; }
+  function yazi(doc) { return JSON.stringify(doc.blocks).replace(/\*\*|__/g, '').replace(/\s+/g, ' '); }
+  function dosya(secim) { var S = T.Store, d = S.newDosya(); d.olay.suc = 'Kasten Yaralama'; d.olay.zaman = '2026-12-19T22:30'; d.olay.yer = 'Andifli Mahallesi'; d.olay.anlatim = 'tartışma çıktığı'; d.savci.ad = 'Deniz AYDIN'; d.savci.gorusme = '2026-12-19T23:05'; T.Dosya.hazirla(d, secim); S.data.dosyalar.push(d); return d; }
+  function bul(d, re) { return T.Dosya.evrak(d).filter(function (e) { return re.test(e.doc.title); }).map(function (e) { return e.doc; }); }
+  t('S1 Teslim tesellüm: teslim eden seçilmezse kimsenin adı yazılmaz; dosya dışı kişi yazılabilir', function () {
+    var D = T.Dosya, d = dosya([{ h: 'msbeyan', ad: 'Ahmet YILMAZ' }, { h: 'seskayit' }]), tt = d.talimatlar.filter(function (x) { return x.h === 'seskayit'; })[0];
+    d.tutanak = {}; d.tutanak[tt.id] = { kayit: '1 adet USB bellek', elde: 'Kamera kayıt cihazından aktarıldı', zaman: '2026-12-20T01:00' };
+    var y1 = yazi(D.matbuDoc(d, tt)); E().dogru(!/Ahmet/i.test(y1), 'müşteki kendiliğinden yazıldı'); E().esit(D.tutKisiAd(d, tt), null);
+    d.tutanak[tt.id].disAd = 'hasan kaya'; d.tutanak[tt.id].disSifat = 'İşyeri Sahibi';
+    var y2 = yazi(D.matbuDoc(d, tt)); E().dogru(/Hasan KAYA/.test(y2) && /İşyeri Sahibi/.test(y2), 'dosya dışı kişi yazılmadı');
+  });
+  t('S2 El koyma: eşya yazılmadan tamam olmaz; “rastlanmadı” işaretlenirse tamam', function () {
+    var D = T.Dosya, d = dosya([{ h: 'elkoyma' }]), tt = d.talimatlar[0]; d.olayIs.elkoyma = true; d.olayIs.tespit = 'yerde kan izi bulunduğu';
+    E().esit(D.talimatDurum(d, tt), 'yapılacak');
+    E().dogru(!/rastlanmamış/.test(yazi(bul(d, /Görgü|El Koyma/)[0])), 'bilinmeyen eşya için “rastlanmamış” yazıldı');
+    d.olayIs.esyaYok = true; E().esit(D.talimatDurum(d, tt), 'tamam'); E().dogru(/rastlanmamış/.test(yazi(bul(d, /Görgü|El Koyma/)[0])));
+    d.olayIs.esyaYok = false; d.olayIs.esya = '1 adet kırık bardak'; E().esit(D.talimatDurum(d, tt), 'tamam');
+  });
+  t('S3 Savcı görüşme tutanağı: her görüşme ayrı tutanak, kendi saati ve talimatıyla', function () {
+    var D = T.Dosya, d = dosya([]); d.gorusmeler = [];
+    var g1 = D.gorusmeEkle(d, { savci: 'Deniz AYDIN', zaman: '2026-12-19T23:05' }); D.talimatKoy(d, 'kamera', null, null, g1.id);
+    var g2 = D.gorusmeEkle(d, { savci: 'Deniz AYDIN', zaman: '2026-12-20T00:45' }); D.talimatKoy(d, 'arastirma', null, null, g2.id);
+    var S_ = bul(d, /Savcı Görüşme/); E().esit(S_.length, 2);
+    var a = yazi(S_[0]), b = yazi(S_[1]);
+    E().dogru(/23\.05/.test(a) && !/00\.45/.test(a), '1. tutanağın saati'); E().dogru(/00\.45/.test(b) && /ek emir/.test(b), '2. tutanak ek görüşme değil');
+    E().dogru(/[Kk]amera/.test(a) && !/[Kk]amera/.test(b), 'talimatlar karıştı');
+  });
+  t('S4 Serbest bırakma: saat yazılmadan tamam olmaz, gözaltı yoksa sevk tutanağı çıkmaz', function () {
+    var D = T.Dosya, d = dosya([{ h: 'serbest', ad: 'Mehmet DEMİR' }]), tt = d.talimatlar[0], k = d.kisiler[0];
+    var f = T.Ifade.yeni('supheli'); f.dosyaId = d.id; f.kisiId = k.id; f.beyan.metin = 'Suçlamayı kabul etmiyorum.'; T.Store.data.ifadeler.push(f);
+    E().esit(D.talimatDurum(d, tt), 'yarım'); k.serbestZaman = '2026-12-20T00:10'; E().esit(D.talimatDurum(d, tt), 'tamam');
+    E().esit(bul(d, /Sevk/).length, 0, 'gözaltı yokken sevk tutanağı çıktı');
+    k.gozalti = true; E().esit(bul(d, /Sevk/).length, 1, 'gözaltında sevk tutanağı çıkmadı');
+  });
+  t('S5 Görgü tespit: tutanak saati boşsa olay saati basılmaz; tespit cümlesi yüklemle biter', function () {
+    var d = dosya([{ h: 'gorgu' }]); d.olayIs.gorgu = true; d.olayIs.tespit = 'müştekinin yüzünde kanama olduğu';
+    var y = yazi(bul(d, /Görgü/)[0]); E().dogru(!/Saat: 22[:.]30/.test(y), 'olay saati tutanak saati diye basıldı'); E().dogru(/olduğu tespit edilmiştir\./.test(y), 'yüklem yok');
+    d.olayIs.zaman = '2026-12-19T23:20'; E().dogru(/Saat: 23[:.]20/.test(yazi(bul(d, /Görgü/)[0])), 'tutanak saati basılmadı');
+  });
+  t('S6 Word paketi: ZIP yardımcısı dosyaları sıra ve adlarıyla paketler', function () {
+    var z = T.Ifade.zip([['01 Evrak.docx', new Uint8Array([1, 2, 3])], ['02 Müşteki İfade.docx', 'abc']]);
+    E().esit(z.type, 'application/zip'); E().dogru(z.size > 6 + 2 * 30, 'zip boyutu'); E().esit(typeof T.Dosya.wordPaket, 'function');
+  });
+})();

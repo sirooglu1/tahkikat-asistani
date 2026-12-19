@@ -210,7 +210,8 @@
     x.cikis = g.cikis || '';
     x.haber = g.haber || x.giris;
     x.gozaltiSaat = x.giris && x.cikis ? U.diffHours(x.giris, x.cikis) : null;
-    x.elZ = (c.elkoyma && c.elkoyma.zaman) || x.yakalama;
+    /* Tahkikat dosyasında tutanak saati yazılmadıysa noktalı kalır (olay saati basılmaz) */
+    x.elZ = (c.elkoyma && c.elkoyma.zaman) || (c._tutZamanYok ? '' : x.yakalama);
     /* Birim */
     var b = st.birim;
     x.il = v(b.il); x.ilce = v(b.ilce);
@@ -308,7 +309,7 @@
     var m = { t: 1.0, r: 2.5, b: 2.5, l: 2.5 }, cw = W - 5;
     var kutu = x.ozet + ' CMK madde 161/2 ve 161/3’e göre, maddi gerçeğin araştırılması ve adil bir yargılamanın yapılabilmesi için lehte ve aleyhte olan delilleri toplamak ve muhafaza altına alabilmek üzere; el konulan olay, yakalanan kişi / kişiler ve uygulanan tedbirler hakkında **' +
       x.savciYer + ' C. Savcısı ' + x.savci + '** ' + (x.gorusme ? U.d(x.gorusme) + ' günü saat ' + U.t(x.gorusme, '.') + ' sıralarında ' : '') +
-      'telefondan aranılarak derhal bilgilendirilmiş, aşağıda belirtilen emir ve talimatları alınmıştır.';
+      (x.c._ekGorusme ? 'yeniden aranılarak yapılan işlemler hakkında bilgi verilmiş, aşağıda belirtilen ek emir ve talimatları alınmıştır.' : 'telefondan aranılarak derhal bilgilendirilmiş, aşağıda belirtilen emir ve talimatları alınmıştır.');
     var b = [].concat(SP(2), [
       P('**CUMHURİYET SAVCISI İLE YAPILAN GÖRÜŞME VE ALINAN EMİRLER, BU EMİRLERİN YAZILI EMİRE DÖNÜŞTÜRÜLMESİNE AİT TUTANAK**', { align: 'center' })
     ], SP(1), [
@@ -432,7 +433,7 @@
         esya ? ['El Koyma Emri', emir] : null
       ], 4.5, cw)
     ], SP(1), [
-      P(x.ozet + (x.elTespit ? ' Olay yerinde yapılan incelemede; ' + x.elTespit + '.' : ''), { align: 'justify', indent: 1.25, line: 1.3, after: 4 })
+      P(x.ozet + (x.elTespit ? ' Olay yerinde yapılan incelemede; ' + x.elTespit + (/[dt][ıiuü]ğ[ıiuü]$/i.test(x.elTespit) ? ' tespit edilmiştir.' : '.') : ''), { align: 'justify', indent: 1.25, line: 1.3, after: 4 })
     ], esya ? [].concat([
       P('Olay yerinde bulunan ve suçta kullanıldığı değerlendirilen aşağıda cinsi ve miktarı yazılı eşya, ' + x.savciYer + ' Cumhuriyet Savcısı ' + x.savci +
         ' tarafından verilen sözlü emir üzerine 5271 sayılı CMK’nın 123 ve 127. maddeleri uyarınca delil olarak el konularak muhafaza altına alınmıştır:', { align: 'justify', indent: 1.25, line: 1.3, after: 4 })
